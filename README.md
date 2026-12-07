@@ -8,7 +8,36 @@ Bluetooth keyboard and presses Volume Up to take each photo.
 First job: scanning the surviving wing of a Timemaster toucan alarm clock so
 the lost one can be mirrored and printed.
 
-> Status: Milestone 1 (scaffold). Photos to follow once there is hardware.
+> Status (7 Dec 2026): every part is drawn, checked and sliced, and the
+> firmware builds and passes its tests. Nothing is assembled or flashed yet.
+> Photos will follow once there is hardware.
+
+| Part of the rig | State |
+|---|---|
+| Turntable (yaw, 4:1 herringbone), 140 + 250 mm textured platters | CAD done, sliced |
+| Pitch stage (5:1 printed planetary, cradle clears the 250 disc) | CAD done, sweep −45…90 clear, balance checked |
+| Camera post (rail, column, sliding head, 15° tilt, Arca clamp) | CAD done, sliced |
+| Pixel 8a cradle + rotating polariser disc | CAD done; lens position still estimated |
+| Holders (hex key, cup, collets, clamp) on a 3-lug bayonet | CAD done; bayonet v2 test strip to print |
+| Light stands + polariser frames for 2× Ulanzi VL49 | CAD done |
+| Firmware (ESP32, TMC2209 UART, BLE shutter, web UI) | builds, 13 native tests pass, PC simulator |
+| Controller PCB (milled on the PrintNC) | in progress |
+
+Start here:
+- [print guide](docs/print-guide.md): print order;
+- [assembly](docs/assembly.md);
+- [BOM](docs/bom.md);
+- [firmware](docs/firmware.md): build, flash and the first-boot checklist;
+- [capture guide](docs/capture-guide.md) and [processing guide](docs/processing-guide.md).
+
+Try the web UI without hardware: `python tools/sim_ui.py`, then open the
+address it prints.
+
+CAD: `python tools/cad.py [module]` builds the parts. Then:
+- `python tools/cad.py clash <module>`: clash check;
+- `python tools/cad.py sweep`: pitch motion check;
+- `python tools/cad.py balance`: pitch torque check;
+- `python tools/slice.py <plate> <stl…>`: Bambu P1S plates.
 
 ## Layout
 
@@ -17,7 +46,7 @@ the lost one can be mirrored and printed.
 | `cad/`      | FreeCAD 1.1 parametric CAD. `params.csv` is the master; `scripts/` generate every part; `out/` holds STEP + STL |
 | `firmware/` | PlatformIO (Arduino) firmware: motion, BLE shutter, web UI, OTA      |
 | `docs/`     | BOM, wiring, assembly, print guide, capture guide                    |
-| `tools/`    | Helper scripts (ADB trigger, slicing)                                |
+| `tools/`    | CAD build/check launcher, Bambu slicing, web UI simulator            |
 
 ## Licence
 
