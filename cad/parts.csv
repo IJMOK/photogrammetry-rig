@@ -1,0 +1,40 @@
+id,part,assembly,qty,material,milestone,bought_hardware,notes
+P01,base_tile_front,base,1,PETG,M4,"4x M3x12 + 4x insert (tile joint); 2x stick-on foot",split so each tile fits 256 bed
+P02,base_tile_rear,base,1,PETG,M4,"4x M3x12 + 4x insert; 2x stick-on foot",carries rail socket
+P03,upright_motor_side,pitch,1,PETG,M5,"4x M3x16 + 4x insert to base; 1x 608",planetary bolts to outside
+P04,upright_idle_side,pitch,1,PETG,M5,"4x M3x16 + 4x insert to base; 1x 608; M8x60 axle + nyloc + 2 washers",home switch boss here
+P05,planetary_housing_ring,pitch,1,PETG,M5,"4x M3x40 through to NEMA17; 2x 608 (output carrier)",48T internal ring herringbone
+P06,planetary_sun,pitch,1,PETG,M5,"1x M3x4 grub + 1x M3 nut on 5mm D-shaft",12T
+P07,planetary_planet,pitch,3,PETG,M5,"3x M3x20 axles + 3x M3 nyloc",18T
+P08,planetary_carrier,pitch,1,PETG,M5,"3x M3x12 + 3x insert to yoke hub",output
+P09,yoke_floor,cradle,1,PETG,M4,"yaw NEMA17: 4x M3x10 (slotted); 2x 608 + M8x45 + nyloc + 2 washers (platter axle)",cradle tilts; used as fixed stand in M4
+P10,yoke_arm_left,cradle,1,PETG,M5,"3x M3x16 + 3x insert to floor; hub keyed to carrier",
+P11,yoke_arm_right,cradle,1,PETG,M5,"3x M3x16 + 3x insert to floor; bore on M8 axle",
+P12,counterweight_arm,cradle,1,PETG,M5,"2x M3x16 + 2x insert; pocket for ~10-20x M8 nuts",size from checks.py
+P13,yaw_pinion,yaw,1,PETG,M4,"1x M3x4 grub + 1x M3 nut on 5mm D-shaft",15T herringbone
+P14,platter_hub_gear,yaw,1,PETG,M4,"2x 608 seats; 3x insert for disc",60T herringbone underneath
+P15,platter_disc_textured,yaw,1,PLA 2-colour,M6,"3x M3x8 to hub",random texture + 50mm scale bar; colour change at layer
+P16,bayonet_socket,holders,1,PETG,M4,"in platter centre (part of P15 or separate)",3-lug quarter turn
+P17,holder_hex_key,holders,1,PETG,M4,"1x M3x10 thumbscrew + 1x insert",5mm hex (IKEA L-key) default
+P18,holder_collet_body,holders,1,PETG,M6,"none",ER-style; 3-5 and 5-8 inserts
+P19,holder_collet_nut,holders,1,PETG,M6,"none",tapered thumb nut
+P20,holder_blutack_cup,holders,1,PLA,M6,"none",
+P21,holder_spring_clamp,holders,1,PETG,M6,"1x small compression spring + M3x20 pivot",
+P22,rail_seg_1,camera,1,PETG,M4,"4x M3x12 + 4x insert (joint)",150-400 mm slotted rail in two pieces
+P23,rail_seg_2,camera,1,PETG,M4,"",
+P24,rail_carriage,camera,1,PETG,M4,"1x M4x25 + captive M4 nut + washer; knob",
+P25,post_lower,camera,1,PETG,M4,"1x M4x30 + captive nut; knob (height lock)",telescoping
+P26,post_upper,camera,1,PETG,M4,"",
+P27,tilt_joint,camera,1,PETG,M4,"1x M4x40 + captive nut + washer; knob",serrated faces
+P28,arca_clamp,camera,1,PETG,M4,"1x M4x40 + captive nut; knob; captive 1/4-20 nut underneath",38mm 45deg screw jaw
+P29,knob_m4,camera,5,PLA,M4,"captive M4 nut or bolt head",print 5 (+2 for lights)
+P30,pixel8a_cradle,phone,1,PETG,M4,"1x 1/4-20 x 3/8 screw (optional for tripod clamps)",camera bar/buttons/USB-C clear; CPL slot
+P31,arca_plate_cross,phone,1,PETG,M4,"2x M3x8 + 2x insert to cradle",landscape or portrait
+P32,generic_cradle_body,phone,1,PETG,M6,"2x compression spring",65-85 mm
+P33,generic_cradle_jaw,phone,1,PETG,M6,"",
+P34,light_arm,lights,2,PETG,M6,"1x M4x25 + nut each; knob",clamps to base edge
+P35,light_head,lights,2,PETG,M6,"1x 1/4-20 x 3/8 screw each into panel",cold-shoe/1/4 + polariser frame slot
+P36,polariser_frame,lights,2,PLA,M6,"cut polariser film",slides in front of LED panel
+P37,home_switch_mount,pitch,1,PETG,M5,"KW10: 2x M2x10 + nuts | hall: A3144 + 6x3 magnet",both footprints
+P38,electronics_box,electronics,1,PETG,M3,"4x M3x8 + inserts (lid); DC jack; cable glands optional",holds ESP32 + 2 drivers on perfboard
+P39,tolerance_coupon,test,1,PETG,M4,"1x insert test; 1x 608 test",print first: insert hole + 608 seat + gear mesh + bayonet fit
