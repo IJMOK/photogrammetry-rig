@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#16181d">
+<title>ScanRig</title>
+<style>
+:root{--bg:#16181d;--card:#20232b;--line:#323642;--fg:#e8eaf0;--mut:#9aa1b2;--acc:#4f9dff;--ok:#3ecf8e;--warn:#f5b84a;--bad:#ff5d5d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:96px}
+header{position:sticky;top:0;z-index:5;background:#111318;border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+header h1{font-size:17px;margin:0 8px 0 0}
+.pill{border-radius:999px;padding:2px 10px;font-size:12px;background:var(--line);color:var(--mut);white-space:nowrap}
+.pill.ok{background:#1d4434;color:var(--ok)}.pill.warn{background:#4a3a17;color:var(--warn)}.pill.bad{background:#4d1f1f;color:var(--bad)}.pill.acc{background:#1b3556;color:var(--acc)}
+main{max-width:760px;margin:0 auto;padding:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.card h2{font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:0 0 8px}
+details.card>summary{cursor:pointer;font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);list-style:none}
+details.card>summary::before{content:"\25B8  "}details.card[open]>summary::before{content:"\25BE  "}
+details.card[open]>summary{margin-bottom:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.big{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums}
+.lbl{color:var(--mut);font-size:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{background:#2d3240;color:var(--fg);border:1px solid #3d4354;border-radius:9px;padding:10px 14px;font-size:15px;cursor:pointer;min-height:44px;touch-action:manipulation}
+button:active{transform:scale(.97)}button:disabled{opacity:.4}
+button.pri{background:var(--acc);border-color:var(--acc);color:#04101f;font-weight:600}
+button.okb{background:#1f6b4b;border-color:#2a8a61}
+button.warnb{background:#6b5216;border-color:#8a6a1e}
+button.dang{background:#7a2323;border-color:#a03030}
+.seg{display:inline-flex;border:1px solid #3d4354;border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:46px;padding:8px 10px}.seg button.on{background:var(--acc);color:#04101f}
+input,select{background:#14161b;color:var(--fg);border:1px solid #3d4354;border-radius:8px;padding:9px;font-size:15px;min-height:42px;width:100%}
+input[type=checkbox]{width:22px;min-height:22px}
+label.f{display:block;font-size:12px;color:var(--mut)}label.f input,label.f select{margin-top:3px}
+.jog{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.bar{height:12px;background:#14161b;border-radius:6px;overflow:hidden;border:1px solid var(--line)}.bar>div{height:100%;width:0;background:var(--acc);transition:width .3s}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mut);font-weight:500}
+.mut{color:var(--mut)}.err{color:var(--bad)}.okc{color:var(--ok)}
+#estopbar{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:10px;background:linear-gradient(transparent,#000a 30%);display:flex;gap:8px;justify-content:center}
+#estop{flex:1;max-width:520px;min-height:64px;font-size:22px;font-weight:800;letter-spacing:.08em;background:#d41f1f;border:3px solid #ff8a8a;color:#fff;border-radius:14px}
+#clear{display:none;min-height:64px;background:#6b5216;border-color:#c8961f}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#000d;padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;z-index:11}
+#toast.show{opacity:1}#toast.e{color:#ffb3b3}
+#banner{display:none;background:#4d1f1f;color:#ffd0d0;border:1px solid #a03030;border-radius:10px;padding:10px;margin-bottom:10px}
+.set-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>ScanRig</h1>
+  <span id="pState" class="pill">-</span>
+  <span id="pHome" class="pill">not homed</span>
+  <span id="pBle" class="pill">BLE</span>
+  <span id="pWifi" class="pill">Wi-Fi</span>
+  <span id="pWs" class="pill bad">offline</span>
+</header>
+<main>
+  <div id="banner"></div>
+
+  <section class="card">
+    <h2>Position</h2>
+    <div class="grid2">
+      <div><div class="lbl">Yaw (turntable)</div><div class="big"><span id="yaw">-</span>&deg;</div></div>
+      <div><div class="lbl">Pitch (tilt)</div><div class="big"><span id="pitch">-</span>&deg;</div></div>
+    </div>
+    <div class="row mut" style="font-size:13px">
+      <span>Home switch: <b id="sw">-</b></span>&nbsp;·&nbsp;<span id="homing"></span><span id="err" class="err"></span>
+    </div>
+    <div class="row">
+      <button class="pri" data-cmd="home">Home pitch</button>
+      <button data-cmd="zero">Zero yaw here</button>
+      <button data-cmd="stop">Halt</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Jog</h2>
+    <div class="row"><span class="lbl">Step</span>
+      <div class="seg" id="steps"><button>0.5</button><button>1</button><button class="on">5</button><button>10</button><button>45</button><button>90</button></div>
+    </div>
+    <div class="jog">
+      <button data-jog="y,-1">Yaw &minus;</button><button data-jog="y,1">Yaw +</button>
+      <button data-jog="p,-1">Pitch &minus;</button><button data-jog="p,1">Pitch +</button>
+    </div>
+    <div class="row">
+      <label class="f" style="flex:1">Yaw &deg;<input id="gYaw" type="number" step="0.1" inputmode="decimal"></label>
+      <label class="f" style="flex:1">Pitch &deg;<input id="gPitch" type="number" step="0.1" inputmode="decimal"></label>
+      <button id="goto" style="align-self:flex-end">Go to</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Scan</h2>
+    <div class="row">
+      <label class="f" style="flex:2">Profile<select id="scanProf"></select></label>
+      <label class="f" style="flex:1"><span>Dry run (no photos)</span><br><input type="checkbox" id="dry"></label>
+    </div>
+    <div class="row mut" id="profInfo" style="font-size:13px"></div>
+    <div class="row">
+      <button class="okb" id="start">Start</button>
+      <button class="warnb" data-cmd="pause">Pause</button>
+      <button class="okb" data-cmd="resume">Resume</button>
+      <button class="dang" data-cmd="abort">Abort</button>
+    </div>
+    <div class="bar"><div id="prog"></div></div>
+    <div class="row" style="font-size:14px">
+      <span>Ring <b id="ring">-</b></span>·<span>Stop <b id="stop">-</b></span>·<span>Shots <b id="shots">-</b></span>·<span>ETA <b id="eta">-</b></span>·<span class="mut">elapsed <span id="elapsed">-</span></span>
+    </div>
+    <div id="scanReason" class="mut" style="font-size:13px"></div>
+  </section>
+
+  <section class="card">
+    <h2>Shutter</h2>
+    <div class="row"><span id="bleText" class="mut">-</span></div>
+    <div class="row"><button id="shutter">Test shutter</button><span class="mut" style="font-size:12px">Pixel Camera &rarr; Settings &rarr; Gestures &rarr; Volume key action &rarr; Shutter</span></div>
+  </section>
+
+  <details class="card" id="profCard">
+    <summary>Profiles</summary>
+    <div class="row">
+      <label class="f" style="flex:1">Edit<select id="pSel"></select></label>
+      <button id="pNew" style="align-self:flex-end">New</button>
+    </div>
+    <div class="set-grid">
+      <label class="f">Name<input id="p_name" maxlength="24"></label>
+      <label class="f">Rings (pitch &deg;, comma list)<input id="p_rings"></label>
+      <label class="f">Yaw step &deg;<input id="p_yaw_step" type="number" step="0.5"></label>
+      <label class="f">Shots per stop<input id="p_shots" type="number" min="1" max="10"></label>
+      <label class="f">Settle ms<input id="p_settle_ms" type="number" step="50"></label>
+      <label class="f">Post-shot ms<input id="p_post_shot_ms" type="number" step="50"></label>
+      <label class="f">Yaw speed &deg;/s<input id="p_yaw_speed" type="number"></label>
+      <label class="f">Yaw accel &deg;/s&sup2;<input id="p_yaw_accel" type="number"></label>
+      <label class="f">Pitch speed &deg;/s<input id="p_pitch_speed" type="number"></label>
+      <label class="f">Pitch accel &deg;/s&sup2;<input id="p_pitch_accel" type="number"></label>
+      <label class="f">Reverse yaw each ring<br><input id="p_serpentine" type="checkbox"></label>
+    </div>
+    <div class="row mut" id="pEst" style="font-size:13px"></div>
+    <div class="row">
+      <button class="pri" id="pSave">Save</button>
+      <button id="pDef">Make default</button>
+      <button class="dang" id="pDel">Delete</button>
+      <button id="pRestore">Restore built-ins</button>
+    </div>
+  </details>
+
+  <details class="card" id="setCard">
+    <summary>Settings</summary>
+    <div class="set-grid" id="setGrid"></div>
+    <div class="row">
+      <button class="pri" id="setSave">Save changes</button>
+      <button id="setReload">Reload</button>
+      <button class="dang" id="setReset">Reset to defaults</button>
+      <button id="reboot">Reboot</button>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>Drivers &amp; system</summary>
+    <table><thead><tr><th></th><th>Yaw</th><th>Pitch</th></tr></thead><tbody id="drv"></tbody></table>
+    <div class="row mut" id="sys" style="font-size:13px"></div>
+  </details>
+</main>
+
+<div id="estopbar"><button id="estop">E-STOP</button><button id="clear">Clear E-stop</button></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let ws=null,st={},profs={default:"",profiles:[]},schema=[],settings={},reqId=0,stepDeg=5,editing=null;
+const toastEl=$("toast");let toastT;
+function toast(msg,bad){toastEl.textContent=msg;toastEl.className="show"+(bad?" e":"");clearTimeout(toastT);toastT=setTimeout(()=>toastEl.className="",2600);}
+function send(o){
+  if(ws&&ws.readyState===1){o.id=++reqId;ws.send(JSON.stringify(o));return;}
+  fetch("/api/cmd",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)})
+    .then(r=>r.json()).then(onResult).catch(()=>toast("not connected",true));
+}
+function onResult(r){
+  if(r.msg&&r.msg!=="ok")toast(r.msg,!r.ok);
+  if(r.profiles){profs=r.profiles;renderProfiles();}
+  if(r.settings&&r.schema){settings=r.settings;schema=r.schema;renderSettings();}
+  else if(r.settings){settings=r.settings;renderSettings();}
+}
+function connect(){
+  ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");
+  ws.onopen=()=>{pill("pWs","ok","live");send({cmd:"get_profiles"});send({cmd:"get_settings"});};
+  ws.onclose=()=>{pill("pWs","bad","offline");setTimeout(connect,1500);};
+  ws.onerror=()=>ws.close();
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}
+    if(m.type==="status"){st=m;render();}else if(m.type==="result")onResult(m);};
+}
+function pill(id,cls,text){const p=$(id);p.className="pill "+cls;p.textContent=text;}
+function fmtT(s){s=Math.max(0,Math.round(s||0));const m=Math.floor(s/60),x=s%60;return m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+":"+String(x).padStart(2,"0");}
+function render(){
+  const s=st,sc=s.scan||{};
+  const stCls={idle:"",homing:"acc",running:"ok",paused:"warn",aborted:"bad",done:"ok"}[s.state]||"";
+  pill("pState",s.estop?"bad":stCls,s.estop?"E-STOP":s.state);
+  pill("pHome",s.homed?"ok":"warn",s.homed?"homed":"not homed");
+  const b=s.ble||{};pill("pBle",b.connected?"ok":(b.linked?"warn":""),b.connected?"BLE phone":(b.linked?"BLE pairing":"BLE waiting"));
+  const w=s.wifi||{};pill("pWifi",w.mode==="sta"?"ok":(w.mode==="ap"?"warn":""),w.mode==="sta"?("Wi-Fi "+(w.rssi||"")+" dBm"):(w.mode==="ap"?"AP mode":"Wi-Fi…"));
+  $("yaw").textContent=Number(s.yaw).toFixed(1);$("pitch").textContent=Number(s.pitch).toFixed(1);
+  $("sw").textContent=s.home_switch?"TRIGGERED":"clear";
+  $("homing").textContent=s.homing?("homing: "+s.homing+" "):"";
+  $("err").textContent=s.error||"";
+  const ban=$("banner");
+  if(s.estop){ban.style.display="block";ban.textContent="E-STOP: "+(s.estop_reason||"")+". Drivers are off. Clear the E-stop, then home before moving pitch.";}
+  else ban.style.display="none";
+  $("clear").style.display=s.estop?"block":"none";
+  const pct=sc.total_shots?100*sc.shots/sc.total_shots:0;$("prog").style.width=pct+"%";
+  $("ring").textContent=sc.ring?sc.ring+"/"+sc.rings:"-";
+  $("stop").textContent=sc.stop?sc.stop+"/"+sc.stops:"-";
+  $("shots").textContent=(sc.shots||0)+"/"+(sc.total_shots||0);
+  $("eta").textContent=["running","homing","paused"].includes(sc.state)?fmtT(sc.eta_s):"-";
+  $("elapsed").textContent=fmtT(sc.elapsed_s);
+  $("scanReason").textContent=(sc.profile?("profile "+sc.profile+(sc.dry?" (dry)":"")+". "):"")+(sc.reason||"");
+  $("bleText").textContent=b.connected?("Connected to "+(b.peer||"phone")+". "+b.shots+" presses since boot."):(b.linked?"Linked, waiting for the phone to subscribe (finish pairing).":"Not connected. Pair the phone with \"ScanRig\" in Bluetooth settings.");
+  const active=["homing","running","paused"].includes(s.state);
+  document.querySelectorAll("[data-jog],[data-cmd=home],[data-cmd=zero],#goto,#start").forEach(x=>x.disabled=active||s.estop);
+  document.querySelector("[data-cmd=pause]").disabled=s.state!=="running";
+  document.querySelector("[data-cmd=resume]").disabled=s.state!=="paused";
+  document.querySelector("[data-cmd=abort]").disabled=!active;
+  document.querySelectorAll("[data-jog^=p]").forEach(x=>{if(!s.homed)x.disabled=true;});
+  const rows=[["UART","comm",v=>v?"ok":"FAIL"],["Configured","configured",v=>v?"yes":"no"],["Enabled","enabled",v=>v?"on":"off"],["IFCNT","ifcnt"],["GCONF","gconf"],["DRV_STATUS","drv_status"],["Current scale","cs"],["Over-temp warn","otpw",v=>v?"YES":"-"],["Over-temp","ot",v=>v?"YES":"-"],["Short","s2g",v=>v?"YES":"-"],["Open load","ol",v=>v?"yes*":"-"],["Standstill","stst",v=>v?"yes":"-"],["Resets seen","resets"]];
+  const d=s.drivers||[{},{}];
+  $("drv").innerHTML=rows.map(r=>"<tr><th>"+r[0]+"</th>"+d.map(x=>{const v=x[r[1]];return"<td>"+(r[2]?r[2](v):(v===undefined?"-":v))+"</td>"}).join("")+"</tr>").join("");
+  $("sys").textContent="fw "+s.fw+" · up "+fmtT(s.uptime_s)+" · heap "+Math.round((s.heap||0)/1024)+" kB · "+(w.ssid||"")+" "+(w.ip||"")+" · "+(w.host||"")+" · *open load can show at standstill";
+}
+// --- controls ---
+document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>send({cmd:b.dataset.cmd}));
+$("steps").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("steps").querySelectorAll("button").forEach(x=>x.classList.remove("on"));b.classList.add("on");stepDeg=parseFloat(b.textContent);});
+document.querySelectorAll("[data-jog]").forEach(b=>b.onclick=()=>{const[a,sg]=b.dataset.jog.split(",");send({cmd:"jog",axis:a,deg:stepDeg*Number(sg)});});
+$("goto").onclick=()=>{const o={cmd:"goto"},y=$("gYaw").value,p=$("gPitch").value;if(y!=="")o.yaw=Number(y);if(p!=="")o.pitch=Number(p);send(o);};
+$("estop").onclick=()=>send({cmd:"estop",reason:"E-stop (web UI)"});
+$("clear").onclick=()=>send({cmd:"clear_estop"});
+$("start").onclick=()=>send({cmd:"scan_start",profile:$("scanProf").value,dry:$("dry").checked});
+$("shutter").onclick=()=>send({cmd:"shutter"});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")send({cmd:"estop",reason:"E-stop (Esc key)"});});
+// --- ETA (mirrors lib/rigcore) ---
+function moveT(d,v,a){d=Math.abs(d);if(d<=0||v<=0||a<=0)return 0;const da=v*v/a;return d>=da?d/v+v/a:2*Math.sqrt(d/a);}
+function estimate(p){
+  const n=Math.max(1,Math.round(360/p.yaw_step)),step=360/n;let t=0,pitch=0,yaw=0,y=0;
+  const per=(p.settle_ms+p.shots*(120+p.post_shot_ms))/1000;
+  p.rings.forEach((r,ri)=>{const back=p.serpentine&&ri%2===1;if(ri>0&&!p.serpentine)y+=step;
+    for(let i=0;i<n;i++){if(i>0)y+=back?-step:step;t+=Math.max(moveT(r-pitch,p.pitch_speed,p.pitch_accel),moveT(y-yaw,p.yaw_speed,p.yaw_accel))+per;pitch=r;yaw=y;}});
+  return{stops:n*p.rings.length,shots:n*p.rings.length*p.shots,t};
+}
+function profByName(n){return profs.profiles.find(p=>p.name===n);}
+function renderProfiles(){
+  const opts=profs.profiles.map(p=>"<option"+(p.name===profs.default?" selected":"")+">"+esc(p.name)+"</option>").join("");
+  const cur=$("scanProf").value;$("scanProf").innerHTML=opts;if(cur&&profByName(cur))$("scanProf").value=cur;
+  $("pSel").innerHTML=profs.profiles.map(p=>"<option>"+esc(p.name)+"</option>").join("");
+  if(editing&&profByName(editing))$("pSel").value=editing;
+  loadEditor(profByName($("pSel").value)||profs.profiles[0]);
+  showProfInfo();
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function showProfInfo(){const p=profByName($("scanProf").value);if(!p){$("profInfo").textContent="";return;}
+  const e=estimate(p);$("profInfo").textContent="rings ["+p.rings.join(", ")+"]°, every "+p.yaw_step+"° → "+e.shots+" photos, about "+fmtT(e.t)+(p.name===profs.default?" · default":"");}
+$("scanProf").onchange=showProfInfo;
+const PF=["name","rings","yaw_step","shots","settle_ms","post_shot_ms","yaw_speed","yaw_accel","pitch_speed","pitch_accel","serpentine"];
+function loadEditor(p){if(!p)return;editing=p.name;PF.forEach(k=>{const el=$("p_"+k);if(k==="serpentine")el.checked=!!p[k];else if(k==="rings")el.value=p.rings.join(", ");else el.value=p[k];});updEst();}
+function readEditor(){const p={};PF.forEach(k=>{const el=$("p_"+k);if(k==="serpentine")p[k]=el.checked;else if(k==="name")p[k]=el.value.trim();else if(k==="rings")p[k]=el.value.split(/[ ,;]+/).filter(x=>x!=="").map(Number);else p[k]=Number(el.value);});return p;}
+function updEst(){const p=readEditor();if(!p.rings.length||!(p.yaw_step>0)){$("pEst").textContent="";return;}const e=estimate(p);$("pEst").textContent=e.stops+" stops, "+e.shots+" photos, about "+fmtT(e.t);}
+PF.forEach(k=>$("p_"+k).addEventListener("input",updEst));
+$("pSel").onchange=()=>loadEditor(profByName($("pSel").value));
+$("pNew").onclick=()=>{const p=Object.assign({},readEditor());p.name="new";loadEditor(p);editing=null;$("p_name").focus();};
+$("pSave").onclick=()=>{const p=readEditor();editing=p.name;send({cmd:"profile_save",profile:p});};
+$("pDel").onclick=()=>{const n=$("pSel").value;if(confirm("Delete profile '"+n+"'?")){editing=null;send({cmd:"profile_delete",name:n});}};
+$("pDef").onclick=()=>send({cmd:"profile_default",name:$("p_name").value.trim()});
+$("pRestore").onclick=()=>{if(confirm("Restore quick / standard / detailed to their built-in values?"))send({cmd:"profiles_restore"});};
+// --- settings ---
+function renderSettings(){
+  if(!schema.length)return;
+  $("setGrid").innerHTML=schema.map(d=>{const v=settings[d.key];const id="s_"+d.key;
+    if(d.type==="bool")return'<label class="f" title="'+esc(d.help)+'">'+esc(d.help)+'<br><input type="checkbox" id="'+id+'"'+(v?" checked":"")+'></label>';
+    if(d.key==="default_profile")return'<label class="f">'+esc(d.help)+'<select id="'+id+'">'+profs.profiles.map(p=>"<option"+(p.name===v?" selected":"")+">"+esc(p.name)+"</option>").join("")+'</select></label>';
+    return'<label class="f" title="'+esc(d.help)+'">'+esc(d.help)+'<input id="'+id+'" '+(d.type==="string"?"":'type="number" step="any" min="'+d.min+'" max="'+d.max+'"')+' value="'+esc(v)+'"></label>';}).join("");
+}
+$("setSave").onclick=()=>{const vals={};schema.forEach(d=>{const el=$("s_"+d.key);if(!el)return;let v=d.type==="bool"?el.checked:(d.type==="string"?el.value:Number(el.value));
+  if(String(v)!==String(settings[d.key])&&!(d.type==="float"&&Math.abs(v-settings[d.key])<1e-6))vals[d.key]=v;});
+  if(!Object.keys(vals).length){toast("nothing changed");return;}send({cmd:"set",values:vals});};
+$("setReload").onclick=()=>send({cmd:"get_settings"});
+$("setReset").onclick=()=>{if(confirm("Reset every setting to its default?"))send({cmd:"settings_reset"});setTimeout(()=>send({cmd:"get_settings"}),300);};
+$("reboot").onclick=()=>{if(confirm("Reboot the rig?"))send({cmd:"reboot"});};
+connect();
+</script>
+</body>
+</html>
