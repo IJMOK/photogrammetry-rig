@@ -54,6 +54,7 @@ given instead of a link: pick a listing with 4.7+ stars and plenty of orders.
 | 100 µF **35 V** electrolytic | 5+ | search **"100uF 35V electrolytic capacitor 6.3x11"** | 1–2 |
 | Female header strip 2.54 mm 1×40 | 2 | search **"2.54mm female header 1x40 single row"** | 1–2 |
 | KW10 microswitch, roller lever (skip if you find yours) | 1 | search **"KW10 micro limit switch roller lever"** | 1 |
+| A3144 hall sensors + 6×3 mm neodymium magnets | 1 pack each | search **"A3144 hall sensor"**, **"6x3mm neodymium magnet"** | 2–3 |
 | 1/4"-20 × 3/8" camera screws | 4 | search **"1/4 camera screw 3/8 inch"** | 1–2 |
 | M8×60 + M8×45 bolts, 2 nylocs, 4 washers | 1 set | Screwfix/Toolstation is quicker | 3 |
 
@@ -67,8 +68,8 @@ textured platter. Grams per part come from Bambu Studio once the CAD exists.
 | Group | ~£ |
 |---|---|
 | Ulanzi VL49 ×2 + film (A) | 30–55 |
-| Tools + electronics (B) | 16 |
-| **Total** | **~45–70** |
+| Tools + electronics (B) | 19 |
+| **Total** | **~50–75** |
 
 ## Deliberately left out
 
@@ -80,7 +81,6 @@ textured platter. Grams per part come from Bambu Studio once the CAD exists.
 - **Lazy-susan bearing**: the platter runs on 2× 608 on an M8 axle.
 - **Stripped as not required** (Rob, 7 Dec):
   - scanning spray (try cross-polarisation first; AESUB Blue from 3DJake UK if gloss still wins);
-  - hall sensor + magnets (the KW10 does homing);
   - spare 608s;
   - rubber feet;
   - counterweight nuts (use any scrap steel or coins).
