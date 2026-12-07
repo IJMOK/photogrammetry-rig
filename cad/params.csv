@@ -54,6 +54,16 @@ bay_lug_h,3,mm,bayonet,lug height
 bay_lug_z,2,mm,bayonet,lug bottom above plug bottom
 bay_turn,45,deg,bayonet,twist to lock
 bay_detent,0.4,mm,bayonet,detent ridge height on groove floor
+# --- turntable (yaw) ---
+nema_shaft_l,24,mm,motor,shaft length beyond the motor face
+yaw_gap,1.6,mm,turntable,M8 washer between deck and the lower 608 (sets the gear band height)
+deck_t,4,mm,turntable,housing deck thickness (motor screws M3x8 give 4 mm thread)
+wall_t,2.4,mm,turntable,housing wall thickness
+housing_depth,50,mm,turntable,deck top to housing bottom (motor hangs inside)
+housing_hw,28,mm,turntable,housing half width
+hub_flange_d,56,mm,turntable,hub flange diameter (platter screws at r=24)
+disc_t,4,mm,turntable,platter disc thickness
+holder_h,25,mm,turntable,hex-key holder column height above the bayonet
 # --- object and motion ---
 obj_len,120,mm,object,largest object to scan
 obj_w,60,mm,object,object width

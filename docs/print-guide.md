@@ -21,6 +21,20 @@ bayonet plug. When it's printed, try each feature and note which size works:
 
 Then tell Claude which sizes won and it rebuilds the real parts to suit.
 
+*Note on the first coupon print (7 Dec):* its bayonet socket had the detent
+ridge reaching 0.25 mm into the bore, so the plug may feel tight in one spot
+near the end of the twist. Fixed in the generator; the real parts don't have it.
+
+## 2. Turntable (yaw)
+
+Plate `turntable` below. Hardware: NEMA17 + 4× M3×8 (through the deck slots),
+M8×45 bolt head-up + 2 washers + nyloc, 2× 608 pressed into the hub from
+below, 3× M3 inserts in the hub flange + 3× M3×8 socket caps through the
+platter, M3×4 grub + M3 nut in the pinion collar, 4× M3 inserts in the housing
+side bosses (for the yoke arms later), 1× M3 insert + M3 thumbscrew in the
+hex-key holder. Wait for the coupon results before printing it: the 608
+seat, insert holes, D-bore and gear backlash all come from the coupon.
+
 <!-- sliced -->
 
 ## Sliced plates (P1S, PETG, 0.20 mm, 3 walls, 20% infill)
@@ -30,5 +44,6 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | Plate | Parts | Time | PETG | File |
 |---|---|---|---|---|
 | coupon | coupon_bay_plug, coupon_gear15, coupon_gear20, coupon_plate | 1h 42m 5s | about 45 g | [coupon.gcode.3mf](../cad/out/plates/coupon.gcode.3mf) |
+| turntable | yaw_housing, yaw_pinion, platter_hub_gear, platter_disc, holder_hex_key | 4h 5m 15s | about 147 g | [turntable.gcode.3mf](../cad/out/plates/turntable.gcode.3mf) |
 
 <!-- /sliced -->

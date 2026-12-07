@@ -46,7 +46,7 @@ def socket_tool(P, depth_extra=0.0):
         if P.bay_detent > 0:
             # ridge on the groove floor just behind the lug's locked position
             ar = a + P.bay_turn - P.bay_lug_w / 2.0 - pad - 2.0
-            ridges.append(_sector(r - 0.5, r_lug + 0.1, ar - 1.5, ar + 1.5, gz0 - 0.1, gz0 + P.bay_detent))
+            ridges.append(_sector(r, r_lug + 0.1, ar - 1.5, ar + 1.5, gz0 - 0.1, gz0 + P.bay_detent))  # groove only, not the bore
     for rg in ridges:
         tool = tool.cut(rg)
     return tool.removeSplitter()

@@ -47,6 +47,12 @@ def show_bodies(doc):
             b.Tip.Visibility = True
         if App.GuiUp:
             b.ViewObject.ShapeColor = COLOURS[i % len(COLOURS)]
+    for o in doc.Objects:                      # bought parts: grey, see-through
+        if o.Name.startswith("vit_"):
+            o.Visibility = True
+            if App.GuiUp:
+                o.ViewObject.ShapeColor = (0.45, 0.45, 0.5)
+                o.ViewObject.Transparency = 40
     return bodies
 
 

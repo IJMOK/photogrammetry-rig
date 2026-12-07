@@ -53,6 +53,18 @@ def check(name, shape, P):
     }
 
 
+def print_oriented(shape, rot):
+    """Copy of an assembly-pose shape turned to its print orientation:
+    rot = (axis_x, axis_y, axis_z, degrees) or None, then laid on z=0 and
+    centred on the origin in XY."""
+    s = shape.copy()
+    if rot:
+        s.rotate(App.Vector(0, 0, 0), App.Vector(*rot[:3]), rot[3])
+    bb = s.BoundBox
+    s.translate(App.Vector(-(bb.XMin + bb.XMax) / 2.0, -(bb.YMin + bb.YMax) / 2.0, -bb.ZMin))
+    return s
+
+
 def build_module(mod_name, export=True, P=None, save=True):
     P = P or params.load()
     for m in [k for k in sys.modules if k == "parts." + mod_name or k.startswith("lib.")]:
@@ -67,20 +79,28 @@ def build_module(mod_name, export=True, P=None, save=True):
     params.to_sheet(doc)
     place = mod.preview_placements(P) if hasattr(mod, "preview_placements") else {}
     results = []
-    for name, (fn, material, note) in mod.PARTS.items():
+    for name, entry in mod.PARTS.items():
+        fn, material, note = entry[:3]
+        rot = entry[3] if len(entry) > 3 else None      # modules in assembly pose give a print rotation
         t0 = time.time()
         shape = fn(P)
         body = B.make_body(doc, name, shape)
         if name in place:
             body.Placement = place[name]
-        r = check(name, shape, P)
+        printed = print_oriented(shape, rot) if len(entry) > 3 else shape
+        r = check(name, printed, P)
         r.update(material=material, note=note, seconds=time.time() - t0, module=mod_name)
         if export:
-            r["facets"] = B.export(shape, name, OUT_DIR)
+            r["facets"] = B.export(printed, name, OUT_DIR)
         results.append(r)
         print(f"  {name}: {'OK' if r['valid'] else 'INVALID'} {r['volume_cm3']:.1f} cm3 "
               f"bbox {r['bbox'][0]:.1f} x {r['bbox'][1]:.1f} x {r['bbox'][2]:.1f} "
               f"{'fits' if r['fits_bed'] else 'TOO BIG'} ({r['seconds']:.1f} s)")
+    if hasattr(mod, "vitamins"):                        # bought parts, preview only
+        for vname, vshape in mod.vitamins(P).items():
+            o = doc.addObject("Part::Feature", "vit_" + vname)
+            o.Shape = vshape
+            o.Visibility = True
     doc.recompute()
     if save:
         os.makedirs(PARTS_DIR, exist_ok=True)

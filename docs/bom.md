@@ -52,10 +52,11 @@ apart), not a KW10: the mount is drawn for it.
 
 | Item | Qty | Search | ~£ |
 |---|---|---|---|
-| 100 µF **35 V** electrolytic | 5+ | **"100uF 35V electrolytic capacitor 6.3x11"** | 1 |
 | Female header strip 2.54 mm 1×40 | 2 | **"2.54mm female header 1x40 single row"** | 1 |
-| M3×4 grub screws | 1 pack | **"M3x4 grub screw set screw"** | 1 |
-| M8×60 + M8×45, 2 nylocs, 4 washers | 1 set | Screwfix / Toolstation | 3 |
+
+In hand since 7 Dec: 100 µF caps (*must be 35 V or more: the tree stock is 10 V*),
+M3×4 grub screws, M8 bolts/nylocs/washers. Variants confirmed: V-bits 30D×0.2mm,
+1/4"-20 × 3/8" stainless.
 
 Optional: RELIFE RL-UVH902 UV solder mask + UV light (£2.17, seen on
 AliExpress) for the milled board.
