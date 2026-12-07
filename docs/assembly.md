@@ -63,8 +63,12 @@ the Pixel lens level with the object (`head_z`). For yaw-only, use about 76 mm.
 
 Order matters: build the gearbox on the upright before the cradle goes in.
 
-1. **Base board.** About 450 × 550 mm. Draw the rig's centre line along it.
-   The yaw axis sits about 170 mm in from the back edge.
+1. **Base board.** At least 434 × 497 mm. Drill from
+   [base-board.svg](base-board.svg): print it at 100 % and tape the tiles
+   together, checking the 50 mm bar first. The coordinates are also in
+   [base-board.csv](base-board.csv), measured from the yaw axis and from the
+   board's front-left corner. There are 20 holes: uprights, camera rail and
+   light feet. Regenerate them with `python tools/cad.py template`.
 2. **Uprights.** Press two 608s into each upright, one from each face; they
    stop on the middle lip. Fit 4 inserts in the drive upright's outer face
    (ring bolts) and 2 in the idle upright's switch bracket.

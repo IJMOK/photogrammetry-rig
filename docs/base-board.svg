@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="434.0mm" height="497.0mm" viewBox="0 0 434.0 497.0">
+<rect x="0" y="0" width="434.0" height="497.0" fill="none" stroke="#000" stroke-width="0.5"/>
+<line x1="217.0" y1="0" x2="217.0" y2="497.0" stroke="#888" stroke-width="0.3" stroke-dasharray="4 3"/>
+<circle cx="217.0" cy="437.0" r="3" fill="none" stroke="#c00" stroke-width="0.4"/>
+<text x="222.0" y="433.0" font-size="6" font-family="Arial">yaw axis (object)</text>
+<circle cx="391.0" cy="472.0" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="387.0" y1="472.0" x2="395.0" y2="472.0" stroke="#000" stroke-width="0.2"/>
+<line x1="391.0" y1="468.0" x2="391.0" y2="476.0" stroke="#000" stroke-width="0.2"/>
+<circle cx="391.0" cy="402.0" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="387.0" y1="402.0" x2="395.0" y2="402.0" stroke="#000" stroke-width="0.2"/>
+<line x1="391.0" y1="398.0" x2="391.0" y2="406.0" stroke="#000" stroke-width="0.2"/>
+<circle cx="409.0" cy="472.0" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="405.0" y1="472.0" x2="413.0" y2="472.0" stroke="#000" stroke-width="0.2"/>
+<line x1="409.0" y1="468.0" x2="409.0" y2="476.0" stroke="#000" stroke-width="0.2"/>
+<circle cx="409.0" cy="402.0" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="405.0" y1="402.0" x2="413.0" y2="402.0" stroke="#000" stroke-width="0.2"/>
+<line x1="409.0" y1="398.0" x2="409.0" y2="406.0" stroke="#000" stroke-width="0.2"/>
+<circle cx="25.0" cy="472.0" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="21.0" y1="472.0" x2="29.0" y2="472.0" stroke="#000" stroke-width="0.2"/>
+<line x1="25.0" y1="468.0" x2="25.0" y2="476.0" stroke="#000" stroke-width="0.2"/>
+<circle cx="25.0" cy="402.0" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="21.0" y1="402.0" x2="29.0" y2="402.0" stroke="#000" stroke-width="0.2"/>
+<line x1="25.0" y1="398.0" x2="25.0" y2="406.0" stroke="#000" stroke-width="0.2"/>
+<circle cx="43.0" cy="472.0" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="39.0" y1="472.0" x2="47.0" y2="472.0" stroke="#000" stroke-width="0.2"/>
+<line x1="43.0" y1="468.0" x2="43.0" y2="476.0" stroke="#000" stroke-width="0.2"/>
+<circle cx="43.0" cy="402.0" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="39.0" y1="402.0" x2="47.0" y2="402.0" stroke="#000" stroke-width="0.2"/>
+<line x1="43.0" y1="398.0" x2="43.0" y2="406.0" stroke="#000" stroke-width="0.2"/>
+<circle cx="207.5" cy="319.0" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="203.5" y1="319.0" x2="211.5" y2="319.0" stroke="#000" stroke-width="0.2"/>
+<line x1="207.5" y1="315.0" x2="207.5" y2="323.0" stroke="#000" stroke-width="0.2"/>
+<circle cx="207.5" cy="25.0" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="203.5" y1="25.0" x2="211.5" y2="25.0" stroke="#000" stroke-width="0.2"/>
+<line x1="207.5" y1="21.0" x2="207.5" y2="29.0" stroke="#000" stroke-width="0.2"/>
+<circle cx="226.5" cy="319.0" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="222.5" y1="319.0" x2="230.5" y2="319.0" stroke="#000" stroke-width="0.2"/>
+<line x1="226.5" y1="315.0" x2="226.5" y2="323.0" stroke="#000" stroke-width="0.2"/>
+<circle cx="226.5" cy="25.0" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="222.5" y1="25.0" x2="230.5" y2="25.0" stroke="#000" stroke-width="0.2"/>
+<line x1="226.5" y1="21.0" x2="226.5" y2="29.0" stroke="#000" stroke-width="0.2"/>
+<circle cx="61.4" cy="315.4" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="57.4" y1="315.4" x2="65.4" y2="315.4" stroke="#000" stroke-width="0.2"/>
+<line x1="61.4" y1="311.4" x2="61.4" y2="319.4" stroke="#000" stroke-width="0.2"/>
+<circle cx="27.5" cy="281.4" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="23.5" y1="281.4" x2="31.5" y2="281.4" stroke="#000" stroke-width="0.2"/>
+<line x1="27.5" y1="277.4" x2="27.5" y2="285.4" stroke="#000" stroke-width="0.2"/>
+<circle cx="95.4" cy="281.4" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="91.4" y1="281.4" x2="99.4" y2="281.4" stroke="#000" stroke-width="0.2"/>
+<line x1="95.4" y1="277.4" x2="95.4" y2="285.4" stroke="#000" stroke-width="0.2"/>
+<circle cx="61.4" cy="247.5" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="57.4" y1="247.5" x2="65.4" y2="247.5" stroke="#000" stroke-width="0.2"/>
+<line x1="61.4" y1="243.5" x2="61.4" y2="251.5" stroke="#000" stroke-width="0.2"/>
+<circle cx="338.6" cy="281.4" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="334.6" y1="281.4" x2="342.6" y2="281.4" stroke="#000" stroke-width="0.2"/>
+<line x1="338.6" y1="277.4" x2="338.6" y2="285.4" stroke="#000" stroke-width="0.2"/>
+<circle cx="372.6" cy="247.5" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="368.6" y1="247.5" x2="376.6" y2="247.5" stroke="#000" stroke-width="0.2"/>
+<line x1="372.6" y1="243.5" x2="372.6" y2="251.5" stroke="#000" stroke-width="0.2"/>
+<circle cx="372.6" cy="315.4" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="368.6" y1="315.4" x2="376.6" y2="315.4" stroke="#000" stroke-width="0.2"/>
+<line x1="372.6" y1="311.4" x2="372.6" y2="319.4" stroke="#000" stroke-width="0.2"/>
+<circle cx="406.5" cy="281.4" r="2.25" fill="none" stroke="#000" stroke-width="0.3"/>
+<line x1="402.5" y1="281.4" x2="410.5" y2="281.4" stroke="#000" stroke-width="0.2"/>
+<line x1="406.5" y1="277.4" x2="406.5" y2="285.4" stroke="#000" stroke-width="0.2"/>
+<text x="396.0" y="480.0" font-size="5" font-family="Arial">upright drive</text>
+<text x="30.0" y="480.0" font-size="5" font-family="Arial">upright idle</text>
+<text x="212.5" y="327.0" font-size="5" font-family="Arial">camera rail</text>
+<text x="66.4" y="323.4" font-size="5" font-family="Arial">light left</text>
+<text x="343.6" y="289.4" font-size="5" font-family="Arial">light right</text>
+<text x="5" y="10" font-size="7" font-family="Arial">Base board 434 x 497 mm, holes 4.5 mm for 4x20 csk wood screws. Camera end at the top. Print at 100 %.</text>
+<line x1="5" y1="489.0" x2="55" y2="489.0" stroke="#000" stroke-width="0.6"/><text x="5" y="486.0" font-size="5" font-family="Arial">50 mm (check the print scale)</text>
+</svg>

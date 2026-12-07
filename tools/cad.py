@@ -30,6 +30,8 @@ def main(argv):
         script, argv = ROOT / "cad" / "scripts" / "check_clash.py", argv[1:]
     elif argv[:1] == ["balance"]:           # python tools/cad.py balance  (pitch CoG / torque)
         script, argv = ROOT / "cad" / "scripts" / "check_balance.py", []
+    elif argv[:1] == ["template"]:          # python tools/cad.py template  (base-board drilling)
+        script, argv = ROOT / "cad" / "scripts" / "base_template.py", []
     elif argv[:1] == ["sweep"]:             # python tools/cad.py sweep  (pitch sweep)
         script, argv = ROOT / "cad" / "scripts" / "check_sweep.py", []
     env = dict(os.environ, CAD_ROOT=str(ROOT / "cad"), CAD_RUN_MAIN="1",
