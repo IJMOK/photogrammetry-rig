@@ -26,9 +26,9 @@ P24,rail_carriage,camera,1,PETG,M4,"1x M4x25 + captive M4 nut + washer; knob",
 P25,post_lower,camera,1,PETG,M4,"1x M4x30 + captive nut; knob (height lock)",telescoping
 P26,post_upper,camera,1,PETG,M4,"",
 P27,tilt_joint,camera,1,PETG,M4,"1x M4x40 + captive nut + washer; knob",serrated faces
-P28,arca_clamp,camera,1,PETG,M4,"1x M4x40 + captive nut; knob; captive 1/4-20 nut underneath",38mm 45deg screw jaw
+P28,arca_clamp,camera,1,PETG,M4,"1x M4x40 + captive nut; knob",38mm 45deg screw jaw (no 1/4-20: Rob 7 Dec)
 P29,knob_m4,camera,5,PLA,M4,"captive M4 nut or bolt head",print 5 (+2 for lights)
-P30,pixel8a_cradle,phone,1,PETG,M4,"1x 1/4-20 x 3/8 screw (optional for tripod clamps)",camera bar/buttons/USB-C clear; CPL slot
+P30,pixel8a_cradle,phone,1,PETG,M4,"none",camera bar/buttons/USB-C clear; CPL slot
 P31,arca_plate_cross,phone,1,PETG,M4,"2x M3x8 + 2x insert to cradle",landscape or portrait
 P32,generic_cradle_body,phone,1,PETG,M6,"2x compression spring",65-85 mm
 P33,generic_cradle_jaw,phone,1,PETG,M6,"",
@@ -36,5 +36,5 @@ P34,light_arm,lights,2,PETG,M6,"1x M4x25 + nut each; knob",clamps to base edge
 P35,light_head,lights,2,PETG,M6,"1x 1/4-20 x 3/8 screw each into panel",cold-shoe/1/4 + polariser frame slot
 P36,polariser_frame,lights,2,PLA,M6,"cut polariser film",slides in front of LED panel
 P37,home_switch_mount,pitch,1,PETG,M5,"KW10: 2x M2x10 + nuts | hall: A3144 + 6x3 magnet",both footprints
-P38,electronics_box,electronics,1,PETG,M3,"4x M3x8 + inserts (lid); DC jack; cable glands optional",holds ESP32 + 2 drivers on perfboard
+P38,electronics_box,electronics,1,PETG,M3,"4x M3x8 + inserts (lid); DC jack; cable glands optional",holds the milled controller PCB (ESP32-DevKitC-32U + 2 socketed TMC2209)
 P39,tolerance_coupon,test,1,PETG,M4,"1x insert test; 1x 608 test",print first: insert hole + 608 seat + gear mesh + bayonet fit
