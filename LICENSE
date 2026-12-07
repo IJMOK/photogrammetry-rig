@@ -1,0 +1,10 @@
+This repository is dual-licensed by directory:
+
+- Hardware (cad/, docs/ and everything not listed below):
+  CERN Open Hardware Licence Version 2 - Strongly Reciprocal (CERN-OHL-S-2.0).
+  Full text: LICENSE-CERN-OHL-S
+
+- Firmware and software tools (firmware/, tools/):
+  MIT License. Full text: LICENSE-MIT
+
+SPDX: CERN-OHL-S-2.0 AND MIT
