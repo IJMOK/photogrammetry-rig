@@ -33,9 +33,9 @@ WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 SCHEMA = [  # mirrors firmware/src/settings.cpp
     ("yaw_ma", "float", 100, 1500, "yaw run current, mA RMS", 800),
-    ("pitch_ma", "float", 100, 1500, "pitch run current, mA RMS", 800),
+    ("pitch_ma", "float", 100, 1500, "pitch run current, mA RMS", 1000),
     ("yaw_hold_pct", "float", 0, 100, "yaw hold current, % of run", 30),
-    ("pitch_hold_pct", "float", 0, 100, "pitch hold current, % of run", 50),
+    ("pitch_hold_pct", "float", 0, 100, "pitch hold current, % of run", 80),
     ("yaw_idle_off", "bool", 0, 1, "disable yaw driver when idle", True),
     ("r_sense", "float", 0.05, 0.5, "driver sense resistor, ohm", 0.11),
     ("microsteps", "int", 1, 256, "microsteps (1,2,4..256)", 16),

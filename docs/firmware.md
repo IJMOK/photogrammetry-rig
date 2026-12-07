@@ -217,8 +217,12 @@ The default is 800 mA RMS, which is about 1.1 A peak: safe and cool.
   touchable (under about 60 °C) after a full scan.
 - **Too hot or noisy**: lower the current. The rig moves slowly, so
   500–700 mA is often enough for yaw.
-- **Pitch hold** (`pitch_hold_pct`, default 50 %) keeps the tilt from
-  dropping between moves. Raise it if the tilt creeps under a heavy object.
+- **Pitch** defaults to 1000 mA run and 80 % hold (`pitch_ma`,
+  `pitch_hold_pct`). The cradle hangs about 100 mm below the pitch axis, so
+  at pitch 90 gravity needs about 0.74 N m at the output, about 150 mN m at
+  the motor through the 5:1 (`python tools/cad.py balance`). At 50 % hold the
+  tilt would sag. If the tilt creeps or skips, raise `pitch_ma` (TMC2209 is
+  fine to about 1.2 A RMS with a heatsink) or lower the pitch acceleration.
 - **Yaw** turns off when idle (`yaw_idle_off`). During a scan it stays on at
   `yaw_hold_pct` so the platter doesn't drift between photos.
 - The driver's `cs` (current scale, 0–31) in the drivers panel shows the

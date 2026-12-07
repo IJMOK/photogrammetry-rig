@@ -8,9 +8,9 @@
 struct Settings {
   // driver currents
   float yawCurrentMa = 800;
-  float pitchCurrentMa = 800;
+  float pitchCurrentMa = 1000;  // cradle needs ~150 mN m at the motor at pitch 90 (cad check_balance)
   float yawHoldPct = 30;     // hold current as % of run (when yaw stays enabled)
-  float pitchHoldPct = 50;
+  float pitchHoldPct = 80;    // 50 % slipped in the balance check: hold must exceed ~150 mN m
   bool yawIdleOff = true;    // disable yaw driver when idle
   float rSense = 0.11f;      // ohm, StepStick / BTT V1.3
   int microsteps = 16;
