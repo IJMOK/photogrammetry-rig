@@ -32,7 +32,35 @@ project, cut with V-bits.
 | Microswitch (KW10 style) | 1 | "probably somewhere" |
 | PETG, PLA, Blu-Tack, soldering iron | | |
 
-## Order: all AliExpress (Rob, 7 Dec)
+## Ordered 7 Dec 2026 (AliExpress basket, £62.69)
+
+| Item | Listing (from Rob's basket) | £ |
+|---|---|---|
+| Ulanzi VL49 RGB 2000 mAh ×2 | Ulanzi Photography Select Store | 15.23 each |
+| Linear polariser, 2× 30×20 cm non-adhesive | FF and you Store | 6.10 |
+| V-bits 3.175 shank (**variant: 30D×0.2mm**) | JWXZ Official Store | 9.89 |
+| KW11-3Z roller microswitch ×10 | CNLW Store | 1.23 |
+| BTT TMC2209 V1.3 (spare) | BIGTREETECH Store | 6.29 |
+| A3144 hall sensors ×10 | EGBO Store | 2.38 |
+| 6×3 mm N35 magnets | Shop1102789187 | 3.28 |
+| 1/4"-20 socket caps ×10 (**length 3/8"**) | hihigh Store (+£1.44 shipping) | 2.27 |
+
+The home switch is a **KW11-3Z** (about 28×16×10 mm, 2× Ø3 holes ~22 mm
+apart), not a KW10: the mount is drawn for it.
+
+### Still to order (required)
+
+| Item | Qty | Search | ~£ |
+|---|---|---|---|
+| 100 µF **35 V** electrolytic | 5+ | **"100uF 35V electrolytic capacitor 6.3x11"** | 1 |
+| Female header strip 2.54 mm 1×40 | 2 | **"2.54mm female header 1x40 single row"** | 1 |
+| M3×4 grub screws | 1 pack | **"M3x4 grub screw set screw"** | 1 |
+| M8×60 + M8×45, 2 nylocs, 4 washers | 1 set | Screwfix / Toolstation | 3 |
+
+Optional: RELIFE RL-UVH902 UV solder mask + UV light (£2.17, seen on
+AliExpress) for the milled board.
+
+## Original order list (for reference)
 
 Listings found by web search on 7 Dec 2026. **AliExpress pages couldn't be read
 live, so prices and stock are unverified:** check the variant, price and UK

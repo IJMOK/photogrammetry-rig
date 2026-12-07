@@ -1,0 +1,70 @@
+name,value,unit,group,description
+# --- printer ---
+bed_x,256,mm,printer,Bambu P1S bed X
+bed_y,256,mm,printer,Bambu P1S bed Y
+bed_z,256,mm,printer,Bambu P1S max height
+cutter_x,18,mm,printer,front-left cutter keep-out X
+cutter_y,28,mm,printer,front-left cutter keep-out Y
+# --- tolerances (tune from the coupon) ---
+tol_hole,0.2,mm,tol,added to every round hole diameter (printed holes come out small)
+tol_fit,0.2,mm,tol,diametral clearance for a close sliding fit
+tol_slide,0.3,mm,tol,diametral clearance for a free slide / bayonet
+tol_press,0.1,mm,tol,diametral interference allowance for press fits
+# --- fasteners ---
+insert_d,4.0,mm,fastener,M3 heat-set insert hole diameter (tree-project inserts: confirm on coupon)
+insert_l,6.0,mm,fastener,M3 insert hole depth
+m3_clear,3.4,mm,fastener,M3 clearance hole
+m4_clear,4.5,mm,fastener,M4 clearance hole
+m8_clear,8.4,mm,fastener,M8 clearance hole
+# --- bearings and shafts ---
+b608_od,22.0,mm,bearing,608 outer diameter
+b608_id,8.0,mm,bearing,608 bore
+b608_w,7.0,mm,bearing,608 width
+b608_seat,22.25,mm,bearing,drawn 608 seat diameter (press fit after shrink: confirm on coupon)
+shaft_d,5.0,mm,motor,NEMA17 shaft diameter
+shaft_flat,4.5,mm,motor,NEMA17 shaft across the D flat
+dbore_d,5.2,mm,motor,drawn D-bore diameter (confirm on coupon)
+nema_face,42.3,mm,motor,NEMA17 face width
+nema_bolt,31.0,mm,motor,NEMA17 bolt square
+nema_boss,22.0,mm,motor,NEMA17 centre boss diameter
+nema_len,40.0,mm,motor,NEMA17 body length (measure yours)
+nema_mass,280,g,motor,NEMA17 mass (weigh yours)
+# --- gears ---
+gear_pa,20,deg,gear,pressure angle
+gear_backlash,0.2,mm,gear,total tooth thinning per mesh (split between both gears)
+gear_ca_extra,0.1,mm,gear,extra centre distance for printed gears
+helix_deg,25,deg,gear,herringbone helix angle
+yaw_mod,1.5,mm,gear,yaw module
+yaw_z1,15,,gear,yaw pinion teeth (on motor)
+yaw_z2,60,,gear,yaw platter gear teeth (4:1)
+yaw_w,8,mm,gear,yaw gear face width
+pl_mod,1.25,mm,gear,planetary module
+pl_sun,12,,gear,planetary sun teeth
+pl_planet,18,,gear,planetary planet teeth
+pl_ring,48,,gear,planetary ring teeth (ratio 1+ring/sun = 5)
+pl_n,3,,gear,number of planets
+pl_w,10,mm,gear,planetary face width
+# --- bayonet (holder interface) ---
+bay_d,24,mm,bayonet,plug diameter
+bay_depth,9,mm,bayonet,socket depth
+bay_lug_n,3,,bayonet,number of lugs
+bay_lug_w,30,deg,bayonet,lug angular width
+bay_lug_r,2.5,mm,bayonet,lug radial depth
+bay_lug_h,3,mm,bayonet,lug height
+bay_lug_z,2,mm,bayonet,lug bottom above plug bottom
+bay_turn,45,deg,bayonet,twist to lock
+bay_detent,0.4,mm,bayonet,detent ridge height on groove floor
+# --- object and motion ---
+obj_len,120,mm,object,largest object to scan
+obj_w,60,mm,object,object width
+obj_centre_h,70,mm,object,object centre above platter top (pitch axis height)
+hex_af,5.0,mm,object,hex key across flats (IKEA L-key on the wing)
+platter_d,140,mm,motion,platter diameter
+pitch_min,-45,deg,motion,pitch soft limit min
+pitch_max,90,deg,motion,pitch soft limit max
+# --- camera ---
+rail_min,150,mm,camera,camera distance min
+rail_max,400,mm,camera,camera distance max
+arca_w,38,mm,camera,Arca-Swiss dovetail width
+phone,pixel_8a,,camera,phone file in cad/phones/
+case_allowance,0,mm,camera,added all round for a phone case

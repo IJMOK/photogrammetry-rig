@@ -1,0 +1,15 @@
+{
+    "type": "process",
+    "name": "Scan rig PETG @BBL P1S",
+    "from": "User",
+    "inherits": "0.20mm Standard @BBL X1C",
+    "compatible_printers": [
+        "Bambu Lab P1S 0.4 nozzle"
+    ],
+    "print_settings_id": "Scan rig PETG @BBL P1S",
+    "wall_loops": "3",
+    "sparse_infill_density": "20%",
+    "skirt_loops": "0",
+    "brim_type": "no_brim",
+    "curr_bed_type": "Textured PEI Plate"
+}
