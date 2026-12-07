@@ -42,7 +42,9 @@ def check(name, shape, P):
         dims = sorted([obb.XLength, obb.YLength])
     except Exception:
         dims = sorted([bb.XLength, bb.YLength])
-    fits = dims[1] <= min(P.bed_x, P.bed_y) - 4 and bb.ZLength <= P.bed_z
+    usable = min(P.bed_x, P.bed_y) - 4
+    # straight, or along the bed diagonal (long thin parts such as the rail)
+    fits = (dims[1] <= usable or (dims[0] + dims[1]) / 2 ** 0.5 <= usable) and bb.ZLength <= P.bed_z
     return {
         "name": name,
         "valid": shape.isValid(),
@@ -58,8 +60,9 @@ def print_oriented(shape, rot):
     rot = (axis_x, axis_y, axis_z, degrees) or None, then laid on z=0 and
     centred on the origin in XY."""
     s = shape.copy()
-    if rot:
-        s.rotate(App.Vector(0, 0, 0), App.Vector(*rot[:3]), rot[3])
+    rots = rot if (rot and isinstance(rot[0], (tuple, list))) else ([rot] if rot else [])
+    for r in rots:
+        s.rotate(App.Vector(0, 0, 0), App.Vector(*r[:3]), r[3])
     bb = s.BoundBox
     s.translate(App.Vector(-(bb.XMin + bb.XMax) / 2.0, -(bb.YMin + bb.YMax) / 2.0, -bb.ZMin))
     return s
@@ -86,7 +89,7 @@ def build_module(mod_name, export=True, P=None, save=True):
         shape = fn(P)
         body = B.make_body(doc, name, shape)
         if name in place:
-            body.Placement = place[name]
+            body.Placement = place[name].multiply(body.Placement)
         printed = print_oriented(shape, rot) if len(entry) > 3 else shape
         r = check(name, printed, P)
         r.update(material=material, note=note, seconds=time.time() - t0, module=mod_name)

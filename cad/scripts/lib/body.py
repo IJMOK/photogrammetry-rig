@@ -14,10 +14,16 @@ FONT_FILES = ["arialbd.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf"]
 def make_body(doc, name, shape, color=None):
     """PartDesign Body whose BaseFeature is the generated shape. The script is
     the source of truth; the Body makes it a normal, editable FreeCAD part."""
+    # A shape moved with translate()/rotate() keeps the move as its Placement,
+    # which a Body's BaseFeature ignores: give that placement to the Body.
+    pl = shape.Placement
+    raw = shape.copy()
+    raw.Placement = App.Placement()
     src = doc.addObject("Part::Feature", name + "_src")
-    src.Shape = shape
+    src.Shape = raw
     body = doc.addObject("PartDesign::Body", name)
     body.BaseFeature = src
+    body.Placement = pl
     body.Label = name
     # object-level Visibility is stored in the file, so it also works headless
     src.Visibility = False

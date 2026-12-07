@@ -1,4 +1,4 @@
-"""Build the CAD headless: python tools/cad.py [module ...]
+r"""Build the CAD headless: python tools/cad.py [module ...]
 
 Finds freecadcmd (FREECADCMD, then %LOCALAPPDATA%\Programs\FreeCAD 1.1\bin,
 then the PATH) and runs cad/build.py with the chosen modules.
@@ -28,6 +28,8 @@ def main(argv):
     script = ROOT / "cad" / "build.py"
     if argv[:1] == ["clash"]:                 # python tools/cad.py clash <module>
         script, argv = ROOT / "cad" / "scripts" / "check_clash.py", argv[1:]
+    elif argv[:1] == ["sweep"]:             # python tools/cad.py sweep  (pitch sweep)
+        script, argv = ROOT / "cad" / "scripts" / "check_sweep.py", []
     env = dict(os.environ, CAD_ROOT=str(ROOT / "cad"), CAD_RUN_MAIN="1",
                CAD_MODULES=",".join(argv))
     r = subprocess.run([exe, str(script)], env=env)

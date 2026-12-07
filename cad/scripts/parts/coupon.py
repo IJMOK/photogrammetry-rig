@@ -134,12 +134,37 @@ def bay_plug(P):
     return s
 
 
+BAY_TEST = (0.4, 0.5, 0.6)
+
+
+def bay_test(P):
+    """Bayonet v2 test strip: three sockets with radial bumps of 0.4/0.5/0.6
+    (nub interference 0.15/0.25/0.35). Push the plug in, twist: pick the one
+    that clicks firmly but still turns by hand, and set bay_detent to it."""
+    boss = bayonet.socket_boss_d(P)
+    pitch = boss + 4.0
+    w = pitch * len(BAY_TEST) + 4.0
+    floor = 1.6
+    h = floor + P.bay_depth
+    s = Part.makeBox(w, boss + 12.0, PLATE_T)
+    s.translate(V(-2.0 - pitch / 2.0, -boss / 2.0 - 8.0, 0))
+    for i, d in enumerate(BAY_TEST):
+        x = pitch * i
+        b = cyl(boss, h, x, 0)
+        t = bayonet.socket_tool(P, detent=d)
+        t.translate(V(x, 0, floor))
+        s = s.fuse(b).cut(t)
+        s = engrave(s, _f(d), LABEL_H, LABEL_D, x, -boss / 2.0 - 4.0, PLATE_T)
+    return s.removeSplitter()
+
+
 # name -> (builder, material, print note)
 PARTS = {
     "coupon_plate": (plate, "PETG", "flat on the bed as modelled, no supports"),
     "coupon_gear15": (gear15, "PETG", "flat, no supports"),
     "coupon_gear20": (gear20, "PETG", "flat, no supports"),
-    "coupon_bay_plug": (bay_plug, "PETG", "grip down on the bed, no supports"),
+    "coupon_bay_plug": (bay_plug, "PETG", "grip down on the bed, no supports (v2 plug: lugs with nubs)"),
+    "coupon_bay_test": (bay_test, "PETG", "flat, sockets up, no supports (bayonet v2 detent test)"),
 }
 
 
@@ -154,4 +179,5 @@ def preview_placements(P):
         "coupon_gear15": App.Placement(V(L["gear_x"][0], y, 3.0), App.Rotation()),
         "coupon_gear20": g20,
         "coupon_bay_plug": App.Placement(V(L["bay_x"], y, 3.0 + P.bay_depth + 5.0), App.Rotation(V(1, 0, 0), 180)),
+        "coupon_bay_test": App.Placement(V(20.0, -40.0, 0), App.Rotation()),
     }

@@ -1,0 +1,22 @@
+{
+  "name": "Google Pixel 8a in Ott-box Defender case",
+  "source": "bare phone: Google Pixel hardware tech specs (support.google.com/pixelphone/answer/7158570), 152.1 x 72.7 x 8.9 mm, 188-189 g. Cased size measured by Rob 7 Dec 2026.",
+  "bare": {"length": 152.1, "width": 72.7, "depth": 8.9},
+  "cased": {"length": 161.4, "width": 82.8, "depth": 15.5},
+  "use": "cased",
+  "camera": {
+    "_note": "MEASURE: viewed from the back, phone upright, case on",
+    "lens_from_top": null,
+    "lens_from_left": null,
+    "bar_top_from_top": null,
+    "bar_bottom_from_top": null,
+    "bar_proud_of_case_back": null
+  },
+  "buttons": {
+    "_note": "right side seen from the front (left seen from the back); MEASURE with the case on",
+    "side": "right",
+    "from_top": null,
+    "to_top": null
+  },
+  "usb_c": {"edge": "bottom", "centre_from_left": null, "plug_clearance": 15}
+}

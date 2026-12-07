@@ -156,12 +156,106 @@ def platter_hub_gear(P):
     return s.removeSplitter()
 
 
-def platter_disc(P):
+def _blob(cx, cy, r, rng):
+    """Irregular 6-7 sided blob."""
+    n = rng.choice((6, 7))
+    a0 = rng.uniform(0, 2 * math.pi)
+    pts = []
+    for k in range(n):
+        a = a0 + 2 * math.pi * k / n + rng.uniform(-0.25, 0.25)
+        rr = r * rng.uniform(0.65, 1.0)
+        pts.append(V(cx + rr * math.cos(a), cy + rr * math.sin(a), 0))
+    pts.append(pts[0])
+    return Part.Face(Part.makePolygon(pts))
+
+
+def _cross(cx, cy, arm=8.0, w=1.0):
+    h = Part.Face(Part.makePolygon([V(cx - arm / 2, cy - w / 2, 0), V(cx + arm / 2, cy - w / 2, 0),
+                                    V(cx + arm / 2, cy + w / 2, 0), V(cx - arm / 2, cy + w / 2, 0),
+                                    V(cx - arm / 2, cy - w / 2, 0)]))
+    v = h.copy()
+    v.rotate(V(cx, cy, 0), V(0, 0, 1), 90)
+    return h.fuse(v).removeSplitter()
+
+
+def scale_points(P, dia):
+    """Crosshair centres: two pairs exactly scale_mm apart, at 90 degrees."""
+    d = P.scale_mm / 2.0
+    off = dia / 2.0 - 12.0
+    return [(-d, -off), (d, -off), (-off, -d), (-off, d)]
+
+
+def texture_faces(P, dia):
+    """Flat faces (z=0) for everything raised on the platter: blobs, crosses, labels."""
+    import random
+    from lib.body import text_solid
+    rng = random.Random(P.tex_seed)
+    r_out = dia / 2.0 - 2.0
+    r_in = bayonet.socket_boss_d(P) / 2.0 + 2.0
+    keep_out = []                                       # (x, y, radius)
+    for i in range(3):                                  # screw counterbores
+        a = math.radians(90 + 120 * i)
+        keep_out.append((INSERT_R * math.cos(a), INSERT_R * math.sin(a), 6.5 / 2 + 1.5))
+    marks = scale_points(P, dia)
+    for x, y in marks:
+        keep_out.append((x, y, 7.0))
+    # labels between each pair
+    d = P.scale_mm / 2.0
+    off = dia / 2.0 - 12.0
+    labels = [(0.0, -off, 0.0), (-off, 0.0, 90.0)]
+    for x, y, _ in labels:
+        keep_out.append((x, y, 9.0))
+
+    faces = [_cross(x, y) for x, y in marks]
+    placed, cell = [], 8.0
+    grid = {}
+    for _ in range(int(9000 * (dia / 140.0) ** 2)):
+        r = rng.uniform(P.tex_min, P.tex_max) if rng.random() < 0.6 else rng.uniform(P.tex_min, (P.tex_min + P.tex_max) / 2)
+        a = rng.uniform(0, 2 * math.pi)
+        rad = math.sqrt(rng.uniform((r_in + r) ** 2, (r_out - r) ** 2))
+        x, y = rad * math.cos(a), rad * math.sin(a)
+        if any(math.hypot(x - kx, y - ky) < kr + r for kx, ky, kr in keep_out):
+            continue
+        gx, gy = int(x // cell), int(y // cell)
+        ok = True
+        for ix in (gx - 1, gx, gx + 1):
+            for iy in (gy - 1, gy, gy + 1):
+                for (px, py, pr) in grid.get((ix, iy), ()):
+                    if math.hypot(x - px, y - py) < r + pr + P.tex_gap:
+                        ok = False
+                        break
+                if not ok:
+                    break
+            if not ok:
+                break
+        if not ok:
+            continue
+        grid.setdefault((gx, gy), []).append((x, y, r))
+        placed.append((x, y, r))
+    faces += [_blob(x, y, r, rng) for x, y, r in placed]
+    solids = [f.extrude(V(0, 0, P.tex_h)) for f in faces]
+    for x, y, rot in labels:
+        t = text_solid(f"{P.scale_mm:g} mm", 4.0, P.tex_h, 0, 0, 0)
+        if t:
+            t.rotate(V(0, 0, 0), V(0, 0, 1), rot)
+            t.translate(V(x, y, 0))
+            solids.append(t)
+    return solids, len(placed)
+
+
+def platter_disc(P, dia=None):
+    """Removable platter: base in one colour, raised texture + 50 mm scale
+    crosshairs in a second colour (pause at layer z = disc_t)."""
+    dia = dia or P.platter_d
     z0 = _disc_z(P)
-    s = cyl(P.platter_d, P.disc_t)
+    s = cyl(dia, P.disc_t)
     boss_d = bayonet.socket_boss_d(P)
     floor = 2.0
     s = s.fuse(cyl(boss_d, floor + P.bay_depth))
+    solids, n = texture_faces(P, dia)
+    tex = Part.makeCompound(solids)
+    tex.translate(V(0, 0, P.disc_t - 0.01))
+    s = s.fuse(tex)
     tool = bayonet.socket_tool(P)
     tool.translate(V(0, 0, floor))
     s = s.cut(tool)
@@ -171,7 +265,8 @@ def platter_disc(P):
         s = s.cut(cyl(P.m3_clear, P.disc_t + 2, x, y, -1))
         s = s.cut(cyl(6.5, P.disc_t, x, y, P.disc_t - 2.0))   # socket-cap counterbore
     s.translate(V(0, 0, z0))
-    return s.removeSplitter()
+    print(f"    platter texture: {n} blobs")
+    return s
 
 
 def holder_hex_key(P):
@@ -195,7 +290,8 @@ PARTS = {
     "yaw_housing": (yaw_housing, "PETG", "deck down on the bed, walls up, no supports", (1, 0, 0, 180)),
     "yaw_pinion": (yaw_pinion, "PETG", "gear down, collar up (nut trap opens upward)", None),
     "platter_hub_gear": (platter_hub_gear, "PETG", "gear teeth down, flange up; bearing seat opens at the bed", None),
-    "platter_disc": (platter_disc, "PLA or PETG", "flat side down, socket boss up", None),
+    "platter_disc": (platter_disc, "PLA or PETG, 2 colours", "flat side down; pause at layer z=4.0 mm (disc_t) and swap to the contrast colour", None),
+    "platter_disc_250": (lambda P: platter_disc(P, P.platter_max_d), "PLA or PETG, 2 colours", "fills the bed: flat side down, pause at z=4.0 mm for the colour change", None),
     "holder_hex_key": (holder_hex_key, "PETG", "plug down, hex socket up", None),
 }
 
@@ -221,4 +317,10 @@ def vitamins(P):
 
 # meshing gears (checked by tooth profile) and parts that touch by design
 CLASH_SKIP = [("yaw_pinion", "platter_hub_gear"),
+              ("platter_disc", "platter_disc_250"), ("holder_hex_key", "platter_disc_250"),
               ("platter_hub_gear", "vit_608_1"), ("platter_hub_gear", "vit_608_2")]
+
+
+def preview_placements(P):
+    """The two discs are alternatives: show the big one beside the rig."""
+    return {"platter_disc_250": App.Placement(V(P.platter_max_d / 2.0 + P.platter_d / 2.0 + 40.0, 0, 0), App.Rotation())}

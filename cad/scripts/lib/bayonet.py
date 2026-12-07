@@ -4,7 +4,7 @@ plug is a solid (add it to a holder).
 
 Socket axis is Z, floor at z=0, mouth at z=bay_depth. Push the plug in with
 its lugs in the entry slots, then twist bay_turn degrees (anticlockwise
-seen from above) until the lugs click over the detent ridges.
+seen from above) until the nub on each lug clicks past a radial bump.
 """
 import math
 
@@ -25,8 +25,16 @@ def _sector(r_in, r_out, a0, a1, z0, z1):
     return ring
 
 
-def socket_tool(P, depth_extra=0.0):
-    """Solid to subtract: bore + entry slots + locking grooves, minus detents."""
+def socket_tool(P, depth_extra=0.0, detent=None):
+    """Solid to subtract: bore + entry slots + locking grooves, minus a small
+    radial bump on the outer wall of each groove.
+
+    The click: only a narrow nub at the trailing end of each plug lug reaches
+    the groove's outer wall (the rest of the lug is relieved by bay_relief),
+    so the nub rides over the bump once, in the last few degrees of the turn,
+    and then sits behind it. The bump is radial, so it prints in XY where the
+    printer is accurate (a floor ramp would only be one or two layers)."""
+    detent = P.bay_detent if detent is None else detent
     c = P.tol_slide
     r = P.bay_d / 2.0 + c / 2.0
     r_lug = P.bay_d / 2.0 + P.bay_lug_r + c / 2.0
@@ -36,19 +44,19 @@ def socket_tool(P, depth_extra=0.0):
     gz1 = P.bay_lug_z + P.bay_lug_h + c / 2.0
     pad = math.degrees(c / r_lug)                 # angular clearance
     w = P.bay_lug_w + 2 * pad
-    ridges = []
+    bumps = []
     for i in range(P.bay_lug_n):
         a = i * 360.0 / P.bay_lug_n
         # entry slot, from the mouth down to the groove floor
         tool = tool.fuse(_sector(r - 0.5, r_lug, a - w / 2, a + w / 2, gz0, depth + 1 + depth_extra))
-        # locking groove, sweeping the turn
+        # locking groove, sweeping the turn (its far end is the hard stop)
         tool = tool.fuse(_sector(r - 0.5, r_lug, a - w / 2, a + P.bay_turn + w / 2, gz0, gz1))
-        if P.bay_detent > 0:
-            # ridge on the groove floor just behind the lug's locked position
-            ar = a + P.bay_turn - P.bay_lug_w / 2.0 - pad - 2.0
-            ridges.append(_sector(r, r_lug + 0.1, ar - 1.5, ar + 1.5, gz0 - 0.1, gz0 + P.bay_detent))  # groove only, not the bore
-    for rg in ridges:
-        tool = tool.cut(rg)
+        if detent > 0:
+            # bump just behind where the nub (trailing end of the lug) rests
+            ab = a + P.bay_turn - P.bay_lug_w / 2.0 - 2.5
+            bumps.append(_sector(r_lug - detent, r_lug + 0.1, ab - 1.0, ab + 1.0, gz0 - 0.1, gz1 + 0.1))
+    for b in bumps:
+        tool = tool.cut(b)
     return tool.removeSplitter()
 
 
@@ -58,13 +66,17 @@ def socket_boss_d(P, wall=3.0):
 
 def plug(P, length=None):
     """Plug solid: cylinder bay_d - tol_fit with lugs, bottom at z=0.
-    length defaults to bay_depth (flush with the socket mouth)."""
+    length defaults to bay_depth (flush with the socket mouth). Each lug is
+    relieved by bay_relief except a bay_nub_w nub at its trailing end
+    (the lower-angle side: the plug turns anticlockwise seen from above)."""
     length = length or P.bay_depth
     r = P.bay_d / 2.0 - P.tol_fit / 2.0
+    r_full = P.bay_d / 2.0 + P.bay_lug_r - P.tol_fit / 2.0
+    z0, z1 = P.bay_lug_z, P.bay_lug_z + P.bay_lug_h
     s = Part.makeCylinder(r, length)
     for i in range(P.bay_lug_n):
         a = i * 360.0 / P.bay_lug_n
-        s = s.fuse(_sector(r - 1.0, P.bay_d / 2.0 + P.bay_lug_r - P.tol_fit / 2.0,
-                           a - P.bay_lug_w / 2.0, a + P.bay_lug_w / 2.0,
-                           P.bay_lug_z, P.bay_lug_z + P.bay_lug_h))
+        a0, a1 = a - P.bay_lug_w / 2.0, a + P.bay_lug_w / 2.0
+        s = s.fuse(_sector(r - 1.0, r_full - P.bay_relief, a0, a1, z0, z1))
+        s = s.fuse(_sector(r - 1.0, r_full, a0, a0 + P.bay_nub_w, z0, z1))
     return s.removeSplitter()

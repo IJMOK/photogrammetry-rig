@@ -11,19 +11,19 @@ tol_fit,0.2,mm,tol,diametral clearance for a close sliding fit
 tol_slide,0.3,mm,tol,diametral clearance for a free slide / bayonet
 tol_press,0.1,mm,tol,diametral interference allowance for press fits
 # --- fasteners ---
-insert_d,4.0,mm,fastener,M3 heat-set insert hole diameter (tree-project inserts: confirm on coupon)
+insert_d,4.0,mm,fastener,M3 heat-set insert hole diameter (coupon 7 Dec: 4.0 best)
 insert_l,6.0,mm,fastener,M3 insert hole depth
 m3_clear,3.4,mm,fastener,M3 clearance hole
 m4_clear,4.5,mm,fastener,M4 clearance hole
-m8_clear,8.4,mm,fastener,M8 clearance hole
+m8_clear,8.3,mm,fastener,M8 hole (coupon 7 Dec: 8.3 best)
 # --- bearings and shafts ---
 b608_od,22.0,mm,bearing,608 outer diameter
 b608_id,8.0,mm,bearing,608 bore
 b608_w,7.0,mm,bearing,608 width
-b608_seat,22.25,mm,bearing,drawn 608 seat diameter (press fit after shrink: confirm on coupon)
+b608_seat,22.25,mm,bearing,drawn 608 seat diameter (coupon 7 Dec: 22.25 best)
 shaft_d,5.0,mm,motor,NEMA17 shaft diameter
 shaft_flat,4.5,mm,motor,NEMA17 shaft across the D flat
-dbore_d,5.2,mm,motor,drawn D-bore diameter (confirm on coupon)
+dbore_d,5.4,mm,motor,drawn D-bore diameter (coupon 7 Dec: 5.3 too tight, use 5.4)
 nema_face,42.3,mm,motor,NEMA17 face width
 nema_bolt,31.0,mm,motor,NEMA17 bolt square
 nema_boss,22.0,mm,motor,NEMA17 centre boss diameter
@@ -53,7 +53,9 @@ bay_lug_r,2.5,mm,bayonet,lug radial depth
 bay_lug_h,3,mm,bayonet,lug height
 bay_lug_z,2,mm,bayonet,lug bottom above plug bottom
 bay_turn,45,deg,bayonet,twist to lock
-bay_detent,0.4,mm,bayonet,detent ridge height on groove floor
+bay_detent,0.5,mm,bayonet,radial bump on the groove outer wall (nub interference = this - 0.25; coupon v2 tests 0.4/0.5/0.6)
+bay_relief,0.6,mm,bayonet,lug radial relief except the nub (must exceed detent - 0.25 + 0.15)
+bay_nub_w,5,deg,bayonet,width of the full-height nub at each lug's trailing end
 # --- turntable (yaw) ---
 nema_shaft_l,24,mm,motor,shaft length beyond the motor face
 yaw_gap,1.6,mm,turntable,M8 washer between deck and the lower 608 (sets the gear band height)
@@ -64,17 +66,43 @@ housing_hw,28,mm,turntable,housing half width
 hub_flange_d,56,mm,turntable,hub flange diameter (platter screws at r=24)
 disc_t,4,mm,turntable,platter disc thickness
 holder_h,25,mm,turntable,hex-key holder column height above the bayonet
+tex_h,0.6,mm,turntable,raised texture height (3 layers; colour change at disc_t)
+tex_seed,8,,turntable,random seed for the platter pattern (change for a new pattern)
+tex_min,0.8,mm,turntable,smallest blob radius (1.6 mm = 4 nozzle widths)
+tex_max,3.0,mm,turntable,largest blob radius
+tex_gap,1.0,mm,turntable,minimum gap between blobs
+scale_mm,50,mm,turntable,spacing of the scale crosshairs
 # --- object and motion ---
 obj_len,120,mm,object,largest object to scan
 obj_w,60,mm,object,object width
 obj_centre_h,70,mm,object,object centre above platter top (pitch axis height)
-hex_af,5.0,mm,object,hex key across flats (IKEA L-key on the wing)
-platter_d,140,mm,motion,platter diameter
+hex_af,5.0,mm,object,hex key across flats (IKEA L-key on the wing; measured 5.00; socket 5.2 = hex_af + tol_hole best on coupon)
+platter_d,140,mm,motion,small platter diameter (small objects like the wing)
+platter_max_d,250,mm,motion,large platter diameter: the yoke and base clear this (fills the P1S bed)
 pitch_min,-45,deg,motion,pitch soft limit min
 pitch_max,90,deg,motion,pitch soft limit max
 # --- camera ---
-rail_min,150,mm,camera,camera distance min
-rail_max,400,mm,camera,camera distance max
-arca_w,38,mm,camera,Arca-Swiss dovetail width
+rail_min,150,mm,camera,camera distance min (approx.)
+rail_max,400,mm,camera,camera distance max (approx.)
+rail_y0,110,mm,camera,rail near end from the yaw axis
+rail_len,310,mm,camera,rail length (prints diagonally on the P1S)
+rail_w,30,mm,camera,rail width
+rail_h,18,mm,camera,rail height
+cam_dist,250,mm,camera,carriage position along the rail (preview)
+col_w,24,mm,camera,square column outer size
+col_len,200,mm,camera,column length
+col_wall,2.4,mm,camera,column wall
+head_z,120,mm,camera,head block centre above the table (preview)
+tilt_deg,0,deg,camera,camera tilt (preview; + looks down)
+ear_d,32,mm,camera,tilt joint ear diameter
+ear_t,8,mm,camera,tilt joint ear thickness
+serr_n,24,,camera,tilt joint serrations (15 deg steps)
+serr_depth,1.0,mm,camera,serration depth
+knob_d,26,mm,camera,knob diameter
+m4_nut_af,7.0,mm,fastener,M4 nut across flats
+m4_head_d,7.0,mm,fastener,M4 socket cap head diameter
+arca_w,38,mm,camera,Arca-Swiss dovetail width at the base of the plate
+arca_bev,4.5,mm,camera,Arca 45 deg bevel height
+arca_t,10,mm,camera,printed Arca plate thickness
 phone,pixel_8a,,camera,phone file in cad/phones/
 case_allowance,0,mm,camera,added all round for a phone case
