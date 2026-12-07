@@ -33,5 +33,5 @@ P31,light_post,lights,2,PETG,"M4x25 + nut + knob",
 P32,light_plate,lights,2,PETG,"1/4-20 x 3/8 socket cap into the VL49 foot",
 P33,polariser_sleeve + bezel,lights,2 sets,PETG/PLA black,"film ~76 x 62",
 P34,base board,base,1,ply/MDF offcut,,~450 x 550 x 12+; uprights + rail + light feet screw to it
-P35,electronics_box,electronics,1,PETG,"4x M3x8 + inserts",holds the milled PCB (drawn once the board outline is fixed)
+P35,ebox_tray + ebox_lid,electronics,1 set,PETG,"8x insert; 4x M3x8 board + 4x M3x8 lid; 2x wood screw",from electronics/pcb/outline.json
 P36,coupon_* + coupon_bay_test,coupon,1 set,PETG,,tolerance coupon (done 7 Dec) + bayonet v2 test strip

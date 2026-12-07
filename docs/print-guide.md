@@ -17,6 +17,7 @@ orientation, and every plate below is sliced and ready
 | 5 | `lights` | VL49 stands + film frames | measure the VL49 (80 × 66 × 30 assumed) |
 | 6 | `holders` | cup, collets, clamp | bayonet result |
 | 7 | `gearbox`, `pitch_arms`, `upright_drive`, `upright_idle` | pitch stage | M8 bolts, base board |
+| 8 | `electronics` | box for the milled board (2 h) | board milled |
 | — | `platter_250` | big platter, optional | bayonet result |
 
 **Colour change on the platter discs:** the texture and crosshairs start at
@@ -97,6 +98,7 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | camera_rail | camera_rail | 1h 53m 28s | about 76 g | [camera_rail.gcode.3mf](../cad/out/plates/camera_rail.gcode.3mf) |
 | coupon | coupon_bay_plug, coupon_gear15, coupon_gear20, coupon_plate | 1h 42m 5s | about 45 g | [coupon.gcode.3mf](../cad/out/plates/coupon.gcode.3mf) |
 | cradle | cradle_spine, cradle_jaw, cradle_jaw_usb, pol_arm, pol_ring, pol_retainer | 1h 58m 13s | about 66 g | [cradle.gcode.3mf](../cad/out/plates/cradle.gcode.3mf) |
+| electronics | ebox_tray, ebox_lid | 2h 0m 7s | about 81 g | [electronics.gcode.3mf](../cad/out/plates/electronics.gcode.3mf) |
 | gearbox | pl_sun, pl_planet, pl_planet, pl_planet, pl_carrier, pl_carrier_cap, pl_ring_a, pl_ring_b | 3h 5m 6s | about 78 g | [gearbox.gcode.3mf](../cad/out/plates/gearbox.gcode.3mf) |
 | holders | holder_cup, holder_collet_3, holder_collet_5, holder_collet_8, collet_collar, holder_clamp | 1h 33m 59s | about 37 g | [holders.gcode.3mf](../cad/out/plates/holders.gcode.3mf) |
 | lights | light_foot, light_foot, light_post, light_post, light_plate, light_plate, polariser_sleeve, polariser_sleeve, polariser_bezel, polariser_bezel | 3h 43m 28s | about 118 g | [lights.gcode.3mf](../cad/out/plates/lights.gcode.3mf) |
