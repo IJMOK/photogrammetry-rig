@@ -48,15 +48,12 @@ project, cut with V-bits.
 The home switch is a **KW11-3Z** (about 28×16×10 mm, 2× Ø3 holes ~22 mm
 apart), not a KW10: the mount is drawn for it.
 
-### Still to order (required)
+### Still to order
 
-| Item | Qty | Search | ~£ |
-|---|---|---|---|
-| Female header strip 2.54 mm 1×40 | 2 | **"2.54mm female header 1x40 single row"** | 1 |
-
-In hand since 7 Dec: 100 µF caps (*must be 35 V or more: the tree stock is 10 V*),
-M3×4 grub screws, M8 bolts/nylocs/washers. Variants confirmed: V-bits 30D×0.2mm,
-1/4"-20 × 3/8" stainless.
+Nothing: everything required is ordered or in hand (7 Dec 2026). In hand:
+100 µF **35 V** caps (checked), female headers, M3×4 grub screws, M8
+bolts/nylocs/washers. Variants confirmed: V-bits 30D×0.2mm, 1/4"-20 × 3/8"
+stainless.
 
 Optional: RELIFE RL-UVH902 UV solder mask + UV light (£2.17, seen on
 AliExpress) for the milled board.
