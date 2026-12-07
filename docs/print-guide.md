@@ -2,38 +2,87 @@
 
 All parts are PETG unless noted, 0.20 mm layers, 3 walls, 20% infill, no
 supports, on the textured PEI plate. Every STL is already in its print
-orientation.
+orientation, and every plate below is sliced and ready
+(`cad/out/plates/*.gcode.3mf`). The whole rig is about **35 h and 1.2 kg**
+(plus 3h40 / 136 g for the optional 250 mm platter).
 
-## 1. Tolerance coupon (print this first)
+## Print order
 
-Plate `coupon` below: the test plate, two herringbone test gears and a
-bayonet plug. When it's printed, try each feature and note which size works:
-
-| Feature | Sizes on the plate | What to try | Put the winner in `cad/params.csv` |
+| # | Plate | Why now | Needs first |
 |---|---|---|---|
-| M3 insert holes | 3.9 / 4.0 / 4.1 | press in one of your tree-project inserts with the iron: it should go in straight and not push out at the bottom | `insert_d` |
-| Motor D-bores | D5.1 / D5.2 / D5.3 | push onto a NEMA17 shaft: snug, no wobble, slides on by hand | `dbore_d` |
-| Hex sockets | H5.1 / H5.2 / H5.3 | the wing's IKEA hex key: slides in without play | `tol_hole` (H = 5.0 + tol_hole ± 0.1) |
-| 608 seats | 22.1 / 22.25 / 22.4 | press a 608 in with a vice or thumb pressure: tight, no rattle, and it pushes out through the small hole | `b608_seat` |
-| M8 holes | 8.3 / 8.6 | an M8 bolt passes freely | `m8_clear` |
-| Test gears | 15T + 20T on the pegs | spin them: they should turn smoothly with a tiny bit of play, no binding at any point | `gear_backlash` (bigger = looser), `gear_ca_extra` |
-| Bayonet | plug in the socket | push in, twist 45°, it should click past the detent and not fall out upside down | `tol_slide` (looser), `bay_detent` (click strength) |
+| 1 | `bayonet_v2` | test strip with 0.4 / 0.5 / 0.6 detents + the new plug (52 min) | nothing |
+| 2 | `turntable` | yaw stage: with the camera post it already scans (yaw-only) | bayonet result (the disc and hex holder carry the bayonet) |
+| 3 | `camera_rail`, `camera_post` | camera side | nothing |
+| 4 | `cradle` | Pixel cradle + polariser disc | **lens measurements** (cad/phones/pixel_8a.json) |
+| 5 | `lights` | VL49 stands + film frames | measure the VL49 (80 × 66 × 30 assumed) |
+| 6 | `holders` | cup, collets, clamp | bayonet result |
+| 7 | `gearbox`, `pitch_arms`, `upright_drive`, `upright_idle` | pitch stage | M8 bolts, base board |
+| — | `platter_250` | big platter, optional | bayonet result |
 
-Then tell Claude which sizes won and it rebuilds the real parts to suit.
+**Colour change on the platter discs:** the texture and crosshairs start at
+z = 4.0 mm. In Bambu Studio, right-click the layer slider at 4.0 mm and add
+a pause (or filament change) before printing. `tools/slice.py` doesn't add it.
 
-*Note on the first coupon print (7 Dec):* its bayonet socket had the detent
-ridge reaching 0.25 mm into the bore, so the plug may feel tight in one spot
-near the end of the twist. Fixed in the generator; the real parts don't have it.
+## 1. Tolerance coupon (done 7 Dec)
+
+Results from Rob, now in `cad/params.csv`:
+
+| Feature | Sizes on the plate | Winner | Parameter |
+|---|---|---|---|
+| M3 insert holes | 3.9 / 4.0 / 4.1 | **4.0** | `insert_d` |
+| Motor D-bores | D5.1 / D5.2 / D5.3 | all tight: **5.4** | `dbore_d` |
+| Hex sockets | H5.1 / H5.2 / H5.3 | **5.2** (key is 5.00 across flats) | `hex_af` + `tol_hole` |
+| 608 seats | 22.1 / 22.25 / 22.4 | **22.25** | `b608_seat` |
+| M8 holes | 8.3 / 8.6 | **8.3** | `m8_clear` |
+| Bayonet | plug in socket | **jammed straight away** | redesigned: see below |
+
+**Bayonet v2.** The old click ridge sat on the groove floor and nothing could
+flex past it. Now only a 5° nub at the back of each lug reaches the groove
+wall; it rides over a small radial bump in the last few degrees of the
+twist (simulated: free to 35°, click at 38–42°, free again when locked at
+45°, hard stop after). Print `bayonet_v2`: push the plug into each socket and
+twist. Pick the one that clicks firmly but still turns by hand, and tell
+Claude (sets `bay_detent`: 0.4 / 0.5 / 0.6).
 
 ## 2. Turntable (yaw)
 
-Plate `turntable` below. Hardware: NEMA17 + 4× M3×8 (through the deck slots),
-M8×45 bolt head-up + 2 washers + nyloc, 2× 608 pressed into the hub from
-below, 3× M3 inserts in the hub flange + 3× M3×8 socket caps through the
-platter, M3×4 grub + M3 nut in the pinion collar, 4× M3 inserts in the housing
-side bosses (for the yoke arms later), 1× M3 insert + M3 thumbscrew in the
-hex-key holder. Wait for the coupon results before printing it: the 608
-seat, insert holes, D-bore and gear backlash all come from the coupon.
+Hardware: NEMA17 + 4× M3×10 through the deck slots, M8×45 bolt head-up + 2
+washers + nyloc, 2× 608 pressed into the hub from below, 3× M3 inserts in the
+hub flange + 3× M3×8 socket caps through the platter, M3×4 grub + M3 nut in
+the pinion collar, 4× M3 inserts in the housing side bosses (for the cradle
+arms), 1× M3 insert + M3 thumbscrew in the hex-key holder.
+
+## 3. Camera post
+
+Rail: 4× wood screws into the base board (or leave it loose on the table for
+yaw-only). Carriage: M4×16 down into an M4 nut slid into the rail channel from
+an end, knob on the head. Column: 2× M3 inserts in its foot, 2× M3×10
+through the carriage boss. Head block: M4 nut in the back pocket + M4×20
+with knob (height lock); M4×25 + nut + knob through the serrated ears
+(tilt, 15° steps; it tilts down only, the column blocks tilting up). Arca
+jaw: M4 nut dropped into the slot from the top, M4×40 from the jaw side with
+a knob. Knobs: push the bolt head into the pocket (the hex pin drives the
+socket); a drop of glue if loose.
+
+## 4. Cradle
+
+The jaws slide on the spine: one M4×16 + nut (in the spine channel) + knob
+each. The phone goes in buttons edge **down**: it rests on small ledges in
+the jaws and floats 1.5 mm above the spine, so nothing presses the buttons.
+Cut a 30 mm disc of polariser film, drop it into the ring and press the
+retainer in. The arm fixes to the camera-end jaw with 2× M3×8 (inserts), with
+±8 mm of slot to line the ring up with the lens.
+
+## 5. Lights
+
+Feet: 4 wood screws each, insert + M3 thumbscrew to lock the post (height and
+pan). Tilt: M4×25 + nut + knob. The light screws onto the plate with a
+1/4"-20 × 3/8" socket cap from below. Cut film to about 76 × 62 mm, lay it in
+the sleeve and press the bezel's pins in.
+
+## 6. Pitch stage
+
+See [assembly.md](assembly.md).
 
 <!-- sliced -->
 
@@ -45,11 +94,12 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 |---|---|---|---|---|
 | bayonet_v2 | coupon_bay_test, coupon_bay_plug | 51m 39s | about 25 g | [bayonet_v2.gcode.3mf](../cad/out/plates/bayonet_v2.gcode.3mf) |
 | camera_post | camera_carriage, camera_column, head_block, arca_clamp, arca_jaw, arca_plate_test, knob_m4, knob_m4, knob_m4, knob_m4 | 3h 54m 28s | about 142 g | [camera_post.gcode.3mf](../cad/out/plates/camera_post.gcode.3mf) |
-| camera_rail | camera_rail | 1h 43m 41s | about 75 g | [camera_rail.gcode.3mf](../cad/out/plates/camera_rail.gcode.3mf) |
+| camera_rail | camera_rail | 1h 53m 28s | about 76 g | [camera_rail.gcode.3mf](../cad/out/plates/camera_rail.gcode.3mf) |
 | coupon | coupon_bay_plug, coupon_gear15, coupon_gear20, coupon_plate | 1h 42m 5s | about 45 g | [coupon.gcode.3mf](../cad/out/plates/coupon.gcode.3mf) |
+| cradle | cradle_spine, cradle_jaw, cradle_jaw_usb, pol_arm, pol_ring, pol_retainer | 1h 58m 13s | about 66 g | [cradle.gcode.3mf](../cad/out/plates/cradle.gcode.3mf) |
 | gearbox | pl_sun, pl_planet, pl_planet, pl_planet, pl_carrier, pl_carrier_cap, pl_ring_a, pl_ring_b | 3h 5m 6s | about 78 g | [gearbox.gcode.3mf](../cad/out/plates/gearbox.gcode.3mf) |
 | holders | holder_cup, holder_collet_3, holder_collet_5, holder_collet_8, collet_collar, holder_clamp | 1h 33m 59s | about 37 g | [holders.gcode.3mf](../cad/out/plates/holders.gcode.3mf) |
-| lights | light_foot, light_foot, light_post, light_post, light_plate, light_plate, polariser_sleeve, polariser_sleeve, polariser_bezel, polariser_bezel | 3h 44m 21s | about 118 g | [lights.gcode.3mf](../cad/out/plates/lights.gcode.3mf) |
+| lights | light_foot, light_foot, light_post, light_post, light_plate, light_plate, polariser_sleeve, polariser_sleeve, polariser_bezel, polariser_bezel | 3h 43m 28s | about 118 g | [lights.gcode.3mf](../cad/out/plates/lights.gcode.3mf) |
 | pitch_arms | cradle_arm_r, cradle_arm_l | 4h 6m 30s | about 125 g | [pitch_arms.gcode.3mf](../cad/out/plates/pitch_arms.gcode.3mf) |
 | platter_250 | platter_disc_250 | 3h 40m 7s | about 136 g | [platter_250.gcode.3mf](../cad/out/plates/platter_250.gcode.3mf) |
 | turntable | yaw_housing, yaw_pinion, platter_hub_gear, platter_disc, holder_hex_key | 4h 20m 20s | about 148 g | [turntable.gcode.3mf](../cad/out/plates/turntable.gcode.3mf) |
