@@ -55,6 +55,7 @@ given instead of a link: pick a listing with 4.7+ stars and plenty of orders.
 | Female header strip 2.54 mm 1×40 | 2 | search **"2.54mm female header 1x40 single row"** | 1–2 |
 | KW10 microswitch, roller lever (skip if you find yours) | 1 | search **"KW10 micro limit switch roller lever"** | 1 |
 | A3144 hall sensors + 6×3 mm neodymium magnets | 1 pack each | search **"A3144 hall sensor"**, **"6x3mm neodymium magnet"** | 2–3 |
+| M3×4 grub screws (gears on the motor D-shafts) | 1 pack | search **"M3x4 grub screw set screw"** | 1 |
 | 1/4"-20 × 3/8" camera screws | 4 | search **"1/4 camera screw 3/8 inch"** | 1–2 |
 | M8×60 + M8×45 bolts, 2 nylocs, 4 washers | 1 set | Screwfix/Toolstation is quicker | 3 |
 
@@ -63,12 +64,23 @@ given instead of a link: pick a listing with 4.7+ stars and plenty of orders.
 PETG for structural parts and gears, PLA in two contrasting colours for the
 textured platter. Grams per part come from Bambu Studio once the CAD exists.
 
+### C. Cheap stock worth adding (optional)
+
+| Item | ~£ | Why |
+|---|---|---|
+| Spare TMC2209 | 3–4 | most likely part to die on the bench |
+| KW10 as a 5-pack | 1–2 | same price as one |
+| 608ZZ 10-pack | 3–5 | only if fewer than 6 on hand |
+| UV solder mask + UV torch | 3–5 | stops solder running along tracks on milled boards |
+| M3×40, 10-pack | 1 | only if tree stock lacks 4 |
+| Stick-on rubber feet | 1 | stops the rig walking |
+
 ## Rough spend
 
 | Group | ~£ |
 |---|---|
 | Ulanzi VL49 ×2 + film (A) | 30–55 |
-| Tools + electronics (B) | 19 |
+| Tools + electronics (B) | 20 |
 | **Total** | **~50–75** |
 
 ## Deliberately left out
