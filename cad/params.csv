@@ -92,7 +92,7 @@ cam_dist,250,mm,camera,carriage position along the rail (preview)
 col_w,24,mm,camera,square column outer size
 col_len,200,mm,camera,column length
 col_wall,2.4,mm,camera,column wall
-head_z,120,mm,camera,head block centre above the table (preview)
+head_z,104,mm,camera,tilt axis above the table/base board (104 puts the Pixel lens level with the object on the full rig; ~76 for the yaw-only stand)
 tilt_deg,0,deg,camera,camera tilt (preview; + looks down)
 ear_d,32,mm,camera,tilt joint ear diameter
 ear_t,8,mm,camera,tilt joint ear thickness
