@@ -46,7 +46,7 @@ All on the PCB. Pin 1 is the first one named.
 
 **Motors.** The motors' cables are likely a 6-pin PH2.0 at the motor and a 4-pin XH (or Dupont) at the far end. MY and MP take a plain 4-way 2.54 header, or a JST-XH 4-way header (2.50 pitch fits the 2.54 holes) for a locking plug. Find the coil pairs with a meter: two pins with about 2–3Ω between them are one coil. One coil goes on 1A/1B, the other on 2A/2B. If a motor turns the wrong way, swap the two wires of one coil (or flip it in the firmware).
 
-**Home.** J4 has 5V, not 3V3, because the A3144 needs 4.5V or more. It's still safe for the ESP32: the A3144's output is open collector, so it only ever pulls IO19 down, and IO19 is pulled up to 3V3 inside the ESP32. Wire it 5V → VCC, GND → GND, IO19 → OUT. The hall reads LOW with the magnet there, so set "home triggers high" off in the firmware settings for a hall. The KW11-3Z microswitch goes COM and NC to IO19 and GND (the 5V pin unused): open (HIGH) = triggered, which is the firmware default.
+**Home.** J4 has 5V, not 3V3, because the A3144 needs 4.5V or more. It's still safe for the ESP32: the A3144's output is open collector, so it only ever pulls IO19 down, and IO19 is pulled up to 3V3 inside the ESP32. Wire it 5V → VCC, GND → GND, IO19 → OUT. The hall reads LOW with the magnet there, so set `home_high_trig` to 0 in the firmware settings for a hall. The KW11-3Z microswitch goes COM and NC to IO19 and GND (the 5V pin unused): open (HIGH) = triggered, which is the firmware default.
 
 **E-stop.** An NC button between IO18 and GND. Pressed, or a broken wire, reads HIGH = stop.
 
