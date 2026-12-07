@@ -44,8 +44,7 @@ given instead of a link: pick a listing with 4.7+ stars and plenty of orders.
 | Item | Qty | Listing / search | Notes |
 |---|---|---|---|
 | Ulanzi VL49 mini LED panel | 2 | [Ulanzi VL49 RGB, 2500–9000K, 2000 mAh](https://www.aliexpress.com/item/1005001657822748.html) (Ulanzi Official Store); alt [listing 2](https://www.aliexpress.com/item/1005001616242515.html) | search saw $13.52–32.51 depending on variant. Pick the 2000 mAh Type-C version with CRI 95+. The RGB has a white mode, which is the one to use |
-| Linear polarising film, ~20×30 cm, **non-adhesive** | 1 pack (2 sheets) | search **"Selens 2Pcs 20*30cm Non-Adhesive Linear Polarizing Film"**; adhesive version [1005006112268069](https://www.aliexpress.com/i/1005006112268069.html) | non-adhesive slides into the printed frames. One sheet does both lights, the other is spare. Edmund Optics UK XP38 is the quality fallback |
-| 37 mm clip-on CPL for phone | 1 | [ZOMEI 37mm clip CPL](https://www.aliexpress.com/item/32730220828.html), or search **"37mm CPL clip phone polarizer"** | ZOMEI is a real filter brand. The cradle holds the filter, so the clip is only a spare |
+| Linear polarising film, ~20×30 cm, **non-adhesive** | 1 pack (2 sheets) | search **"Selens 2Pcs 20*30cm Non-Adhesive Linear Polarizing Film"**; adhesive version [1005006112268069](https://www.aliexpress.com/i/1005006112268069.html) | non-adhesive slides into the printed frames. One sheet covers both lights **and** the camera disc (the phone cradle holds a rotatable film disc over the lens, so no CPL is needed). Take the cheapest non-adhesive 20×30 listing with good reviews |
 
 ### B. Tools and electronics
 
@@ -56,7 +55,6 @@ given instead of a link: pick a listing with 4.7+ stars and plenty of orders.
 | Female header strip 2.54 mm 1×40 | 2 | search **"2.54mm female header 1x40 single row"** | 1–2 |
 | KW10 microswitch, roller lever (skip if you find yours) | 1 | search **"KW10 micro limit switch roller lever"** | 1 |
 | 1/4"-20 × 3/8" camera screws | 4 | search **"1/4 camera screw 3/8 inch"** | 1–2 |
-| Compression spring assortment | 1 box | search **"compression spring assortment box"** | 3–4 |
 | M8×60 + M8×45 bolts, 2 nylocs, 4 washers | 1 set | Screwfix/Toolstation is quicker | 3 |
 
 ### Filament
@@ -68,9 +66,9 @@ textured platter. Grams per part come from Bambu Studio once the CAD exists.
 
 | Group | ~£ |
 |---|---|
-| Lighting + film + CPL (A) | 35–60 |
-| Tools + electronics (B) | 20 |
-| **Total** | **~55–80** |
+| Ulanzi VL49 ×2 + film (A) | 30–55 |
+| Tools + electronics (B) | 16 |
+| **Total** | **~45–70** |
 
 ## Deliberately left out
 
@@ -86,3 +84,6 @@ textured platter. Grams per part come from Bambu Studio once the CAD exists.
   - spare 608s;
   - rubber feet;
   - counterweight nuts (use any scrap steel or coins).
+- **Cut for cost** (Rob, 7 Dec):
+  - 37 mm CPL: a linear film disc in a printed rotating holder over the Pixel lens does the same cross-polarisation;
+  - spring assortment: printed PETG flexures in the spring clamp and the generic cradle.

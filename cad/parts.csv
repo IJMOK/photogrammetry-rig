@@ -19,7 +19,7 @@ P17,holder_hex_key,holders,1,PETG,M4,"1x M3x10 thumbscrew + 1x insert",5mm hex (
 P18,holder_collet_body,holders,1,PETG,M6,"none",ER-style; 3-5 and 5-8 inserts
 P19,holder_collet_nut,holders,1,PETG,M6,"none",tapered thumb nut
 P20,holder_blutack_cup,holders,1,PLA,M6,"none",
-P21,holder_spring_clamp,holders,1,PETG,M6,"1x small compression spring + M3x20 pivot",
+P21,holder_spring_clamp,holders,1,PETG,M6,"none",printed flexure spring (no bought spring)
 P22,rail_seg_1,camera,1,PETG,M4,"4x M3x12 + 4x insert (joint)",150-400 mm slotted rail in two pieces
 P23,rail_seg_2,camera,1,PETG,M4,"",
 P24,rail_carriage,camera,1,PETG,M4,"1x M4x25 + captive M4 nut + washer; knob",
@@ -28,9 +28,9 @@ P26,post_upper,camera,1,PETG,M4,"",
 P27,tilt_joint,camera,1,PETG,M4,"1x M4x40 + captive nut + washer; knob",serrated faces
 P28,arca_clamp,camera,1,PETG,M4,"1x M4x40 + captive nut; knob",38mm 45deg screw jaw (no 1/4-20: Rob 7 Dec)
 P29,knob_m4,camera,5,PLA,M4,"captive M4 nut or bolt head",print 5 (+2 for lights)
-P30,pixel8a_cradle,phone,1,PETG,M4,"none",camera bar/buttons/USB-C clear; CPL slot
+P30,pixel8a_cradle,phone,1,PETG,M4,"none",camera bar/buttons/USB-C clear; rotating polariser-film disc holder over main lens (no CPL)
 P31,arca_plate_cross,phone,1,PETG,M4,"2x M3x8 + 2x insert to cradle",landscape or portrait
-P32,generic_cradle_body,phone,1,PETG,M6,"2x compression spring",65-85 mm
+P32,generic_cradle_body,phone,1,PETG,M6,"none",65-85 mm; printed flexure spring
 P33,generic_cradle_jaw,phone,1,PETG,M6,"",
 P34,light_arm,lights,2,PETG,M6,"1x M4x25 + nut each; knob",clamps to base edge
 P35,light_head,lights,2,PETG,M6,"1x 1/4-20 x 3/8 screw each into panel",cold-shoe/1/4 + polariser frame slot
