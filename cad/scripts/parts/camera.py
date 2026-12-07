@@ -68,8 +68,10 @@ def camera_rail(P):
     top = zt + P.rail_h
     s = s.cut(Part.makeBox(slot_w, P.rail_len + 2, skin + 1, V(-slot_w / 2.0, y0 - 1, top - skin)))
     s = s.cut(Part.makeBox(ch_w, P.rail_len + 2, ch_h, V(-ch_w / 2.0, y0 - 1, top - skin - ch_h)))
-    for sx in (-1, 1):                      # inserts to join the rig base later
-        s = s.cut(cyl(P.insert_d, P.insert_l + 0.01, sx * 10.0, y0 + 8.0, top - P.insert_l))
+    for y in (y0 + 8.0, y0 + P.rail_len - 8.0):   # 4x20 wood screws into the base board, beside the slot
+        for sx in (-1, 1):
+            s = s.cut(cyl(4.5, P.rail_h + 2, sx * 9.5, y, zt - 1))
+            s = s.cut(cyl(8.0, P.rail_h - 6.0 + 1, sx * 9.5, y, zt + 6.0))   # 1.5 mm walls each side
     return s.removeSplitter()
 
 

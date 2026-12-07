@@ -98,7 +98,7 @@ def light_plate(P):
     s = plate.fuse(ear).fuse(web).fuse(cam.serrations(P, 0.0, -1, 180.0 / P.serr_n, 0.0, zt))
     s = s.cut(Part.makeCylinder(P.m4_clear / 2.0, 40.0, V(-20.0, 0, zt), V(1, 0, 0)))
     s = s.cut(cyl(6.6, PLATE_T + 2, -8.0, 0, zp - 1))           # 1/4"-20 clearance, off the ear
-    s = s.cut(cyl(10.5, 3.0, -8.0, 0, zp - 0.01))               # socket-cap head recess (from below)
+    # no head recess: a 3/8" screw through the 5 mm plate leaves ~4.5 mm in the light's foot
     return s.removeSplitter()
 
 

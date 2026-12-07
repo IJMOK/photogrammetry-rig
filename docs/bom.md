@@ -125,3 +125,26 @@ textured platter. Grams per part come from Bambu Studio once the CAD exists.
 - **Cut for cost** (Rob, 7 Dec):
   - 37 mm CPL: a linear film disc in a printed rotating holder over the Pixel lens does the same cross-polarisation;
   - spring assortment: printed PETG flexures in the spring clamp and the generic cradle.
+
+## Hardware count from the finished CAD (7 Dec 2026, evening)
+
+Counted from [`cad/parts.csv`](../cad/parts.csv) after the camera post, pitch
+stage, holders, lights and cradle were drawn. **Check these against stock**,
+especially the M4 bolts (8 now, the first list said 6) and the M8 lengths.
+
+| Item | Qty | Where |
+|---|---|---|
+| M3 heat-set inserts | 20 (+4 electronics box) | housing 4, hub 3, hex holder 1, column 2, drive upright 4, idle upright 2, light feet 2, cradle jaw 2 |
+| M3×4 grub + M3 nut | 2 + 2 | yaw pinion, sun gear |
+| M3×8 socket cap | 9 (+4 box) | disc 3, pitch motor 4, polariser arm 2 |
+| M3×10 | 12 | yaw motor 4, hex thumbscrew 1, column 2, carrier cap 3 (self-tapped), light thumbscrews 2 |
+| M3×12 | 4 | cradle arms to the housing |
+| M3×16 + M3 nut | 3 + 1 | collet collar 1 (+ nut), KW11-3Z 2 |
+| M3×40 | 4 | gearbox ring halves into the drive upright |
+| **M4 socket cap + nut** | **8 + 8** | ×16: carriage lock, 2 cradle jaws; ×20: head height lock; ×25: head tilt, 2 light tilts; ×40: Arca jaw |
+| M8 bolts | 1× M8×45, 2× M8×35 | yaw axle; two pitch pivots (35–40 fine) |
+| M8 nuts / washers | 1 nyloc + 2 plain / ~6 | the pivot nuts sit captive in the cradle arms |
+| 608 bearings | 6 | hub 2, uprights 2 each |
+| Wood screws 4×20 countersunk | 20 | uprights 8, light feet 8, camera rail 4 |
+| 1/4"-20 × 3/8" socket cap | 2 | light plates into the VL49 feet (ordered) |
+| Base board | 1 | any ~450 × 550 ply/MDF offcut, 12 mm or thicker |
