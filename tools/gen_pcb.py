@@ -1,5 +1,5 @@
 """Milled controller PCB for the photogrammetry rig (7 Dec 2026, CAM reworked 8 Dec): an ESP32-DevKitC-32U,
-two TMC2209 StepSticks and a Mini560 5V buck on single-sided 1.2mm FR4, cut on the PrintNC. Adapted from
+two TMC2209 StepSticks and a Mini560 5V buck on single-sided 1.6mm FR4, cut on the PrintNC. Adapted from
 StairTreeChoir/tools/gen_pcb.py (its v2 rules, after the first tree panel: no copper under 1.0mm, 1.2mm
 tracks, no slivers or floating copper, thermal reliefs on GND pads, wire links where single-sided copper
 can't get through).
@@ -58,7 +58,7 @@ HOLE_IN = 4.0            # fixing hole centres in from both edges
 FIX_HOLE_D = 3.2         # M3 clearance, into heat-set inserts in the printed holder
 HOLE_KEEP = 2.5          # no copper at all within this of a fixing hole's edge (brief, 7 Dec 2026)
 KEEP_R = FIX_HOLE_D / 2 + HOLE_KEEP
-THICK = 1.2              # FR4 sheet, single-sided
+THICK = 1.6              # FR4 sheet, single-sided (Rob's blanks: 150 x 200 x 1.6, 8 Dec)
 
 # ---- copper rules (v2, no solder mask) ----
 CLEAR = 1.0                        # copper to copper between nets (drawn), and pad to pour at least
@@ -1432,7 +1432,7 @@ BOM = [
     ("W1, W2, W3", "wire link (resistor-lead offcut)", 3, "component side, lying flat; fit before the sockets"),
     ("", "M3 x 8 screw + M3 heat-set insert", 4, "into the printed holder"),
     ("", "LED + 2-way Dupont lead (panel LED)", 1, "the 1k R4 is on the board"),
-    ("", f"FR4 single-sided 1.2mm blank, {BLANK_W:g} x {BLANK_H:g} (BLANK_W/H; at least 102 x 146)", 1,
+    ("", f"FR4 single-sided {THICK:g}mm blank, {BLANK_W:g} x {BLANK_H:g} (BLANK_W/H; at least 102 x 146)", 1,
      "two boards (one spare); drops into the fixture pocket"),
     ("tool", f"V-bit {VBIT_ANGLE:g}° x {VBIT_TIP:g}mm tip, 3.175 shank", 1, "isolation (cam/2)"),
     ("tool", f"{M2_D:g}mm flat 2-flute carbide end mill", 1, "fixture, clearing, 3.2 + dowel holes, cut-out (cam/1, 3, 6)"),

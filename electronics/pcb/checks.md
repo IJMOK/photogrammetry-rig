@@ -65,7 +65,7 @@ Panel 98 x 142mm (1 x 2 boards, 4mm apart) in the middle of a 150 x 200 blank; t
 | 1_fixture_pocket_2mm.nc | 2mm flat 2-flute carbide end mill | 21.6 m | ~22 min |
 | 2_isolation_vbit.nc | 30 deg x 0.2mm tip v-bit - engraving bit | 20.4 m | ~58 min |
 | 3_clearing_2mm.nc | 2mm flat 2-flute carbide end mill | 1.5 m | ~7 min |
-| 4_drill_1mm.nc | 1mm carbide pcb drill | 0.6 m | ~16 min |
+| 4_drill_1mm.nc | 1mm carbide pcb drill | 0.7 m | ~19 min |
 | 5_holes_1mm_endmill.nc | 1mm flat 2-flute carbide end mill | 0.1 m | ~4 min |
-| 6_cutout_2mm.nc | 2mm flat 2-flute carbide end mill | 1.6 m | ~8 min |
-| all six | 5 tool changes | | ~113 min (~92 without the fixture, which is milled once) |
+| 6_cutout_2mm.nc | 2mm flat 2-flute carbide end mill | 2.3 m | ~10 min |
+| all six | 5 tool changes | | ~118 min (~97 without the fixture, which is milled once) |

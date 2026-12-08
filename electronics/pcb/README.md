@@ -1,6 +1,6 @@
 # Rig controller PCB (PrintNC: V-bit isolation, 2mm clearing, 1mm drill)
 
-The rig's controller on single-sided 1.2mm FR4: an ESP32-DevKitC-32U, two TMC2209 StepSticks (yaw and pitch) and a Mini560 5V buck. Everything plugs into sockets. It's cut 2-up (one spare) from a copper-clad blank that sits in a pocket milled into the sacrificial board. There is **no solder mask**, so the copper is laid out to keep solder where it belongs.
+The rig's controller on single-sided 1.6mm FR4 (150 × 200 blanks): an ESP32-DevKitC-32U, two TMC2209 StepSticks (yaw and pitch) and a Mini560 5V buck. Everything plugs into sockets. It's cut 2-up (one spare) from a copper-clad blank that sits in a pocket milled into the sacrificial board. There is **no solder mask**, so the copper is laid out to keep solder where it belongs.
 
 The generator is `tools/gen_pcb.py`, copied from the Stair Tree Choir board and its v2 rules (after the first tree panel flaked):
 - no copper narrower than 1.0mm (`MIN_CU`); every track is 1.2 wide, narrowing to 1.0 for the last 1mm into a pad (`NECK_W`, less copper for solder to run along);
@@ -47,7 +47,7 @@ The old one-tool job (a 1.0mm end mill for everything, no tool change) is kept, 
 
 ## What you need
 
-- A **150 × 200 single-sided FR4 blank, 1.2mm** (`BLANK_W`, `BLANK_H`: change them to your real blank and re-run; anything that holds 102 × 146 plus ~10mm all round works. 100 × 160 is too narrow). The panel is 98 × 142 in its middle; the cut-out reaches 2mm past it.
+- A **150 × 200 single-sided FR4 blank, 1.6mm** (Rob's stock) (`BLANK_W`, `BLANK_H`: change them to your real blank and re-run; anything that holds 102 × 146 plus ~10mm all round works. 100 × 160 is too narrow). The panel is 98 × 142 in its middle; the cut-out reaches 2mm past it.
 - Double-sided tape under the blank (the boards are cut free with no tabs).
 - Cutters, all 3.175 shank, sharp: **30° × 0.2mm V-bit**, **2mm flat 2-flute carbide end mill** (centre-cutting: it plunges), **1.0mm carbide PCB drill**, **1.0mm flat 2-flute carbide end mill**.
 - Two **3mm dowel pins** (or 3mm drill shanks) for the registration holes, if you ever flip a blank.
@@ -78,11 +78,11 @@ The old one-tool job (a 1.0mm end mill for everything, no tool change) is kept, 
 | Dowel holes in the fixture | 2mm | 18,000 | 200 helical | | 6 below the pocket floor, 0.5 a turn |
 | Isolation | V-bit | 18,000 | 400 | 40 | 0.10, one pass |
 | Clearing | 2mm | 18,000 | 500, stepover 1.2 | 100 | 0.15 |
-| Dowel holes through the blank | 2mm | 18,000 | 200 helical | | 1.5 |
-| 1.0 holes + pilots | 1.0 drill | 18,000 | | 50 (pecks of 0.5, out to 0.3 above the copper between) | 1.7 (1.2 board + drill point) |
-| 1.4 holes | 1.0 end mill | 18,000 | 150 helical | | 1.5 |
-| 3.2 fixing holes | 2mm | 18,000 | 200 helical | | 1.5 |
-| Cut-out | 2mm | 18,000 | 400 | 60 | 0.75 per pass, 2 passes |
+| Dowel holes through the blank | 2mm | 18,000 | 200 helical | | 1.9 |
+| 1.0 holes + pilots | 1.0 drill | 18,000 | | 50 (pecks of 0.5, out to 0.3 above the copper between) | 2.1 (1.6 board + drill point) |
+| 1.4 holes | 1.0 end mill | 18,000 | 150 helical | | 1.9 |
+| 3.2 fixing holes | 2mm | 18,000 | 200 helical | | 1.9 |
+| Cut-out | 2mm | 18,000 | 400 | 60 | 0.75 per pass, 3 passes (to 1.9) |
 
 Every feed is a constant at the top of `tools/gen_pcb.py`. The 2mm's cut-out takes 0.75 a pass where the 1mm took 0.5: conservative for a 2mm in FR4. A slower spindle may suit the drill: change `RPM` only if you want them all slower.
 
