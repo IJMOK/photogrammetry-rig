@@ -21,9 +21,9 @@ Zero for every file: **X0 Y0 = the panel's bottom-left corner** (set once, befor
 | # | File | Tool | Does | Time |
 |---|---|---|---|---|
 | 0 | `cam/0_air_frame.nc` | none, spindle off | traces the pocket 5mm up: check it fits on the sacrificial board | 1 min |
-| 1 | **`cam/1_fixture_pocket_2mm.nc`** | 2mm flat end mill | pocket 150.4 × 200.4 × 0.5 for the blank, faced flat, corners dog-boned; 2 dowel holes Ø3 on the flip axis. **Once per fixture**, Z0 on the board | ~22 min |
+| 1 | **`cam/1_fixture_pocket_2mm.nc`** | 2mm flat end mill | pocket 150.4 × 200.4 × 0.5 for the blank, faced flat, corners dog-boned. Tape the blank into it with double-sided tape. **Once per fixture**, Z0 on the board | ~22 min |
 | 2 | **`cam/2_isolation_vbit.nc`** | 30° × 0.2mm V-bit | passes 0.15 apart round every copper edge, 0.10 deep | ~58 min |
-| 3 | **`cam/3_clearing_2mm.nc`** | 2mm flat end mill | clears the pad rings, keep-outs and unused pour, 0.15 deep, never within 0.25 of copper; then the dowel holes through the blank | ~7 min |
+| 3 | **`cam/3_clearing_2mm.nc`** | 2mm flat end mill | clears the pad rings, keep-outs and unused pour, 0.15 deep, never within 0.25 of copper | ~7 min |
 | 4 | **`cam/4_drill_1mm.nc`** | 1.0mm drill | every 1.0 hole, plus a pilot in each 1.4 hole: plain pecks written out, no canned cycle | ~16 min |
 | 5 | **`cam/5_holes_1mm_endmill.nc`** | 1.0mm flat end mill | opens the two 1.4 J1 terminal holes helically (the 2mm can't make a 1.4) | ~4 min |
 | 6 | **`cam/6_cutout_2mm.nc`** | 2mm flat end mill | the four 3.2 fixing holes helically (2mm fits these better), then cuts both boards out, 2 passes of 0.75, no tabs | ~8 min |
@@ -50,7 +50,7 @@ The old one-tool job (a 1.0mm end mill for everything, no tool change) is kept, 
 - A **150 × 200 single-sided FR4 blank, 1.6mm** (Rob's stock) (`BLANK_W`, `BLANK_H`: change them to your real blank and re-run; anything that holds 102 × 146 plus ~10mm all round works. 100 × 160 is too narrow). The panel is 98 × 142 in its middle; the cut-out reaches 2mm past it.
 - Double-sided tape under the blank (the boards are cut free with no tabs).
 - Cutters, all 3.175 shank, sharp: **30° × 0.2mm V-bit**, **2mm flat 2-flute carbide end mill** (centre-cutting: it plunges), **1.0mm carbide PCB drill**, **1.0mm flat 2-flute carbide end mill**.
-- Two **3mm dowel pins** (or 3mm drill shanks) for the registration holes, if you ever flip a blank.
+- **Double-sided tape** to hold the blank in the pocket. The sacrificial MDF is 3mm: the pocket is 0.5 deep and through cuts go 0.3 below the blank, so 2.2mm of MDF is left under them.
 - Dust extraction and a mask. FR4 dust is glass fibre.
 
 ## On the PrintNC
@@ -68,17 +68,15 @@ The old one-tool job (a 1.0mm end mill for everything, no tool change) is kept, 
 
 **Why the 2mm never cuts a copper edge:** it stays 0.25 off the copper (`M2_MARGIN`) and the V-bit cuts the edges, so the copper's shape depends on the V-bit alone. The V-bit's passes go out from the copper until they meet the 2mm's clearing (or fill the gap where the 2mm doesn't fit: between neighbouring tracks, and inside the narrower rings).
 
-**Registration / a second side.** The two Ø3 dowel holes are on the flip axis (X = 49, the panel's centre line), 8mm in from the blank's short edges, in the fixture (6mm deep) and through the blank (job 3), at the same coordinates. A blank flipped about that axis drops back on the same pins. The board stays single-sided; see "Double-sided?" below.
+**No registration needed** (8 Dec): the board is single-sided and held with tape, so there's no flip. USE_DOWELS = True in 	ools/gen_pcb.py adds two Ø3 registration holes on the flip axis (fixture 2mm deep in the 3mm MDF, and through the blank), in case a second side is ever wanted.
 
 **G-code:** the same plain subset as your NX jobs: `%` wrapper, G21 G90 G17, G0/G1, G2 with I/J for the helical holes, M3 S18000/M5, M30. No M6, G43, G28 or canned cycles: each file is one tool, so a tool change is between files. `G04 P3` waits for the spindle: 3 seconds on LinuxCNC and grbl (on Mach3 that P may mean milliseconds).
 
 | Job | Tool | Spindle | Feed | Plunge | Depth |
 |---|---|---|---|---|---|
 | Fixture pocket | 2mm | 18,000 | 1200 (MDF), stepover 1.4 | 150 | 0.5, one pass |
-| Dowel holes in the fixture | 2mm | 18,000 | 200 helical | | 6 below the pocket floor, 0.5 a turn |
 | Isolation | V-bit | 18,000 | 400 | 40 | 0.10, one pass |
 | Clearing | 2mm | 18,000 | 500, stepover 1.2 | 100 | 0.15 |
-| Dowel holes through the blank | 2mm | 18,000 | 200 helical | | 1.9 |
 | 1.0 holes + pilots | 1.0 drill | 18,000 | | 50 (pecks of 0.5, out to 0.3 above the copper between) | 2.1 (1.6 board + drill point) |
 | 1.4 holes | 1.0 end mill | 18,000 | 150 helical | | 1.9 |
 | 3.2 fixing holes | 2mm | 18,000 | 200 helical | | 1.9 |
@@ -118,7 +116,7 @@ Use **board-component-side.svg**.
 
 ## Checks (checks.md)
 
-`tools/gen_pcb.py` checks the drawn copper (1.0 between nets, 0.4 from tracks to the pour, the pad rings, no copper near the fixing holes, one GND pour with the links). Then it **re-reads the G-code**, each file with its own tool's width (the V-bit's from its depth), works out the copper and holes actually left on board A, and confirms every net is one piece, no piece joins two nets, there are no floating scraps or copper under 1mm, no cutter touches the copper the design keeps, the 2mm stays 0.25 off it, every hole is the right size and the board cuts out at 98 × 69. The same G-code re-read with the V-bit cutting 0.05 wider and narrower, and with the 2mm at 1.95 and 2.05, keeps every net, adds no shorts and leaves no floating copper. It also checks the fixture: the pocket is faced all over with its corners dog-boned, the dowel holes in the fixture and the blank are Ø3 at the same centres on the flip axis, and every cut is on the blank. `tests/test_pcb.py` runs all that, plus the pin map against the firmware, the driver straps, one tool per file in the right order and no canned cycles (`python -m pytest tests/test_pcb.py`, a few minutes).
+`tools/gen_pcb.py` checks the drawn copper (1.0 between nets, 0.4 from tracks to the pour, the pad rings, no copper near the fixing holes, one GND pour with the links). Then it **re-reads the G-code**, each file with its own tool's width (the V-bit's from its depth), works out the copper and holes actually left on board A, and confirms every net is one piece, no piece joins two nets, there are no floating scraps or copper under 1mm, no cutter touches the copper the design keeps, the 2mm stays 0.25 off it, every hole is the right size and the board cuts out at 98 × 69. The same G-code re-read with the V-bit cutting 0.05 wider and narrower, and with the 2mm at 1.95 and 2.05, keeps every net, adds no shorts and leaves no floating copper. It also checks the fixture: the pocket is faced all over with its corners dog-boned, there are no dowel holes unless USE_DOWELS is set, and every cut is on the blank. `tests/test_pcb.py` runs all that, plus the pin map against the firmware, the driver straps, one tool per file in the right order and no canned cycles (`python -m pytest tests/test_pcb.py`, a few minutes).
 
 ## Assumed, check on the real parts
 

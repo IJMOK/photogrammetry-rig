@@ -131,9 +131,13 @@ BLANK_CLEAR = 0.2                  # pocket = blank + this all round
 POCKET_DEPTH = 0.5                 # faces the seat flat for the V-bit; the blank stands 0.7 proud
 POCKET_STEP = 1.4                  # 70% of the 2mm cutter in MDF
 POCKET_FEED, POCKET_PLUNGE = 1200, 150
+USE_DOWELS = False                 # single-sided on double-sided tape: no flip, no dowels (Rob, 8 Dec).
+                                   # True adds 2 registration holes for a second side.
 DOWEL_D = 3.0                      # registration dowels (3mm pins or drill shanks), on the flip axis
 DOWEL_IN = 8.0                     # dowel centres in from the blank's short edges
-DOWEL_DEPTH = 6.0                  # into the sacrificial board below the pocket floor
+SAC_T = 3.0                        # Rob's sacrificial MDF is only 3 mm thick (8 Dec)
+DOWEL_DEPTH = SAC_T - POCKET_DEPTH - 0.5   # 2.0 below the pocket floor, 0.5 of MDF left under the pin
+assert POCKET_DEPTH + max(THICK + 0.5, THICK + 0.3) - THICK < SAC_T - 0.4, "a cut would go through the sacrificial MDF"
 DOWEL_STEP = 0.5
 
 # ---- panel: one board and a spare, 4mm apart ----
@@ -850,6 +854,8 @@ def pocket_rect() -> tuple[float, float, float, float]:
 
 def dowels() -> list[tuple[float, float]]:
     """Registration dowel centres, G-code frame: on the flip axis, near the blank's short edges."""
+    if not USE_DOWELS:
+        return []
     return [(FLIP_X, BLANK_Y0 + DOWEL_IN), (FLIP_X, BLANK_Y0 + BLANK_H - DOWEL_IN)]
 
 
@@ -885,7 +891,8 @@ def fixture_moves(g: G) -> None:
                 g.line_to(cx + (x - cx) / math.sqrt(2), cy + (y - cy) / math.sqrt(2))
                 g.line_to(x, y)
     g.lift()
-    g.lines.append(f"(DOWEL HOLES {f(DOWEL_D)} ON THE FLIP AXIS X{f(FLIP_X)}, {f(DOWEL_DEPTH)} BELOW THE POCKET FLOOR)")
+    if USE_DOWELS:
+        g.lines.append(f"(DOWEL HOLES {f(DOWEL_D)} ON THE FLIP AXIS X{f(FLIP_X)}, {f(DOWEL_DEPTH)} BELOW THE POCKET FLOOR)")
     for x, y in dowels():
         helix(g, x, y, DOWEL_D, M2_D, POCKET_DEPTH + DOWEL_DEPTH, M2_HELIX_FEED, DOWEL_STEP, -POCKET_DEPTH)
 
@@ -898,7 +905,7 @@ def gcode_fixture() -> str:
     x0, y0, x1, y1 = pocket_rect()
     g = G(f"{TITLE} - 1 FIXTURE POCKET IN THE SACRIFICIAL BOARD", [
         f"JOB 1 OF 6. ONCE PER FIXTURE: MILLS A {f(x1 - x0)} X {f(y1 - y0)} X {f(POCKET_DEPTH)} POCKET FOR THE "
-        f"{f(BLANK_W)} X {f(BLANK_H)} BLANK, FACING THE SEAT FLAT, AND 2 DOWEL HOLES, {f(DOWEL_D)}MM, ON THE FLIP AXIS",
+        f"{f(BLANK_W)} X {f(BLANK_H)} BLANK, FACING THE SEAT FLAT" + (f", AND 2 DOWEL HOLES, {f(DOWEL_D)}MM, ON THE FLIP AXIS" if USE_DOWELS else ": TAPE THE BLANK INTO IT WITH DOUBLE-SIDED TAPE"),
         f"TOUCH Z0 ON THE SACRIFICIAL BOARD, NOT THE COPPER. F{POCKET_FEED}",
         "AFTER THIS: DON'T MOVE X0 Y0. TAPE THE BLANK INTO THE POCKET, COPPER UP"], zero=ZERO_FIX)
     fixture_moves(g)
@@ -922,13 +929,14 @@ def gcode_isolation() -> str:
 def gcode_clearing() -> str:
     g = G(f"{TITLE} - 3 CLEARING, {N_BOARDS} BOARDS", [
         f"JOB 3 OF 6. CLEARS THE COPPER-FREE RINGS AND UNUSED COPPER, Z-{f(CLR_DEPTH)}, F{CLR_FEED}, STAYING "
-        f"{f(M2_MARGIN)} OFF THE COPPER EDGES THE V-BIT CUT; THEN THE 2 DOWEL HOLES, {f(DOWEL_D)}MM, THROUGH THE BLANK",
+        f"{f(M2_MARGIN)} OFF THE COPPER EDGES THE V-BIT CUT" + (f"; THEN THE 2 DOWEL HOLES, {f(DOWEL_D)}MM, THROUGH THE BLANK" if USE_DOWELS else ""),
         RETOUCH.format(f"{f(M2_D)}MM END MILL")])
     for name, ox, oy in panel_offsets():
         g.lines.append(f"(BOARD {name}: CLEARING, Z-{f(CLR_DEPTH)})")
         cut_paths(g, to_cnc(mill2_paths(), ox, oy), CLR_DEPTH, CLR_FEED, CLR_PLUNGE)
     g.lift()
-    g.lines.append("(DOWEL HOLES THROUGH THE BLANK, INTO THE FIXTURE'S)")
+    if USE_DOWELS:
+        g.lines.append("(DOWEL HOLES THROUGH THE BLANK, INTO THE FIXTURE'S)")
     for x, y in dowels():
         helix(g, x, y, DOWEL_D, M2_D, EM_DEPTH, M2_HELIX_FEED)
     return g.end()
@@ -1220,13 +1228,16 @@ def checks(cu: dict, files: dict, vbit_w: float = VBIT_W, m2_d: float = M2_D) ->
                 a = g.intersection(Point(x, y).buffer(DOWEL_D)).area
                 sizes.append(2 * math.sqrt(a / math.pi))
         sym = all(abs(x - FLIP_X) < 1e-9 for x, _ in dowels())
-        check(all(abs(d - DOWEL_D) < 0.06 for d in sizes) and sym,
+        if not USE_DOWELS:
+            check(True, "no dowel holes (single-sided on double-sided tape; USE_DOWELS = False)")
+        else:
+          check(all(abs(d - DOWEL_D) < 0.06 for d in sizes) and sym,
               f"dowel holes {', '.join(f'{d:.2f}' for d in sizes)} (want {f(DOWEL_D)}; fixture, then blank, same "
               f"centres) on the flip axis X{f(FLIP_X)}")
         blank = box(BLANK_X0, BLANK_Y0, BLANK_X0 + BLANK_W, BLANK_Y0 + BLANK_H)
         cuts = unary_union([s for v in sim.values() for s in v])
-        margin = min(blank.exterior.distance(cuts), min(Point(*d).distance(holes.difference(
-            unary_union([Point(*q).buffer(DOWEL_D) for q in dowels()]))) for d in dowels()) - DOWEL_D / 2)
+        margin = min(blank.exterior.distance(cuts), min((Point(*d).distance(holes.difference(
+            unary_union([Point(*q).buffer(DOWEL_D) for q in dowels()]))) for d in dowels()), default=1e9) - DOWEL_D / 2)
         check(blank.buffer(-3).contains(cuts), f"every cut is on the {f(BLANK_W)} x {f(BLANK_H)} blank, "
                                                f"{margin:.1f}mm or more from its edge and the dowels")
     return out, fails
@@ -1435,10 +1446,11 @@ BOM = [
     ("", f"FR4 single-sided {THICK:g}mm blank, {BLANK_W:g} x {BLANK_H:g} (BLANK_W/H; at least 102 x 146)", 1,
      "two boards (one spare); drops into the fixture pocket"),
     ("tool", f"V-bit {VBIT_ANGLE:g}° x {VBIT_TIP:g}mm tip, 3.175 shank", 1, "isolation (cam/2)"),
-    ("tool", f"{M2_D:g}mm flat 2-flute carbide end mill", 1, "fixture, clearing, 3.2 + dowel holes, cut-out (cam/1, 3, 6)"),
+    ("tool", f"{M2_D:g}mm flat 2-flute carbide end mill", 1, "fixture pocket, clearing, 3.2 holes, cut-out (cam/1, 3, 6)"),
     ("tool", f"{DR_D:g}mm carbide PCB drill", 1, "1.0 holes + pilots (cam/4)"),
     ("tool", f"{EM_D:g}mm flat 2-flute carbide end mill", 1, "opens the 1.4 holes (cam/5)"),
-    ("", f"2 x {DOWEL_D:g}mm dowel pins (or drill shanks)", 2, "registration in the fixture, for a second side"),
+    *([("", f"2 x {DOWEL_D:g}mm dowel pins (or drill shanks)", 2, "registration in the fixture, for a second side")]
+      if USE_DOWELS else [("", "double-sided tape", 1, "holds the blank in the fixture pocket")]),
 ]
 
 

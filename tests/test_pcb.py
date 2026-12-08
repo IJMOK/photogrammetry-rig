@@ -119,10 +119,15 @@ def test_drill_is_written_longhand(job):
 
 
 def test_fixture_dowels_on_the_flip_axis():
-    (x1, y1), (x2, y2) = gp.dowels()
-    assert x1 == x2 == gp.FLIP_X == gp.PANEL_W / 2
     bx0, by0 = gp.BLANK_X0, gp.BLANK_Y0
-    assert by0 < y1 < -gp.CUT_D - 3 and gp.PANEL_H + gp.CUT_D + 3 < y2 < by0 + gp.BLANK_H
+    if not gp.USE_DOWELS:                   # single-sided on tape: no registration holes at all
+        assert gp.dowels() == []
+        text = "".join(p.read_text(encoding="utf-8") for p in (gp.OUT / "cam").glob("*.nc"))
+        assert "DOWEL" not in text
+    else:
+        (x1, y1), (x2, y2) = gp.dowels()
+        assert x1 == x2 == gp.FLIP_X == gp.PANEL_W / 2
+        assert by0 < y1 < -gp.CUT_D - 3 and gp.PANEL_H + gp.CUT_D + 3 < y2 < by0 + gp.BLANK_H
     # the 2-up panel and its cut-out fit the blank with margin
     assert bx0 <= -gp.CUT_D - 3 and bx0 + gp.BLANK_W >= gp.PANEL_W + gp.CUT_D + 3
 

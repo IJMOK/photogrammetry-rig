@@ -51,8 +51,8 @@ Tools: 30° x 0.2mm V-bit at 0.1mm deep = 0.254mm cut (w = 0.2 + 2·d·tan 15°)
 - PASS: board A cuts out at 98.00 x 69.00 (want 98 x 69)
 - PASS: 2 boards in the job
 - PASS: fixture pocket 150.4 x 200.4 x 0.5 faced all over, square corners dog-boned (0.000mm2 missed)
-- PASS: dowel holes 3.00, 3.00, 3.00, 3.00 (want 3; fixture, then blank, same centres) on the flip axis X49
-- PASS: every cut is on the 150 x 200 blank, 6.5mm or more from its edge and the dowels
+- PASS: no dowel holes (single-sided on double-sided tape; USE_DOWELS = False)
+- PASS: every cut is on the 150 x 200 blank, 24.0mm or more from its edge and the dowels
 - PASS: the same G-code with a 0.204mm-wide V-bit cut (others nominal): same nets, no shorts, no breaks, no floating copper
 - PASS: the same G-code with a 0.304mm-wide V-bit cut (others nominal): same nets, no shorts, no breaks, no floating copper
 - PASS: the same G-code with a 1.95mm mill (others nominal): same nets, no shorts, no breaks, no floating copper
@@ -62,10 +62,10 @@ Panel 98 x 142mm (1 x 2 boards, 4mm apart) in the middle of a 150 x 200 blank; t
 
 | File | Tool | Cutting | Time (feeds, rapids at 5 m/min, +3 min tool change; rough) |
 |---|---|---|---|
-| 1_fixture_pocket_2mm.nc | 2mm flat 2-flute carbide end mill | 21.6 m | ~22 min |
+| 1_fixture_pocket_2mm.nc | 2mm flat 2-flute carbide end mill | 21.5 m | ~21 min |
 | 2_isolation_vbit.nc | 30 deg x 0.2mm tip v-bit - engraving bit | 20.4 m | ~58 min |
 | 3_clearing_2mm.nc | 2mm flat 2-flute carbide end mill | 1.5 m | ~7 min |
 | 4_drill_1mm.nc | 1mm carbide pcb drill | 0.7 m | ~19 min |
 | 5_holes_1mm_endmill.nc | 1mm flat 2-flute carbide end mill | 0.1 m | ~4 min |
 | 6_cutout_2mm.nc | 2mm flat 2-flute carbide end mill | 2.3 m | ~10 min |
-| all six | 5 tool changes | | ~118 min (~97 without the fixture, which is milled once) |
+| all six | 5 tool changes | | ~117 min (~97 without the fixture, which is milled once) |
