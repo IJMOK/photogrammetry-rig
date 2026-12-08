@@ -115,3 +115,7 @@ def vitamins(P):
         hgt = hts["esp32_top"] if "ESP32" in k["name"] else hts["mini560_standing"] if "Mini560" in k["name"] else hts["tmc2209_heatsink_top"]
         out[k["name"].split()[0].lower()] = Part.makeBox(k["x1"] - k["x0"], k["y1"] - k["y0"], hgt, V(k["x0"], k["y0"], zb))
     return out
+
+
+# edge finishing (lib/soften.py): the tray sits in a ply pocket
+SOFTEN = {"ebox_tray": {"r_foot": 3.0}}

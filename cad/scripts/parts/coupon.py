@@ -181,3 +181,7 @@ def preview_placements(P):
         "coupon_bay_plug": App.Placement(V(L["bay_x"], y, 3.0 + P.bay_depth + 5.0), App.Rotation(V(1, 0, 0), 180)),
         "coupon_bay_test": App.Placement(V(20.0, -40.0, 0), App.Rotation()),
     }
+
+
+# fit coupons: leave every edge exactly as tested
+SOFTEN = {"*": False}

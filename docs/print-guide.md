@@ -20,9 +20,20 @@ orientation, and every plate below is sliced and ready
 | 8 | `electronics` | box for the milled board (2 h) | board milled |
 | — | `platter_250` | big platter, optional | bayonet result |
 
-**Colour change on the platter discs:** the texture and crosshairs start at
-z = 4.0 mm. In Bambu Studio, right-click the layer slider at 4.0 mm and add
-a pause (or filament change) before printing. `tools/slice.py` doesn't add it.
+**Platter discs (AMS, 8 Dec):** the disc prints **face down**. The pattern
+(blobs, 50 mm crosshairs, labels) is a flush inlay one 0.2 mm layer thick, so
+it's the white part of the first layer, laid straight onto the plate, which
+gives the sharpest edges. In Bambu Studio:
+1. Load `platter_disc.stl` and `platter_inlay.stl` together, and answer **Yes**
+   to "load as a single object with multiple parts".
+2. Set the disc to black (AMS slot 1) and the inlay to white (slot 2).
+3. Put white **first** in the filament order, so layer 1 prints white, then
+   black fills round it and finishes the part.
+
+Do the same for the `_250` pair. The bayonet socket is now its own part,
+`socket_boss` (PETG). Its spigot centres the disc on the hub, and its flange
+clamps the disc with the same 3 screws (now M3×10). So the disc is a flat
+plate, and both discs share one boss.
 
 ## 1. Tolerance coupon (done 7 Dec)
 
@@ -49,7 +60,7 @@ Claude (sets `bay_detent`: 0.4 / 0.5 / 0.6).
 
 Hardware: NEMA17 + 4× M3×10 through the deck slots, M8×45 bolt head-up + 2
 washers + nyloc, 2× 608 pressed into the hub from below, 3× M3 inserts in the
-hub flange + 3× M3×8 socket caps through the platter, M3×4 grub + M3 nut in
+hub flange + 3× M3×10 socket caps through `socket_boss` and the platter, M3×4 grub + M3 nut in
 the pinion collar, 4× M3 inserts in the housing side bosses (for the cradle
 arms), 1× M3 insert + M3 thumbscrew in the hex-key holder.
 

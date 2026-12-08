@@ -2,8 +2,9 @@ id,part,module,qty,material,bought_hardware,notes
 P01,yaw_housing,turntable,1,PETG,"yaw NEMA17: 4x M3x10 (slotted for mesh); M8x45 axle + nyloc + 2 washers; 4x insert (arm bosses)",stands alone on the table for yaw-only scans
 P02,yaw_pinion,turntable,1,PETG,"1x M3x4 grub + 1x M3 nut",15T herringbone on the D-shaft
 P03,platter_hub_gear,turntable,1,PETG,"2x 608; 3x insert",60T herringbone + bearing hub
-P04,platter_disc,turntable,1,PLA/PETG 2 colours,"3x M3x8",140 mm textured; colour change at z = 4.0
-P05,platter_disc_250,turntable,1,PLA/PETG 2 colours,"3x M3x8",alternative 250 mm (fills the bed); camera >= 175 mm away
+P04,platter_disc + platter_inlay,turntable,1,PLA/PETG black + white (AMS),"3x M3x10 (through socket_boss)",140 mm flat disc printed face down; pattern = 0.2 mm white inlay; white first in the filament order
+P05,platter_disc_250 + platter_inlay_250,turntable,1,PLA/PETG black + white (AMS),"3x M3x10 (through socket_boss)",alternative 250 mm (fills the bed); camera >= 175 mm away
+P37,socket_boss,turntable,1,PETG,,bayonet socket + flange clamping either disc to the hub; spigot centres the disc
 P06,holder_hex_key,turntable,1,PETG,"1x insert + 1x M3x10 thumbscrew",5 mm hex (IKEA L-key on the wing)
 P07,holder_cup,holders,1,PETG/PLA,,Blu-Tack cup
 P08,holder_collet_3/5/8,holders,3,PETG,,round shanks: nominal -0.5..+0.2
@@ -26,12 +27,13 @@ P24,arca_clamp + arca_jaw,camera,2,PETG,"M4x40 + nut + knob",38 mm Arca
 P25,arca_plate_test,camera,1,PETG,,test the clamp before the cradle
 P26,knob_m4,camera,8,PETG,,"4 camera, 2 lights, 2 cradle"
 P27,cradle_spine,cradle,1,PETG,,Arca dovetail underneath; T-channel
-P28,cradle_jaw + cradle_jaw_usb,cradle,2,PETG,"2x M4x16 + nut + knob; 2x insert (polariser arm)",phone buttons down; ledges
-P29,pol_arm / pol_ring / pol_retainer,cradle,1 set,PETG black,"2x M3x8; film disc 30 mm",rotating linear film over the main lens
+P28,cradle_jaw + cradle_jaw_spring,cradle,2,PETG,"2x M4x16 + nut + knob",fixed jaw + one-piece spring jaw (printed zigzag flexure + anchor); phone drops in from the top
+P38,cradle_portrait,cradle,1,PETG,"2x insert (spine end); 2x M3x10",second Arca plate for portrait
+P29,pol_clip / pol_ring / pol_retainer,cradle,1 set,PETG black,"film disc 20 mm",clips over the phone's top edge; rotating linear film over the main lens
 P30,light_foot,lights,2,PETG,"4x wood screw 4x20 csk; 1x insert + M3x10 thumbscrew",pan + height
 P31,light_post,lights,2,PETG,"M4x25 + nut + knob",
 P32,light_plate,lights,2,PETG,"1/4-20 x 3/8 socket cap into the VL49 foot",
 P33,polariser_sleeve + bezel,lights,2 sets,PETG/PLA black,"film ~76 x 62",
-P34,base board,base,1,ply/MDF offcut,,~450 x 550 x 12+; uprights + rail + light feet screw to it
+P34,base board,base,1,12 mm ply (routed),"2x 6 mm dowel (flip); stick-on feet",PrintNC 5 mm end mill: locating pockets + cable channels; tools/gen_base.py
 P35,ebox_tray + ebox_lid,electronics,1 set,PETG,"8x insert; 4x M3x8 board + 4x M3x8 lid; 2x wood screw",from electronics/pcb/outline.json
 P36,coupon_* + coupon_bay_test,coupon,1 set,PETG,,tolerance coupon (done 7 Dec) + bayonet v2 test strip

@@ -66,7 +66,7 @@ housing_hw,28,mm,turntable,housing half width
 hub_flange_d,56,mm,turntable,hub flange diameter (platter screws at r=24)
 disc_t,4,mm,turntable,platter disc thickness
 holder_h,25,mm,turntable,hex-key holder column height above the bayonet
-tex_h,0.6,mm,turntable,raised texture height (3 layers; colour change at disc_t)
+tex_h,0.2,mm,turntable,pattern inlay thickness: one 0.2 layer printed face down (AMS second colour)
 tex_seed,8,,turntable,random seed for the platter pattern (change for a new pattern)
 tex_min,0.8,mm,turntable,smallest blob radius (1.6 mm = 4 nozzle widths)
 tex_max,3.0,mm,turntable,largest blob radius

@@ -252,3 +252,20 @@ PARTS = {
 }
 
 CLASH_SKIP = []
+
+
+def _serr_keep(P, y, z, tilted=False):
+    """Protected zone round a serrated tilt face (axis along X through y, z)."""
+    d = P.serr_depth
+    k = Part.makeCylinder(P.ear_d / 2.0 + 0.5, 2 * d + 1.0, V(-d - 0.5, y, z), V(1, 0, 0))
+    return [_tilted(P, k) if tilted else k]
+
+
+# edge finishing (lib/soften.py)
+SOFTEN = {
+    "camera_rail": {"r_foot": 3.0},
+    "head_block": {"protect": lambda P: _serr_keep(P, *tilt_axis(P))},
+    "arca_clamp": {"r_v": 1.0, "r_top": 0.0, "protect": lambda P: _serr_keep(P, *tilt_axis(P), tilted=True)},
+    "arca_jaw": {"r_v": 1.0, "r_top": 0.0},
+    "arca_plate_test": {"r_v": 1.0, "r_top": 0.0},
+}

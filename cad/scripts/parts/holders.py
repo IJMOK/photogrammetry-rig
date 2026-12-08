@@ -137,3 +137,12 @@ def preview_placements(P):
 # the clash check ignores preview_placements: the alternatives all sit in the same socket
 CLASH_SKIP = [("collet_collar", n) for n in ["holder_cup", "holder_collet_3", "holder_collet_8", "holder_clamp"]] + [(a, b) for a in ["holder_cup", "holder_collet_3", "holder_collet_5", "holder_collet_8", "holder_clamp"]
               for b in ["holder_cup", "holder_collet_3", "holder_collet_5", "holder_collet_8", "holder_clamp"] if a < b]
+
+
+def _bay_keep(P):
+    r = P.bay_d / 2.0 + P.bay_lug_r + 1.0
+    return [Part.makeCylinder(r, P.bay_depth + 1.0, V(0, 0, _z0(P) - 0.5))]
+
+
+# edge finishing (lib/soften.py): bayonet lugs and nubs stay sharp
+SOFTEN = {"*": {"protect": _bay_keep}}

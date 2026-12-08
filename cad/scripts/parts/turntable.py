@@ -15,7 +15,9 @@ Parts:
                    its own for yaw-only testing
   yaw_pinion       15T herringbone on the motor's D-shaft, M3 grub in a nut trap
   platter_hub_gear 60T herringbone + bearing hub + flange with 3 inserts
-  platter_disc     140 disc, 3 M3 socket caps into the flange, bayonet socket
+  socket_boss      bayonet socket + flange; 3 M3 caps clamp it and the disc to the hub
+  platter_disc     140 flat disc printed face down, pattern pockets 0.2 deep
+  platter_inlay    the pattern itself (AMS white, first layer)
   holder_hex_key   bayonet plug + column with a 5 mm hex socket and M3 thumbscrew
 """
 import math
@@ -192,10 +194,8 @@ def texture_faces(P, dia):
     rng = random.Random(P.tex_seed)
     r_out = dia / 2.0 - 2.0
     r_in = bayonet.socket_boss_d(P) / 2.0 + 2.0
+    r_in = SB_FL_D / 2.0 + 1.5                          # outside the socket boss flange
     keep_out = []                                       # (x, y, radius)
-    for i in range(3):                                  # screw counterbores
-        a = math.radians(90 + 120 * i)
-        keep_out.append((INSERT_R * math.cos(a), INSERT_R * math.sin(a), 6.5 / 2 + 1.5))
     marks = scale_points(P, dia)
     for x, y in marks:
         keep_out.append((x, y, 7.0))
@@ -243,30 +243,75 @@ def texture_faces(P, dia):
     return solids, len(placed)
 
 
-def platter_disc(P, dia=None):
-    """Removable platter: base in one colour, raised texture + 50 mm scale
-    crosshairs in a second colour (pause at layer z = disc_t)."""
-    dia = dia or P.platter_d
-    z0 = _disc_z(P)
-    s = cyl(dia, P.disc_t)
-    boss_d = bayonet.socket_boss_d(P)
-    floor = 2.0
-    s = s.fuse(cyl(boss_d, floor + P.bay_depth))
-    solids, n = texture_faces(P, dia)
-    tex = Part.makeCompound(solids)
-    tex.translate(V(0, 0, P.disc_t - 0.01))
-    s = s.fuse(tex)
-    tool = bayonet.socket_tool(P)
-    tool.translate(V(0, 0, floor))
-    s = s.cut(tool)
+SB_FLOOR = 2.0          # socket floor under the plug
+SB_FL_D = 2 * INSERT_R + 11.0   # socket boss flange, over the 3 screws
+SB_FL_T = 4.5           # flange: 3.2 counterbore for the M3 cap + 1.3 under it
+SB_CLEAR = 0.3          # spigot in the disc's centre hole (diametral)
+
+
+def _screw_xy():
     for i in range(3):
         a = math.radians(90 + 120 * i)
-        x, y = INSERT_R * math.cos(a), INSERT_R * math.sin(a)
-        s = s.cut(cyl(P.m3_clear, P.disc_t + 2, x, y, -1))
-        s = s.cut(cyl(6.5, P.disc_t, x, y, P.disc_t - 2.0))   # socket-cap counterbore
+        yield INSERT_R * math.cos(a), INSERT_R * math.sin(a)
+
+
+def socket_boss(P):
+    """Bayonet socket as its own part, so the disc can be a flat plate printed
+    face down. Its spigot passes through the disc's centre hole onto the hub
+    (so the socket floor is where it always was) and its flange clamps the disc
+    with the same 3 M3 screws. Shared by both platters."""
+    z0 = _disc_z(P)
+    boss_d = bayonet.socket_boss_d(P)
+    s = cyl(boss_d, SB_FLOOR + P.bay_depth)
+    s = s.fuse(cyl(SB_FL_D, SB_FL_T, 0, 0, P.disc_t))
+    tool = bayonet.socket_tool(P)
+    tool.translate(V(0, 0, SB_FLOOR))
+    s = s.cut(tool)
+    top = P.disc_t + SB_FL_T
+    for x, y in _screw_xy():
+        s = s.cut(cyl(P.m3_clear, top + 2, x, y, -1))
+        s = s.cut(cyl(6.5, 3.2 + 1, x, y, top - 3.2))      # socket-cap counterbore
     s.translate(V(0, 0, z0))
+    return s.removeSplitter()
+
+
+def _disc_parts(P, dia):
+    """(disc, inlay): flat disc with the pattern sunk tex_h deep in its top,
+    and the pattern itself, flush, for the AMS's second colour."""
+    z0 = _disc_z(P)
+    s = cyl(dia, P.disc_t)
+    s = s.cut(cyl(bayonet.socket_boss_d(P) + SB_CLEAR, P.disc_t + 2, 0, 0, -1))
+    for x, y in _screw_xy():
+        s = s.cut(cyl(P.m3_clear, P.disc_t + 2, x, y, -1))
+    solids, n = texture_faces(P, dia)
+    tex = Part.makeCompound(solids)
+    tex.translate(V(0, 0, P.disc_t - P.tex_h))
+    s = s.cut(tex)
+    s.translate(V(0, 0, z0))
+    tex.translate(V(0, 0, z0))
     print(f"    platter texture: {n} blobs")
-    return s
+    return s, tex
+
+
+_DISC_CACHE = {}
+
+
+def _disc_cached(P, dia):
+    key = (dia, P.tex_seed, P.tex_h, P.disc_t)
+    if key not in _DISC_CACHE:
+        _DISC_CACHE[key] = _disc_parts(P, dia)
+    return _DISC_CACHE[key]
+
+
+def platter_disc(P, dia=None):
+    """Removable platter, printed FACE DOWN: the pattern is a flush inlay one
+    layer (tex_h) thick, so it prints as the first layer in white on the bed."""
+    return _disc_cached(P, dia or P.platter_d)[0]
+
+
+def platter_inlay(P, dia=None):
+    """The pattern: blobs, 50 mm scale crosshairs and labels, tex_h thick."""
+    return _disc_cached(P, dia or P.platter_d)[1]
 
 
 def holder_hex_key(P):
@@ -290,8 +335,11 @@ PARTS = {
     "yaw_housing": (yaw_housing, "PETG", "deck down on the bed, walls up, no supports", (1, 0, 0, 180)),
     "yaw_pinion": (yaw_pinion, "PETG", "gear down, collar up (nut trap opens upward)", None),
     "platter_hub_gear": (platter_hub_gear, "PETG", "gear teeth down, flange up; bearing seat opens at the bed", None),
-    "platter_disc": (platter_disc, "PLA or PETG, 2 colours", "flat side down; pause at layer z=4.0 mm (disc_t) and swap to the contrast colour", None),
-    "platter_disc_250": (lambda P: platter_disc(P, P.platter_max_d), "PLA or PETG, 2 colours", "fills the bed: flat side down, pause at z=4.0 mm for the colour change", None),
+    "socket_boss": (socket_boss, "PETG", "flange down on the bed, spigot up (socket floor bridges 2 mm), no supports", (1, 0, 0, 180)),
+    "platter_disc": (platter_disc, "PLA/PETG black (AMS slot 1)", "FACE DOWN, one object with platter_inlay as a second part in white", (1, 0, 0, 180)),
+    "platter_inlay": (platter_inlay, "PLA/PETG white (AMS slot 2)", "part of platter_disc: the first 0.2 mm layer", (1, 0, 0, 180)),
+    "platter_disc_250": (lambda P: platter_disc(P, P.platter_max_d), "PLA/PETG black (AMS slot 1)", "fills the bed, FACE DOWN, with platter_inlay_250 in white", (1, 0, 0, 180)),
+    "platter_inlay_250": (lambda P: platter_inlay(P, P.platter_max_d), "PLA/PETG white (AMS slot 2)", "part of platter_disc_250", (1, 0, 0, 180)),
     "holder_hex_key": (holder_hex_key, "PETG", "plug down, hex socket up", None),
 }
 
@@ -318,9 +366,31 @@ def vitamins(P):
 # meshing gears (checked by tooth profile) and parts that touch by design
 CLASH_SKIP = [("yaw_pinion", "platter_hub_gear"),
               ("platter_disc", "platter_disc_250"), ("holder_hex_key", "platter_disc_250"),
+              ("platter_disc", "platter_inlay"), ("platter_disc_250", "platter_inlay_250"),
+              ("platter_disc", "platter_inlay_250"), ("platter_disc_250", "platter_inlay"),
+              ("platter_inlay", "platter_inlay_250"), ("socket_boss", "platter_disc_250"),
+              ("socket_boss", "platter_inlay_250"), ("holder_hex_key", "platter_inlay_250"),
               ("platter_hub_gear", "vit_608_1"), ("platter_hub_gear", "vit_608_2")]
 
 
 def preview_placements(P):
     """The two discs are alternatives: show the big one beside the rig."""
-    return {"platter_disc_250": App.Placement(V(P.platter_max_d / 2.0 + P.platter_d / 2.0 + 40.0, 0, 0), App.Rotation())}
+    off = App.Placement(V(P.platter_max_d / 2.0 + P.platter_d / 2.0 + 40.0, 0, 0), App.Rotation())
+    return {"platter_disc_250": off, "platter_inlay_250": off}
+
+
+def _bay_keep(z_floor, r_extra=1.0):
+    """Protected zone round a bayonet (plug or socket) on the yaw axis."""
+    def f(P):
+        r = P.bay_d / 2.0 + P.bay_lug_r + r_extra
+        return [cyl(2 * r, P.bay_depth + 1.0, 0, 0, z_floor(P) - 0.5)]
+    return f
+
+
+# edge finishing (lib/soften.py): gears and the patterned discs stay as drawn
+SOFTEN = {
+    "yaw_pinion": False, "platter_hub_gear": False,
+    "platter_disc": False, "platter_inlay": False, "platter_disc_250": False, "platter_inlay_250": False,
+    "socket_boss": {"protect": _bay_keep(lambda P: _disc_z(P) + SB_FLOOR, 0.5)},
+    "holder_hex_key": {"protect": _bay_keep(lambda P: _disc_z(P) + 2.0)},
+}

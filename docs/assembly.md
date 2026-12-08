@@ -50,25 +50,37 @@ the Pixel lens level with the object (`head_z`). For yaw-only, use about 76 mm.
 
 ## 3. Cradle and phone
 
-1. Slide an M4 nut into each end of the spine's channel. Fit each jaw with
-   M4×16 + knob, loosely.
-2. Put the phone in buttons edge down, back towards the object. Close the
-   jaws onto its ends and tighten the knobs.
-3. Polariser: cut a 30 mm film disc, drop it into the ring, press the
-   retainer in. Ring into the arm, arm onto the camera-end jaw (2× M3×8 into
-   the inserts). Slide it until the ring is centred on the main lens.
-4. Dovetail into the clamp, jaw tight.
+Cradle v2 (8 Dec): the phone drops in from the top and a printed spring holds it.
+
+1. Slide an M4 nut into each end of the spine's channel. Fit the fixed jaw
+   (camera end, +X) and the spring jaw's anchor block (USB end), each with an
+   M4×16 and a knob, loosely.
+2. Set it once for the phone. Push the phone (in its case, buttons edge down,
+   back towards the object) into the fixed jaw and tighten that knob. Slide the
+   spring jaw's anchor in until the jaw touches the phone, then about 3 mm more,
+   so the zigzag closes a little. Tighten the anchor knob.
+3. Use: pull the thumb tab on the spring jaw outwards, drop the phone into
+   both U-channels, and let go.
+4. Portrait: 2 inserts in the spine's +X end, then `cradle_portrait` on with
+   2× M3×10. Clamp that plate instead and the cradle stands upright, with the
+   phone standing in the fixed jaw.
+5. Polariser: cut a 20 mm film disc and drop it into `pol_ring`'s seat. Push the
+   ring into `pol_clip`'s housing from the object side, then press
+   `pol_retainer` in from the phone side; its flange keeps the ring in. Hook the
+   clip over the phone's top long edge and slide it along until the ring sits
+   over the main lens. Turn the ring by its knurls to cross the polarisers.
+6. Dovetail into the clamp, jaw tight.
 
 ## 4. Pitch stage
 
 Order matters: build the gearbox on the upright before the cradle goes in.
 
-1. **Base board.** At least 434 × 497 mm. Drill from
-   [base-board.svg](base-board.svg): print it at 100 % and tape the tiles
-   together, checking the 50 mm bar first. The coordinates are also in
-   [base-board.csv](base-board.csv), measured from the yaw axis and from the
-   board's front-left corner. There are 20 holes: uprights, camera rail and
-   light feet. Regenerate them with `python tools/cad.py template`.
+1. **Base board.** Rout it from 12 mm ply on the PrintNC: see
+   [base-board.md](base-board.md). Each upright, the camera rail, both light
+   feet and the electronics box drop into a 2 mm locating pocket, so they're
+   square and in the right place with no measuring. Stand each part in its
+   pocket, drill 3 mm pilots through its screw holes, then fit the 4×20 wood
+   screws. The cables run in the underside channels to the box.
 2. **Uprights.** Press two 608s into each upright, one from each face; they
    stop on the middle lip. Fit 4 inserts in the drive upright's outer face
    (ring bolts) and 2 in the idle upright's switch bracket.

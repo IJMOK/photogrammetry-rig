@@ -1,17 +1,27 @@
-"""Phone cradle for the camera post: a spine with an Arca dovetail plate
-underneath, two sliding end jaws that hook over the phone's short edges
-(M4 + knob_m4 into a nut in the spine's T-channel), and a rotating
-linear-polariser disc on an arm in front of the main lens.
+"""Phone cradle for the camera post (v2, 8 Dec): drop-in with a printed spring.
 
-Landscape by default: the phone lies along X above the spine, its back (and
-camera) facing -Y towards the object, buttons edge DOWN so the main lens
-(close to that edge) sits low, near the object's height. The phone rests on
-ledges inside the two jaws and floats LEDGE mm above the spine, so the spine
-never touches the buttons. For portrait, the second dovetail plate on the end jaw goes in the
-clamp instead (jaw_portrait has one under its end).
+A spine with an Arca dovetail plate underneath carries two U-shaped end jaws
+that hold the phone's short edges:
+  cradle_jaw         fixed (camera end, +X): M4 + knob_m4 into a nut in the spine's
+                     T-channel; slide it to suit the phone, then leave it
+  cradle_jaw_spring  one PETG piece: jaw + zigzag flexure + anchor block. The anchor
+                     is clamped once (M4 + knob); the flexure presses the jaw onto
+                     the phone. Pull the thumb tab, drop the phone in, let go.
+  cradle_portrait    second dovetail plate on the spine's +X end (2x M3 into
+                     inserts): clamp that one instead and the cradle stands upright
+                     (portrait, fixed jaw at the bottom)
 
-Phone sizes and the lens position come from cad/phones/<phone>.json. Any
-value still null there uses its *_est guess: measure and fill them in.
+The jaws are U-channels open at the top (landscape), so the phone drops in
+from above; the spring only takes up the slack and holds it. No bought spring.
+
+Polariser (no arm): pol_clip hooks over the phone's top long edge (clear of
+both jaws, so it works either way round) with a rotating film disc over the
+main lens: pol_ring turns in the clip's housing and pol_retainer presses in
+behind the film, its flange holding the ring in.
+
+Landscape: phone along X, back (camera) facing -Y towards the object,
+buttons edge DOWN so the main lens sits low. Phone sizes, lens and bar come
+from cad/phones/<phone>.json (any null value uses its *_est guess).
 
 Frame: the camera module's (clamp top at camera.clamp_top_z, dovetail
 centred on the tilt axis y). The cradle is drawn sitting in the clamp.
@@ -23,32 +33,65 @@ import os
 import FreeCAD as App
 import Part
 
-from lib.body import cyl, hex_prism
+from lib.body import cyl
 from parts import camera as cam
 
 V = App.Vector
 
 SPINE_W, SPINE_H = 22.0, 14.0
 JAW_WALL, LIP_FRONT, LIP_BACK = 4.0, 3.0, 2.5
-JAW_BASE_L = 34.0                    # base beyond the phone end (knob sits on it)
+JAW_BASE_L = 34.0                    # fixed jaw: base beyond the wall (knob sits on it)
 LIP_T = 2.0
 LEDGE = 1.5                          # phone floats this far above the spine
-POL_FILM_D, POL_APERTURE = 30.0, 22.0
-POL_RING_OD = 34.0
+C = 0.3                              # phone in the jaws
+JAW_COVER = 0.6                      # jaws cover this share of the short edge
+
+# spring jaw
+SP_BASE = 6.0                        # jaw base beyond the wall, before the flexure
+SP_NV = 8                            # flexure: vertical strips across the spine
+SP_PITCH = 4.0                       # strip to strip
+SP_T = 1.8                           # strip thickness (4 lines of 0.45)
+SP_H = 5.6                           # strip height
+SP_PRELOAD = 3.0                     # mm the flexure is squeezed with the phone in
+ANCHOR_L = 20.0
+SPINE_SPARE = 12.0                   # anchor adjustment beyond the drawn position
+
+# polariser clip
+CLIP_W = 28.0
+CLIP_ARM_T = 4.0
+CLIP_BRIDGE_T = 3.0
+CLIP_FRONT_T, CLIP_FRONT_DROP = 3.0, 8.0
+CLIP_STAND = 1.5                     # arm stands off the camera bar by this
+CLIP_GRIP = 0.6                      # total interference across the phone (PETG flexes)
+FILM_D, APERTURE = 20.0, 13.0
+RING_OD = 24.0
+RING_FL = 2.0                        # knurled flange (object side)
+
+
+def _phone_json(P):
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "phones")
+    return json.load(open(os.path.join(root, P.phone + ".json"), encoding="utf-8"))
 
 
 def phone(P):
-    root = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "phones")
-    d = json.load(open(os.path.join(root, P.phone + ".json")))
+    d = _phone_json(P)
     size = d[d.get("use", "cased")]
 
-    def val(group, key):
-        v = d[group].get(key)
-        return v if v is not None else d[group].get(key + "_est")
+    def val(group, key, default=None):
+        g = d.get(group, {})
+        v = g.get(key)
+        if v is None:
+            v = g.get(key + "_est", default)
+        return v
     return dict(L=size["length"] + P.case_allowance, W=size["width"] + P.case_allowance,
                 T=size["depth"] + P.case_allowance,
                 lens_top=val("camera", "lens_from_top"), lens_left=val("camera", "lens_from_left"),
                 proud=val("camera", "bar_proud_of_case_back"),
+                bar_top=val("camera", "bar_top_from_top"), bar_bottom=val("camera", "bar_bottom_from_top"),
+                uw_offset=val("camera", "ultrawide_from_main", 13.0),
+                flash_offset=val("camera", "flash_from_main", 30.0),
+                corner_r=val("case", "corner_radius", 9.0),
+                btn_from=val("buttons", "from_top"), btn_to=val("buttons", "to_top"),
                 usb_c=val("usb_c", "centre_from_left"))
 
 
@@ -62,198 +105,284 @@ def _frame(P):
     return yt, zc, zs, zp, yb, ph
 
 
-def _dovetail(P, x, y, z, along_y=True):
-    """Arca plate (38 wide, 45 deg bevels) with its bottom at z."""
+def _x_spring(P, ph):
+    """x stations on the spring (-X) side: wall outer face, flexure, anchor."""
+    xw0 = -ph["L"] / 2.0 - C
+    xw1 = xw0 - JAW_WALL
+    xj = xw1 - SP_BASE                                # flexure starts
+    xa = xj - (SP_NV + 1) * SP_PITCH / 2.0            # anchor inner face
+    return xw0, xw1, xj, xa, xa - ANCHOR_L
+
+
+def _spine_x(P, ph):
+    x_lo = _x_spring(P, ph)[4] - SPINE_SPARE
+    x_hi = ph["L"] / 2.0 + C + JAW_WALL + JAW_BASE_L
+    return x_lo, x_hi
+
+
+def _dovetail(P, x, y, z):
+    """Arca plate (38 wide across X, 45 deg bevels, 40 long along Y), bottom at z."""
     hw, bev = P.arca_w / 2.0, P.arca_bev
     L = 40.0
     h2 = hw - bev
-    if along_y:
-        sec = [(-hw, 0), (hw, 0), (h2, bev), (h2, P.arca_t), (-h2, P.arca_t), (-h2, bev)]
-        vs = [V(x + a, y - L / 2.0, z + b) for a, b in sec]
-        vs.append(vs[0])
-        return Part.Face(Part.makePolygon(vs)).extrude(V(0, L, 0))
     sec = [(-hw, 0), (hw, 0), (h2, bev), (h2, P.arca_t), (-h2, P.arca_t), (-h2, bev)]
-    vs = [V(x - L / 2.0, y + a, z + b) for a, b in sec]
+    vs = [V(x + a, y - L / 2.0, z + b) for a, b in sec]
     vs.append(vs[0])
-    return Part.Face(Part.makePolygon(vs)).extrude(V(L, 0, 0))
+    return Part.Face(Part.makePolygon(vs)).extrude(V(0, L, 0))
 
 
 def cradle_spine(P):
     yt, zc, zs, zp, yb, ph = _frame(P)
-    L = ph["L"] + 2 * (JAW_WALL + JAW_BASE_L)
-    s = Part.makeBox(L, SPINE_W, SPINE_H, V(-L / 2.0, yt - SPINE_W / 2.0, zs))
+    x_lo, x_hi = _spine_x(P, ph)
+    s = Part.makeBox(x_hi - x_lo, SPINE_W, SPINE_H, V(x_lo, yt - SPINE_W / 2.0, zs))
     s = s.fuse(_dovetail(P, 0, yt, zc))
     skin, slot_w = 3.0, P.m4_clear + 0.1
     ch_w, ch_h = P.m4_nut_af + 0.6, 3.6
     zst = zs + SPINE_H
-    s = s.cut(Part.makeBox(L + 2, slot_w, skin + 1, V(-L / 2.0 - 1, yt - slot_w / 2.0, zst - skin)))
-    s = s.cut(Part.makeBox(L + 2, ch_w, ch_h, V(-L / 2.0 - 1, yt - ch_w / 2.0, zst - skin - ch_h)))
-    # a 1/4"-20 clearance in the dovetail too, for a tripod/other clamp
-    s = s.cut(cyl(6.6, P.arca_t + 1, 0, yt, zc - 0.5))
+    L = x_hi - x_lo
+    s = s.cut(Part.makeBox(L + 2, slot_w, skin + 1, V(x_lo - 1, yt - slot_w / 2.0, zst - skin)))
+    s = s.cut(Part.makeBox(L + 2, ch_w, ch_h, V(x_lo - 1, yt - ch_w / 2.0, zst - skin - ch_h)))
+    s = s.cut(cyl(6.6, P.arca_t + 1, 0, yt, zc - 0.5))             # 1/4"-20 clearance in the dovetail
+    for y in _portrait_screw_y(yt):                                 # portrait plate inserts in the +X end
+        s = s.cut(Part.makeCylinder(P.insert_d / 2.0, P.insert_l, V(x_hi + 0.01, y, zs + 4.0), V(-1, 0, 0)))
     return s.removeSplitter()
 
 
-def _jaw(P, side, portrait=False):
-    """side = +1 (camera end, +X) or -1 (USB-C end)."""
+def _portrait_screw_y(yt):
+    return (yt - 6.5, yt + 6.5)
+
+
+def cradle_portrait(P):
+    """Second dovetail on the spine's +X end. Turn the cradle 90 deg (+X end
+    down) and clamp this: portrait, phone standing in the fixed jaw."""
     yt, zc, zs, zp, yb, ph = _frame(P)
-    xe = side * ph["L"] / 2.0                       # phone end face
-    c = 0.3
-    t_in = ph["T"] + 2 * c
+    x_hi = _spine_x(P, ph)[1]
+    hw, bev, t = P.arca_w / 2.0, P.arca_bev, P.arca_t
+    L = 40.0
+    zm = zs + SPINE_H / 2.0                       # plate centred on the spine's height
+    # section in the XZ plane: width along Z, depth along +X, extruded along Y
+    h2 = hw - bev
+    sec = [(0, -hw), (0, hw), (bev, h2), (t, h2), (t, -h2), (bev, -h2)]
+    xb = x_hi + 4.0                               # 4 mm web, then the plate
+    vs = [V(xb + t - a, yt - L / 2.0, zm + b) for a, b in sec]
+    vs.append(vs[0])
+    s = Part.Face(Part.makePolygon(vs)).extrude(V(0, L, 0))
+    s = s.fuse(Part.makeBox(4.0 + 0.01, SPINE_W, SPINE_H, V(x_hi, yt - SPINE_W / 2.0, zs)))
+    for y in _portrait_screw_y(yt):
+        s = s.cut(Part.makeCylinder(P.m3_clear / 2.0, 4.0 + t + 2, V(x_hi - 1, y, zs + 4.0), V(1, 0, 0)))
+        s = s.cut(Part.makeCylinder(3.2, t + 1, V(xb + t + 0.01, y, zs + 4.0), V(-1, 0, 0)))   # head recess
+    s = s.cut(Part.makeCylinder(3.3, t + 2, V(xb - 1, yt, zm), V(1, 0, 0)))                  # 1/4"-20 clearance
+    return s.removeSplitter()
+
+
+def _u_jaw(P, side):
+    """U-channel jaw on the phone's end: wall, front/back lips, corner ledge.
+    Returns (solid, xw0, xw1, zst, zt)."""
+    yt, zc, zs, zp, yb, ph = _frame(P)
+    xe = side * ph["L"] / 2.0
+    t_in = ph["T"] + 2 * C
     y0 = yt - t_in / 2.0 - LIP_T
     y1 = yt + t_in / 2.0 + LIP_T
-    zt = zp + ph["W"] * 0.6                         # jaw covers 60 % of the short edge
-    # end wall (down to the spine top)
-    xw0 = xe + side * c
+    zt = zp + ph["W"] * JAW_COVER
+    xw0 = xe + side * C
     xw1 = xw0 + side * JAW_WALL
-    s = Part.makeBox(abs(xw1 - xw0), y1 - y0, zt - zp + LEDGE, V(min(xw0, xw1), y0, zp - LEDGE))
-    # lips over the screen edge (+Y) and the back edge (-Y)
-    for (ya, yb_) , lip in (((yt + t_in / 2.0, y1), LIP_FRONT), ((y0, yt - t_in / 2.0), LIP_BACK)):
+    zst = zp - LEDGE
+    s = Part.makeBox(JAW_WALL, y1 - y0, zt - zst, V(min(xw0, xw1), y0, zst))
+    for (ya, yb_), lip in (((yt + t_in / 2.0, y1), LIP_FRONT), ((y0, yt - t_in / 2.0), LIP_BACK)):
         xl0 = xw0 - side * lip
         s = s.fuse(Part.makeBox(abs(xw0 - xl0) + 0.01, yb_ - ya, zt - zp, V(min(xl0, xw0), ya, zp)))
-    # base on the spine, reaching outwards under the knob
-    xb1 = xw1 + side * JAW_BASE_L
-    zst = zp - LEDGE                                # spine top
-    s = s.fuse(Part.makeBox(abs(xb1 - xw0) + 0.01, SPINE_W, 6.0 + LEDGE, V(min(xw0, xb1), yt - SPINE_W / 2.0, zst)))
-    # ledge under the phone's corner, inside the lips
     xl_in = xe - side * LIP_FRONT
     s = s.fuse(Part.makeBox(abs(xw0 - xl_in) + 0.01, y1 - y0, LEDGE - 0.01, V(min(xl_in, xw0), y0, zst)))
-    # fill between the wall and the base so it is one solid
-    s = s.fuse(Part.makeBox(abs(xw1 - xw0), SPINE_W, zt - zp, V(min(xw0, xw1), yt - SPINE_W / 2.0, zp)))
-    # tongue in the spine slot keeps it straight
-    s = s.fuse(Part.makeBox(abs(xb1 - xw0), P.m4_clear - 0.2, 2.5, V(min(xw0, xb1), yt - (P.m4_clear - 0.2) / 2.0, zst - 2.5)))
-    xk = xw1 + side * (JAW_BASE_L / 2.0)
-    s = s.cut(cyl(P.m4_clear, 20.0, xk, yt, zst - 5))
-    # USB-C / cable slot in the end wall
-    if side < 0:
-        zu = zp + ph["usb_c"]                       # usb measured from the left seen from the back = buttons edge (down)
-        s = s.cut(Part.makeBox(JAW_WALL + 2, 16.0, 40.0, V(min(xw0, xw1) - 1, yt - 8.0, min(zu, zt) - 40.0 + 8.0)))
-    else:
-        # vertical slot in the back of the camera-end wall for the polariser arm (M3 into insert)
-        yk = _y_back(P, ph, yt)
-        for zz in (zp + 12.0, zp + 32.0):
-            s = s.cut(_xcyl_y(P.insert_d, yk - 0.01, yk + P.insert_l, xw0 + side * JAW_WALL / 2.0, zz))
-    return s.removeSplitter()
+    return s, xw0, xw1, zst, zt
 
 
-def _y_back(P, ph, yt):
-    """The camera-end jaw's back face (the fill block is wider than the lips)."""
-    return min(yt - (ph["T"] + 0.6) / 2.0 - LIP_T, yt - SPINE_W / 2.0)
-
-
-def _xcyl_y(d, y0, y1, x, z):
-    return Part.makeCylinder(d / 2.0, y1 - y0, V(x, y0, z), V(0, 1, 0))
+def _tongue(P, x0, x1, zst, yt):
+    w = P.m4_clear - 0.2
+    return Part.makeBox(abs(x1 - x0), w, 2.5, V(min(x0, x1), yt - w / 2.0, zst - 2.5))
 
 
 def cradle_jaw(P):
-    """Camera-end jaw (+X): print 1. Holds the polariser arm."""
-    return _jaw(P, +1)
+    """Fixed jaw, camera end (+X)."""
+    yt, zc, zs, zp, yb, ph = _frame(P)
+    s, xw0, xw1, zst, zt = _u_jaw(P, +1)
+    xb1 = xw1 + JAW_BASE_L
+    s = s.fuse(Part.makeBox(xb1 - xw0, SPINE_W, 6.0 + LEDGE, V(xw0, yt - SPINE_W / 2.0, zst)))
+    s = s.fuse(Part.makeBox(JAW_WALL, SPINE_W, zt - zst, V(xw0, yt - SPINE_W / 2.0, zst)))
+    s = s.fuse(_tongue(P, xw0, xb1, zst, yt))
+    s = s.cut(cyl(P.m4_clear, 20.0, xw1 + JAW_BASE_L / 2.0, yt, zst - 5))
+    return s.removeSplitter()
 
 
-def cradle_jaw_usb(P):
-    """USB-C end jaw (-X): print 1, cable slot."""
-    return _jaw(P, -1)
+def _flexure(P, xj, xa, zst, yt):
+    """Zigzag of SP_NV strips across the spine joining the jaw base (xj) to the anchor (xa)."""
+    a = SPINE_W / 2.0 - SP_T / 2.0
+    pts = [V(xj + 0.5, yt + a, 0)]
+    y = a
+    for k in range(1, SP_NV + 1):
+        x = xj - k * SP_PITCH / 2.0
+        pts.append(V(x, yt + y, 0))
+        y = -y
+        pts.append(V(x, yt + y, 0))
+    pts.append(V(xa - 0.5, yt + y, 0))
+    w = Part.makePolygon(pts)
+    band = w.makeOffset2D(SP_T / 2.0, 0, False, False, False)
+    f = Part.Face(band)
+    sol = f.extrude(V(0, 0, SP_H))
+    sol.translate(V(0, 0, zst + 0.4))
+    return sol
+
+
+def cradle_jaw_spring(P):
+    """Spring jaw, USB-C end (-X): jaw + printed flexure + anchor, one piece.
+    Drawn with the phone in (flexure squeezed SP_PRELOAD from free)."""
+    yt, zc, zs, zp, yb, ph = _frame(P)
+    s, xw0, xw1, zst, zt = _u_jaw(P, -1)
+    _, _, xj, xa, xa1 = _x_spring(P, ph)
+    hb = 6.0 + LEDGE
+    s = s.fuse(Part.makeBox(xw0 - xj, SPINE_W, hb, V(xj, yt - SPINE_W / 2.0, zst)))
+    s = s.fuse(Part.makeBox(JAW_WALL, SPINE_W, zt - zst, V(xw1, yt - SPINE_W / 2.0, zst)))
+    s = s.fuse(_tongue(P, xj, xw0, zst, yt))
+    # thumb tab at the top of the wall, reaching out over the flexure
+    s = s.fuse(Part.makeBox(12.0 + 0.01, SPINE_W, 6.0, V(xw1 - 12.0, yt - SPINE_W / 2.0, zt - 6.0)))
+    s = s.fuse(_flexure(P, xj, xa, zst, yt))
+    # anchor block: M4 + knob into the channel nut sets it for the phone
+    s = s.fuse(Part.makeBox(ANCHOR_L, SPINE_W, hb, V(xa1, yt - SPINE_W / 2.0, zst)))
+    s = s.fuse(_tongue(P, xa1, xa, zst, yt))
+    s = s.cut(cyl(P.m4_clear, 20.0, (xa + xa1) / 2.0, yt, zst - 5))
+    # USB-C cable slot in the end wall
+    zu = zp + ph["usb_c"]
+    s = s.cut(Part.makeBox(JAW_WALL + 2, 16.0, 40.0, V(xw1 - 1, yt - 8.0, min(zu, zt) - 40.0 + 8.0)))
+    return s.removeSplitter()
+
+
+def flexure_rate(P):
+    """Rough spring rate (N/mm) and stress at full pull, PETG E 2000 MPa."""
+    E = 2000.0
+    l = SPINE_W - SP_T
+    I = SP_H * SP_T ** 3 / 12.0
+    per = 12 * E * I / l ** 3                     # guided beam, N/mm per strip
+    k = per / SP_NV
+    pull = SP_PRELOAD + 4.0
+    F = k * pull
+    sigma = (F * l / 2.0) * (SP_T / 2.0) / I
+    return k, F, sigma
 
 
 def _lens(P):
     yt, zc, zs, zp, yb, ph = _frame(P)
-    # landscape, back towards -Y. Seen from the back (from the object, looking
-    # +Y, so +X is on the viewer's left) the Pixel's lenses are near its left
-    # edge, which is the buttons edge: turned so that edge is down, the top
-    # is at +X and the lens is lens_left above the lower edge.
-    x = ph["L"] / 2.0 - ph["lens_top"]
-    z = zp + ph["lens_left"]
-    return x, z
+    # seen from the back the Pixel's lenses are near its left edge = the buttons
+    # edge: turned so that edge is down, the top is at +X
+    return ph["L"] / 2.0 - ph["lens_top"], zp + ph["lens_left"]
 
 
-def pol_arm(P):
-    """Arm from the camera-end jaw's back face across to the lens, with a
-    bore the polariser ring turns in. Slotted for +/-8 mm of height."""
+def _clip_y(P):
+    yt, zc, zs, zp, yb, ph = _frame(P)
+    y_in = yb - ph["proud"] - CLIP_STAND
+    return y_in - CLIP_ARM_T, y_in
+
+
+def pol_clip(P):
+    """Hooks over the phone's top long edge; its arm hangs over the camera bar
+    and carries the rotating film disc on the main lens."""
     yt, zc, zs, zp, yb, ph = _frame(P)
     xl, zl = _lens(P)
-    c = 0.3
-    y_jaw = _y_back(P, ph, yt)                             # jaw back face
-    y_arm1 = min(y_jaw, yb - ph["proud"] - 0.8)            # arm back face clears the camera bar
-    t = 4.0
-    y_arm0 = y_arm1 - t
-    xw = ph["L"] / 2.0 + c + JAW_WALL / 2.0
-    # plate from the jaw (screw slots) to the lens
-    x0, x1 = xl - POL_RING_OD / 2.0 - 3.0, xw + 6.0
-    z0 = min(zp + 4.0, zl - POL_RING_OD / 2.0 - 3.0)
-    z1 = max(zl + POL_RING_OD / 2.0 + 3.0, zp + 40.0)
-    s = Part.makeBox(x1 - x0, t, z1 - z0, V(x0, y_arm0, z0))
-    s = s.cut(_xcyl_y(POL_RING_OD + P.tol_slide, y_arm0 - 1, y_arm1 + 1, xl, zl))
-    for zc_ in (zp + 12.0, zp + 32.0):                     # slots for 2x M3 into the jaw inserts
-        sl = Part.makeBox(P.m3_clear, t + 2, 16.0, V(xw - P.m3_clear / 2.0, y_arm0 - 1, zc_ - 8.0))
-        sl = sl.fuse(_xcyl_y(P.m3_clear, y_arm0 - 1, y_arm1 + 1, xw, zc_ - 8.0)).fuse(_xcyl_y(P.m3_clear, y_arm0 - 1, y_arm1 + 1, xw, zc_ + 8.0))
-        s = s.cut(sl)
-    # spacer pads so the arm meets the jaw face when it sits further out
-    if y_arm1 < y_jaw - 0.01:
-        s = s.fuse(Part.makeBox(10.0, y_jaw - y_arm1, z1 - z0, V(xw - 5.0, y_arm1 - 0.01, z0)))
-        for zc_ in (zp + 12.0, zp + 32.0):
-            s = s.cut(Part.makeBox(P.m3_clear, 20, 16.0, V(xw - P.m3_clear / 2.0, y_arm0 - 1, zc_ - 8.0)))
-            s = s.cut(_xcyl_y(P.m3_clear, y_arm0 - 1, y_jaw + 1, xw, zc_ - 8.0)).cut(_xcyl_y(P.m3_clear, y_arm0 - 1, y_jaw + 1, xw, zc_ + 8.0))
+    y_out, y_in = _clip_y(P)
+    yf = yb + ph["T"]
+    ze = zp + ph["W"]                               # top edge
+    x0 = xl - CLIP_W / 2.0
+    s = Part.makeBox(CLIP_W, y_in - y_out, ze + CLIP_BRIDGE_T - zl, V(x0, y_out, zl))
+    s = s.fuse(_ycyl(CLIP_W, y_out, y_in, xl, zl))                 # round end round the housing
+    s = s.fuse(Part.makeBox(CLIP_W, yf + CLIP_FRONT_T - y_out, CLIP_BRIDGE_T, V(x0, y_out, ze)))
+    g = CLIP_GRIP / 2.0
+    s = s.fuse(Part.makeBox(CLIP_W, CLIP_FRONT_T + g, CLIP_FRONT_DROP + 0.01, V(x0, yf - g, ze - CLIP_FRONT_DROP)))
+    pad_y0 = yb - ph["proud"] + g                                  # pad presses on the bar / case back
+    s = s.fuse(Part.makeBox(CLIP_W, pad_y0 - y_in + 0.01, 6.0, V(x0, y_in - 0.01, ze - 6.0)))
+    s = s.cut(_ycyl(RING_OD + P.tol_slide, y_out - 1, y_in + 1, xl, zl))
     return s.removeSplitter()
 
 
+def _ycyl(d, y0, y1, x, z):
+    return Part.makeCylinder(d / 2.0, y1 - y0, V(x, y0, z), V(0, 1, 0))
+
+
 def pol_ring(P):
-    """Turns in the arm: knurled flange on the object side, the film disc sits
-    on a seat inside and a retainer ring presses in behind it."""
-    yt, zc, zs, zp, yb, ph = _frame(P)
+    """Turns in the clip: knurled flange on the object side, the film disc sits
+    on a seat inside, the retainer presses in from the phone side."""
     xl, zl = _lens(P)
-    c = 0.3
-    y_jaw = _y_back(P, ph, yt)
-    y_arm1 = min(y_jaw, yb - ph["proud"] - 0.8)
-    y_arm0 = y_arm1 - 4.0
-    fl_t = 2.5
-    tube = _xcyl_y(POL_RING_OD, y_arm0 - 0.01, y_arm1 - 0.2, xl, zl)
-    flange = _xcyl_y(POL_RING_OD + 8.0, y_arm0 - fl_t, y_arm0, xl, zl)
-    s = tube.fuse(flange)
-    for i in range(16):
-        a = 2 * math.pi * i / 16
-        r = (POL_RING_OD + 8.0) / 2.0
-        s = s.cut(_xcyl_y(3.0, y_arm0 - fl_t - 1, y_arm0 + 1, xl + r * math.cos(a), zl + r * math.sin(a)))
-    s = s.cut(_xcyl_y(POL_APERTURE, y_arm0 - fl_t - 1, y_arm1 + 1, xl, zl))
-    s = s.cut(_xcyl_y(POL_FILM_D + 0.4, y_arm0 - fl_t + 1.2, y_arm1, xl, zl))       # film seat + retainer bore
-    # tick mark on the flange to read the angle
-    s = s.cut(Part.makeBox(1.0, 1.0, 4.0, V(xl - 0.5, y_arm0 - fl_t - 0.5, zl + POL_RING_OD / 2.0)))
+    y_out, y_in = _clip_y(P)
+    s = _ycyl(RING_OD, y_out - 0.01, y_in + 0.2, xl, zl)
+    s = s.fuse(_ycyl(RING_OD + 6.0, y_out - RING_FL, y_out, xl, zl))
+    r = (RING_OD + 6.0) / 2.0
+    for i in range(18):
+        a = 2 * math.pi * i / 18
+        s = s.cut(_ycyl(2.4, y_out - RING_FL - 1, y_out + 0.01, xl + r * math.cos(a), zl + r * math.sin(a)))
+    s = s.cut(_ycyl(APERTURE, y_out - RING_FL - 1, y_in + 1, xl, zl))
+    s = s.cut(_ycyl(FILM_D + 0.4, y_out - RING_FL + 1.2, y_in + 1, xl, zl))      # film seat + retainer bore
+    s = s.cut(Part.makeBox(1.0, 0.6, 3.0, V(xl - 0.5, y_out - RING_FL - 0.01, zl + APERTURE / 2.0 + 1.0)))  # tick
     return s.removeSplitter()
 
 
 def pol_retainer(P):
-    yt, zc, zs, zp, yb, ph = _frame(P)
     xl, zl = _lens(P)
-    c = 0.3
-    y_jaw = _y_back(P, ph, yt)
-    y_arm1 = min(y_jaw, yb - ph["proud"] - 0.8)
-    y_arm0 = y_arm1 - 4.0
-    fl_t = 2.5
-    y_film = y_arm0 - fl_t + 1.2 + 0.3                     # film 0.2-0.3 thick on the seat
-    s = _xcyl_y(POL_FILM_D + 0.4 + P.tol_press, y_film, y_arm1 - 0.2, xl, zl)
-    s = s.cut(_xcyl_y(POL_APERTURE + 2.0, y_film - 1, y_arm1 + 1, xl, zl))
+    y_out, y_in = _clip_y(P)
+    y_film = y_out - RING_FL + 1.2 + 0.3                       # film 0.2-0.3 on the seat
+    s = _ycyl(FILM_D + 0.4 + P.tol_press, y_film, y_in + 0.2, xl, zl)
+    s = s.fuse(_ycyl(RING_OD + 3.0, y_in + 0.2, y_in + 1.0, xl, zl))     # flange keeps the ring in
+    s = s.cut(_ycyl(APERTURE + 2.0, y_film - 1, y_in + 2, xl, zl))
     return s.removeSplitter()
 
 
 PARTS = {
     "cradle_spine": (cradle_spine, "PETG", "on its side (slot sideways), dovetail bevels need no supports", (1, 0, 0, 90)),
     "cradle_jaw": (cradle_jaw, "PETG", "end wall down", (0, 1, 0, -90)),
-    "cradle_jaw_usb": (cradle_jaw_usb, "PETG", "end wall down", (0, 1, 0, 90)),
-    "pol_arm": (pol_arm, "PETG (black)", "flat", (1, 0, 0, 90)),
+    "cradle_jaw_spring": (cradle_jaw_spring, "PETG", "on its side (back lip down): flexure strips print as upright walls", (1, 0, 0, -90)),
+    "cradle_portrait": (cradle_portrait, "PETG", "plate face down", (0, 1, 0, 90)),
+    "pol_clip": (pol_clip, "PETG (black)", "on its side: the C profile on the bed", (0, 1, 0, -90)),
     "pol_ring": (pol_ring, "PETG (black)", "flange down", (1, 0, 0, -90)),
-    "pol_retainer": (pol_retainer, "PETG (black)", "flat", (1, 0, 0, -90)),
+    "pol_retainer": (pol_retainer, "PETG (black)", "flange down", (1, 0, 0, 90)),
 }
 
 
 def vitamins(P):
+    """The cased phone, close enough to judge clearances: rounded case, camera
+    bar with the two lenses and flash, buttons."""
     yt, zc, zs, zp, yb, ph = _frame(P)
-    body = Part.makeBox(ph["L"], ph["T"], ph["W"], V(-ph["L"] / 2.0, yb, zp))
+    L, W, T = ph["L"], ph["W"], ph["T"]
+    body = Part.makeBox(L, T, W, V(-L / 2.0, yb, zp))
+    try:
+        body = body.makeFillet(ph["corner_r"], [e for e in body.Edges if abs(e.BoundBox.YLength - T) < 1e-6])
+        body = body.makeFillet(2.5, body.Edges)
+    except Exception:
+        pass
+    bt, bb = ph["bar_top"], ph["bar_bottom"]
+    bar = Part.makeBox(bb - bt, ph["proud"] + 0.5, W - 4.0, V(L / 2.0 - bb, yb - ph["proud"], zp + 2.0))
+    try:
+        bar = bar.makeFillet((bb - bt) / 2.0 - 0.2, [e for e in bar.Edges if abs(e.BoundBox.YLength - (ph["proud"] + 0.5)) < 1e-6])
+    except Exception:
+        pass
     xl, zl = _lens(P)
-    # Pixel 8a camera bar: a visor across the width, bar_top..bar_bottom from the top
-    d = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "phones", P.phone + ".json")))
-    cmv = d["camera"]
-    bt = cmv.get("bar_top_from_top") or cmv["bar_top_from_top_est"]
-    bb = cmv.get("bar_bottom_from_top") or cmv["bar_bottom_from_top_est"]
-    bar = Part.makeBox(bb - bt, ph["proud"], ph["W"] - 4.0, V(ph["L"] / 2.0 - bb, yb - ph["proud"], zp + 2.0))
-    return {"phone_cased": body.fuse(bar)}
+    for dz, d in ((0.0, 10.0), (ph["uw_offset"], 9.0), (ph["flash_offset"], 4.0)):
+        bar = bar.cut(_ycyl(d, yb - ph["proud"] - 1, yb - ph["proud"] + 0.6, xl, zl + dz))
+    out = body.fuse(bar)
+    if ph["btn_from"] is not None:
+        out = out.fuse(Part.makeBox(ph["btn_to"] - ph["btn_from"], 6.0, 0.8,
+                                    V(L / 2.0 - ph["btn_to"], yt - 3.0, zp - 0.8)))
+    return {"phone_cased": out}
 
 
-CLASH_SKIP = [("pol_ring", "pol_retainer")]
+# the clip grips the phone by design; ring and retainer are pressed together
+CLASH_SKIP = [("pol_ring", "pol_retainer"), ("pol_clip", "vit_phone_cased")]
+
+
+# edge finishing (lib/soften.py): lighter rounds on the sliding and dovetail parts;
+# the flexure strips keep their sharp edges (rounding them would change the spring)
+def _flex_keep(P):
+    yt, zc, zs, zp, yb, ph = _frame(P)
+    _, _, xj, xa, _ = _x_spring(P, ph)
+    zst = zp - LEDGE
+    return [Part.makeBox(xj - xa + 1.0, SPINE_W + 2, SP_H + 2, V(xa - 0.5, yt - SPINE_W / 2.0 - 1, zst - 0.5))]
+
+
+SOFTEN = {"cradle_spine": {"r_v": 1.0, "r_top": 0.5}, "cradle_jaw": {"r_v": 1.0},
+          "cradle_jaw_spring": {"r_v": 1.0, "protect": _flex_keep},
+          "cradle_portrait": {"r_v": 1.0, "r_top": 0.0}}

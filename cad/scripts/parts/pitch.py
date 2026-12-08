@@ -374,3 +374,8 @@ def vitamins(P):
 # pairs that touch by design or are checked by 2D profile instead
 CLASH_SKIP = [("pl_sun", "pl_planet"), ("pl_planet", "pl_ring_a"), ("pl_planet", "pl_ring_b"),
               ("pl_sun", "vit_nema17_pitch"), ("pl_planet", "pl_carrier")]
+
+
+# edge finishing (lib/soften.py): gears as drawn; upright feet sit in the ply pockets
+SOFTEN = {"pl_sun": False, "pl_planet": False, "pl_ring_a": False, "pl_ring_b": False,
+          "upright_drive": {"r_foot": 3.0}, "upright_idle": {"r_foot": 3.0}}

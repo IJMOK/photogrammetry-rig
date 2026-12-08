@@ -24,6 +24,7 @@ import FreeCAD as App  # noqa: E402
 
 from lib import body as B  # noqa: E402
 from lib import params  # noqa: E402
+from lib import soften as SF  # noqa: E402
 
 PARTS_DIR = os.path.join(CAD, "parts")
 OUT_DIR = os.path.join(CAD, "out")
@@ -87,18 +88,23 @@ def build_module(mod_name, export=True, P=None, save=True):
         rot = entry[3] if len(entry) > 3 else None      # modules in assembly pose give a print rotation
         t0 = time.time()
         shape = fn(P)
+        opt = SF.options(mod, name, P)
+        soft = []
+        if opt:
+            shape = SF.soften(shape, rot, opt, soft)
         body = B.make_body(doc, name, shape)
         if name in place:
             body.Placement = place[name].multiply(body.Placement)
         printed = print_oriented(shape, rot) if len(entry) > 3 else shape
         r = check(name, printed, P)
-        r.update(material=material, note=note, seconds=time.time() - t0, module=mod_name)
+        r.update(material=material, note=note, seconds=time.time() - t0, module=mod_name,
+                 soften=soft[0] if soft else "")
         if export:
             r["facets"] = B.export(printed, name, OUT_DIR)
         results.append(r)
         print(f"  {name}: {'OK' if r['valid'] else 'INVALID'} {r['volume_cm3']:.1f} cm3 "
               f"bbox {r['bbox'][0]:.1f} x {r['bbox'][1]:.1f} x {r['bbox'][2]:.1f} "
-              f"{'fits' if r['fits_bed'] else 'TOO BIG'} ({r['seconds']:.1f} s)")
+              f"{'fits' if r['fits_bed'] else 'TOO BIG'} ({r['seconds']:.1f} s) {r['soften']}")
     if hasattr(mod, "vitamins"):                        # bought parts, preview only
         for vname, vshape in mod.vitamins(P).items():
             o = doc.addObject("Part::Feature", "vit_" + vname)
