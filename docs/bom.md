@@ -27,8 +27,11 @@ project, cut with V-bits.
 | 5.08 mm 2-way screw terminals (KF2EDG) | 4 | tree project: 12 V in + 2 per motor, or use JST-XH |
 | 3 A ATO blade fuses | 1 | tree project (20), in an inline holder, or as Rob's PSU allows |
 | 18 AWG silicone wire, 24 AWG jumpers | | tree project |
-| Single-sided FR4 copper clad (1.2 mm) | 1 piece ~100×80 | *check you have some left from the tree boards* |
-| 1.0 mm flat end mill | 1 | drilling, outline, pocket clearing |
+| Single-sided FR4 copper clad (1.2 mm) | 1 blank, 150×200 assumed | the 2-up PCB panel needs at least 102×146 plus a margin; *check what size you have* (`BLANK_W/H` in tools/gen_pcb.py) |
+| 2 mm flat 2-flute carbide end mill | 1 | PCB: fixture pocket, clearing, 3.2 holes, cut-out (*check you have one*) |
+| 1.0 mm carbide PCB drill | 1 | PCB: the 1.0 holes (*check you have one*) |
+| 1.0 mm flat end mill | 1 | PCB: opens the two 1.4 holes (the old one-tool job is in electronics/pcb/cam/legacy_1mm) |
+| 3 mm dowel pins ×2 (or drill shanks) | 2 | PCB fixture registration, only for a flipped blank |
 | Microswitch (KW10 style) | 1 | "probably somewhere" |
 | PETG, PLA, Blu-Tack, soldering iron | | |
 
@@ -38,7 +41,7 @@ project, cut with V-bits.
 |---|---|---|
 | Ulanzi VL49 RGB 2000 mAh ×2 | Ulanzi Photography Select Store | 15.23 each |
 | Linear polariser, 2× 30×20 cm non-adhesive | FF and you Store | 6.10 |
-| V-bits 3.175 shank (**variant: 30D×0.2mm**) | JWXZ Official Store | 9.89 |
+| V-bits 3.175 shank (**variant: 30D×0.2mm**): PCB isolation | JWXZ Official Store | 9.89 |
 | KW11-3Z roller microswitch ×10 | CNLW Store | 1.23 |
 | BTT TMC2209 V1.3 (spare) | BIGTREETECH Store | 6.29 |
 | A3144 hall sensors ×10 | EGBO Store | 2.38 |
