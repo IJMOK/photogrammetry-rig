@@ -165,7 +165,7 @@ CLASH_SKIP = [("polariser_sleeve", "vit_vl49")]
 
 # edge finishing (lib/soften.py): serrated tilt faces stay sharp; the foot sits in a ply pocket
 SOFTEN = {
-    "light_foot": {"r_foot": 3.0},
+    "light_foot": {"r_foot": 6.0, "r_v": 6.0, "r_top": 2.0},
     "light_post": {"protect": lambda P: cam._serr_keep(P, 0.0, _tilt_z(P))},
     "light_plate": {"protect": lambda P: cam._serr_keep(P, 0.0, _tilt_z(P))},
 }

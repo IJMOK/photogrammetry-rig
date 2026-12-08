@@ -158,10 +158,12 @@ def _upright(P, drive):
         for x in (x1 + 12.0, x1 + foot_l - 10.0):
             s = s.cut(cyl(4.5, 10, x, y, bz - 1))
             s = s.cut(Part.makeCone(2.25, 4.75, 2.5, V(x, y, bz + 8.0 - 2.5)))
-    # rib between upright and foot
-    rib = Part.Face(Part.makePolygon([V(x1 - 0.01, -4, bz + 7.9), V(x1 + foot_l - 2, -4, bz + 7.9),
-                                      V(x1 - 0.01, -4, bz + 60), V(x1 - 0.01, -4, bz + 7.9)])).extrude(V(0, 8, 0))
-    s = s.fuse(rib)
+    # ribs between upright and foot: a 10 mm centre rib and two 6 mm side ribs
+    # (clear of the wood screws at y +-35)
+    for yc_, t_, h_ in ((0.0, 10.0, 90.0), (-22.0, 6.0, 70.0), (22.0, 6.0, 70.0)):
+        rib = Part.Face(Part.makePolygon([V(x1 - 0.01, yc_ - t_ / 2, bz + 7.9), V(x1 + foot_l - 2, yc_ - t_ / 2, bz + 7.9),
+                                          V(x1 - 0.01, yc_ - t_ / 2, bz + h_), V(x1 - 0.01, yc_ - t_ / 2, bz + 7.9)])).extrude(V(0, t_, 0))
+        s = s.fuse(rib)
     # two 608s back to back with a 2 mm lip between them
     s = s.cut(_xcyl(P.b608_seat, x0 - 1, x0 + 7.0, 0, az))
     s = s.cut(_xcyl(P.b608_seat, x1 - 7.0, x1 + 1, 0, az))
@@ -378,4 +380,6 @@ CLASH_SKIP = [("pl_sun", "pl_planet"), ("pl_planet", "pl_ring_a"), ("pl_planet",
 
 # edge finishing (lib/soften.py): gears as drawn; upright feet sit in the ply pockets
 SOFTEN = {"pl_sun": False, "pl_planet": False, "pl_ring_a": False, "pl_ring_b": False,
-          "upright_drive": {"r_foot": 3.0}, "upright_idle": {"r_foot": 3.0}}
+          "upright_drive": {"r_foot": 3.0, "r_v": 8.0, "r_top": 2.5},
+          "upright_idle": {"r_foot": 3.0, "r_v": 8.0, "r_top": 2.5},
+          "cradle_arm_r": {"r_v": 5.0, "r_top": 2.0}, "cradle_arm_l": {"r_v": 5.0, "r_top": 2.0}}

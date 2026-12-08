@@ -118,4 +118,4 @@ def vitamins(P):
 
 
 # edge finishing (lib/soften.py): the tray sits in a ply pocket
-SOFTEN = {"ebox_tray": {"r_foot": 3.0}}
+SOFTEN = {"ebox_tray": {"r_foot": 6.0, "r_v": 6.0, "r_top": 2.0}, "ebox_lid": {"r_v": 6.0, "r_top": 2.0}}

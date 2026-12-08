@@ -142,7 +142,7 @@ def head_block(P):
     # ear: valleys at x = -d/2, body back to -ear_t, joined to the sleeve by a web
     d = P.serr_depth
     ear = Part.makeCylinder(P.ear_d / 2.0, P.ear_t - d / 2.0, V(-P.ear_t, yt, zt), V(1, 0, 0))
-    web = Part.makeBox(P.ear_t - d / 2.0, (yc - so / 2.0) - yt + 0.5, 20.0, V(-P.ear_t, yt, zt - 10.0))
+    web = Part.makeBox(P.ear_t - d / 2.0, (yc - so / 2.0) - yt + 0.5, 28.0, V(-P.ear_t, yt, zt - 14.0))
     s = s.fuse(ear).fuse(web).fuse(serrations(P, 0.0, +1, 0.0, yt, zt))
     s = s.cut(Part.makeCylinder(P.m4_clear / 2.0, 40.0, V(-20.0, yt, zt), V(1, 0, 0)))
     # tilt nut pocket on the outside of the ear, height-lock nut pocket + bolt hole
@@ -182,7 +182,7 @@ def arca_clamp(P):
     s = s.fuse(_xprism([(x, zc + z) for x, z in jaw], yt - CLAMP_L / 2.0, yt + CLAMP_L / 2.0))
     d = P.serr_depth
     ear = Part.makeCylinder(P.ear_d / 2.0, P.ear_t - d / 2.0, V(d / 2.0, yt, zt), V(1, 0, 0))
-    web = Part.makeBox(P.ear_t - d / 2.0, 20.0, zc - CLAMP_T - zt + 0.5, V(d / 2.0, yt - 10.0, zt))
+    web = Part.makeBox(P.ear_t - d / 2.0, 28.0, zc - CLAMP_T - zt + 0.5, V(d / 2.0, yt - 14.0, zt))
     s = s.fuse(ear).fuse(web).fuse(serrations(P, 0.0, -1, 180.0 / P.serr_n, yt, zt))
     s = s.cut(Part.makeCylinder(P.m4_clear / 2.0, 40.0, V(-20.0, yt, zt), V(1, 0, 0)))
     # moving-jaw groove (open at +X), nut pocket dropped in from the top, blind bolt hole
@@ -263,8 +263,9 @@ def _serr_keep(P, y, z, tilted=False):
 
 # edge finishing (lib/soften.py)
 SOFTEN = {
-    "camera_rail": {"r_foot": 3.0},
-    "head_block": {"protect": lambda P: _serr_keep(P, *tilt_axis(P))},
+    "camera_rail": {"r_foot": 3.0, "r_v": 4.0, "r_top": 2.0},
+    "camera_carriage": {"r_v": 5.0, "r_top": 2.0},
+    "head_block": {"r_v": 4.0, "protect": lambda P: _serr_keep(P, *tilt_axis(P))},
     "arca_clamp": {"r_v": 1.0, "r_top": 0.0, "protect": lambda P: _serr_keep(P, *tilt_axis(P), tilted=True)},
     "arca_jaw": {"r_v": 1.0, "r_top": 0.0},
     "arca_plate_test": {"r_v": 1.0, "r_top": 0.0},

@@ -390,6 +390,7 @@ def _bay_keep(z_floor, r_extra=1.0):
 # edge finishing (lib/soften.py): gears and the patterned discs stay as drawn
 SOFTEN = {
     "yaw_pinion": False, "platter_hub_gear": False,
+    "yaw_housing": {"r_v": 6.0, "r_top": 2.0},
     "platter_disc": False, "platter_inlay": False, "platter_disc_250": False, "platter_inlay_250": False,
     "socket_boss": {"protect": _bay_keep(lambda P: _disc_z(P) + SB_FLOOR, 0.5)},
     "holder_hex_key": {"protect": _bay_keep(lambda P: _disc_z(P) + 2.0)},

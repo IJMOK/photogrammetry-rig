@@ -27,7 +27,7 @@ import FreeCAD as App
 import Part
 
 V = App.Vector
-DEFAULT = {"chamfer": 0.4, "r_v": 1.5, "r_top": 0.8, "r_foot": 0.0, "min_len": 2.0}
+DEFAULT = {"chamfer": 0.4, "r_v": 3.0, "r_top": 1.5, "r_foot": 0.0, "min_len": 2.0}
 EPS = 1e-3
 
 
@@ -156,7 +156,7 @@ def soften(shape, rot, opt, log=None):
             return
         n_total = 0
         budget = [MAX_TRIES]
-        for rr in (r, r / 2.0):
+        for rr in [x for x in (r, r / 2.0, r / 4.0) if x >= 0.5 or x == r]:   # big radius first, smaller where it won't fit
             sigs = {_sig(e) for e in s.Edges if pick(s, e) and free(e) and _convex(s, e)}
             if len(sigs) > MAX_EDGES:
                 report.append(f"{label} skipped ({len(sigs)} edges)")
