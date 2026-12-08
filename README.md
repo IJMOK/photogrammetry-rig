@@ -29,6 +29,7 @@ Start here:
 - [BOM](docs/bom.md);
 - [firmware](docs/firmware.md): build, flash and the first-boot checklist;
 - [capture guide](docs/capture-guide.md) and [processing guide](docs/processing-guide.md).
+- [automated scan from the PC](docs/pc-scan.md) (spare Pixel 8a over wireless ADB, `tools/scan.py`).
 
 Try the web UI without hardware: `python tools/sim_ui.py`, then open the
 address it prints.

@@ -22,3 +22,6 @@ __pycache__/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# scan output from tools/scan.py (photos)
+scans/

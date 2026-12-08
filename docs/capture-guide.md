@@ -1,6 +1,7 @@
 # Capture guide
 
 How to shoot a clean photo set on the rig with the Pixel 8a.
+With the spare bare 8a, the PC can run the whole scan over ADB: see [pc-scan.md](pc-scan.md). The camera settings below still apply.
 First job: the surviving toucan wing (~76 × 31 mm, glossy painted plastic) on a 5 mm hex key.
 
 Facts checked December 2026. Phone menus move between Pixel Camera versions. If a menu named here is missing, look in **Settings → More settings** first.
