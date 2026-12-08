@@ -37,7 +37,7 @@ CAM = OUT / "cam"
 
 # ---- stock and tool (measure the ply: change PLY_T and rerun) ----
 PLY_T = 12.0              # ply thickness
-SAC_T = 4.0               # sacrificial sheet under it
+SAC_T = 3.0               # sacrificial MDF under it (Rob's is 3 mm)
 THROUGH = PLY_T + 0.4     # through cuts go 0.4 into the sacrificial sheet
 TOOL_D = 5.0              # flat end mill
 R = TOOL_D / 2.0
@@ -52,6 +52,7 @@ TAB_W, TAB_H = 8.0, 2.5   # tabs left on through cuts (width along the path, hei
 
 # ---- layout ----
 MARGIN = 30.0             # board edge beyond the outermost footprint
+EDGE_CLEAR = 15.0         # ... and beyond anything standing on the board (motors, lights), seen from above
 CORNER_R = 25.0
 POCKET_DEPTH = 2.0        # locating pockets for the printed feet
 POCKET_CLEAR = 0.3        # per side
@@ -70,8 +71,13 @@ FMT = lambda v: f"{v:.3f}".rstrip("0").rstrip(".") if abs(v) > 5e-4 else "0"
 
 
 # ------------------------------------------------------------------ layout
+EXTENT = None
+
+
 def load_footprints():
+    global EXTENT
     fp = json.loads((OUT / "footprints.json").read_text(encoding="utf-8"))
+    EXTENT = fp.get("extent")
     parts = {}
     for name, rings in fp["parts"].items():
         polys = [Polygon(r).buffer(0) for r in rings if len(r) > 3]
@@ -110,8 +116,12 @@ def relieved_pocket(foot):
 def layout(parts):
     feet = unary_union(list(parts.values()))
     x0, y0, x1, y1 = feet.bounds
-    hw = max(abs(x0), abs(x1)) + MARGIN            # symmetric about x = 0 (the flip line)
-    outline = rounded_rect(-hw, y0 - MARGIN, hw, y1 + MARGIN, CORNER_R)
+    x0, y0, x1, y1 = x0 - MARGIN, y0 - MARGIN, x1 + MARGIN, y1 + MARGIN
+    if EXTENT:                                     # nothing overhangs the board
+        x0, y0 = min(x0, EXTENT[0] - EDGE_CLEAR), min(y0, EXTENT[1] - EDGE_CLEAR)
+        x1, y1 = max(x1, EXTENT[2] + EDGE_CLEAR), max(y1, EXTENT[3] + EDGE_CLEAR)
+    hw = max(abs(x0), abs(x1))                     # symmetric about x = 0 (the flip line)
+    outline = rounded_rect(-hw, y0, hw, y1, CORNER_R)
 
     pockets = []
     for name, poly in sorted(parts.items()):
@@ -468,6 +478,10 @@ def checks(L, parts):
     row(f"channels leave {PLY_T - CHANNEL_D:g} mm of ply", PLY_T - CHANNEL_D >= 5.0, "")
     row("two flip dowels found", len(L["dowels"]) == 2, ", ".join(f"y {y:.0f}" for _, y in L["dowels"]))
     x0, y0, x1, y1 = L["outline"].bounds
+    if EXTENT:
+        e = box(*EXTENT)
+        row(f"nothing overhangs the board ({EDGE_CLEAR:g} mm clear)", e.within(L["outline"].buffer(-EDGE_CLEAR + 0.01)),
+            f"rig extent {EXTENT[2] - EXTENT[0]:.0f} x {EXTENT[3] - EXTENT[1]:.0f}")
     row("board fits the PrintNC (900 x 600)", max(x1 - x0, y1 - y0) <= 900 and min(x1 - x0, y1 - y0) <= 600,
         f"{x1 - x0:.0f} x {y1 - y0:.0f} mm")
     return ok_all, rows

@@ -11,7 +11,7 @@ import Part
 V = App.Vector
 
 DOWEL_D = 5.95            # into a 6.0 milled hole
-PLY_T, SAC_DEPTH = 12.0, 3.0
+PLY_T, SAC_DEPTH = 12.0, 2.0      # holes go 2 mm into Rob's 3 mm MDF
 DOWEL_L = SAC_DEPTH + PLY_T - 2.0   # 2 mm below the flipped board's top, clear of the clamps
 CHAMFER = 0.6
 

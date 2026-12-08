@@ -9,7 +9,8 @@ import os, sys
 sys.path.insert(0, os.path.join(os.environ["CAD_ROOT"], "scripts"))
 import FreeCAD as App, Part
 from lib import params
-from parts import turntable as tt, pitch as pt
+from parts import turntable as tt, pitch as pt, electronics as el, camera as cam, lights as lt
+import rig
 P = params.load()
 V = App.Vector
 az = pt.axis_z(P)
@@ -31,6 +32,16 @@ fixed = {
     "kw11_home": vit["kw11_home"],
     "base_board": Part.makeBox(800, 800, 20, V(-400, -400, pt.base_z(P) - 20)),
 }
+# everything else standing on the board: electronics box, camera rail, light feet
+for mod, names in (("electronics", list(el.PARTS)), ("camera", ["camera_rail"]), ("lights", ["light_foot"])):
+    m = {"electronics": el, "camera": cam, "lights": lt}[mod]
+    for n in names:
+        shp = m.PARTS[n][0](P)
+        for inst, pl in rig.placements(P, mod, n, 0.0):
+            s = shp.copy()
+            s.Placement = pl.multiply(s.Placement)
+            fixed[inst] = s
+
 print(f"pitch axis z {az:.1f}, base board top z {pt.base_z(P):.1f}, swing r {pt.swing_r(P):.1f}")
 bad = 0
 for a in range(int(P.pitch_min), int(P.pitch_max) + 1, 5):

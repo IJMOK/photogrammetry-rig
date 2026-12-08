@@ -31,10 +31,10 @@ pitch axis. At that height the circle swept by the tilting parts only reaches
 ## Stock and setup
 
 - **12 mm ply** (`PLY_T`). If yours measures differently, change it and re-run.
-- **4 mm sacrificial sheet**, clamped to the bed, with the ply clamped on top
+- **3 mm MDF sacrificial sheet**, clamped to the bed, with the ply clamped on top
   outside the board's outline. Through cuts go 0.4 mm into the sacrificial
-  sheet. The dowel holes go 3 mm into it.
-- **Two 6 mm dowels:** print `flip_dowel` (cad/out/stl/flip_dowel.stl, 5.95 mm).
+  sheet. The dowel holes go 2 mm into it (1 mm of MDF left under them).
+- **Two 6 mm dowels:** print `flip_dowel` (cad/out/stl/flip_dowel.stl, 5.95 x 12 mm: 10 mm in the ply, 2 mm in the MDF).
   Sand one if it's tight.
 - The board lies with its long side along machine X and the camera end towards +X.
   - **Side A zero:** X0 Y0 at the board's front-left corner, Z0 on top of the ply.
