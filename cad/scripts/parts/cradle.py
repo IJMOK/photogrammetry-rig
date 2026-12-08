@@ -413,5 +413,6 @@ def _flex_keep(P):
 SOFTEN = {"cradle_spine": {"r_v": 1.0, "r_top": 2.0}, "cradle_jaw": {"r_v": 1.0},
           "cradle_jaw_spring": {"r_v": 1.0, "protect": _flex_keep},
           "cradle_portrait": {"r_v": 1.0, "r_top": 0.0},
+          "pol_ring": {"r_v": 1.0, "r_top": 0.6},          # knurls: big radii distort it
           "cradle_jaw_cased": {"r_v": 1.0},
           "cradle_jaw_spring_cased": {"r_v": 1.0, "protect": lambda P: _flex_keep(_alt(P))}}

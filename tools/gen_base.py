@@ -136,7 +136,14 @@ def layout(parts):
             p = parts[name]
             bx0, by0, bx1, by1 = p.bounds
             cx = (bx0 + bx1) / 2
-            holes[name] = (cx, by0 - CABLE_HOLE[1] / 2 - 10.0)
+            # first choice on the -Y side (towards the box); if a pocket is in the way
+            # (the box sits behind the drive upright), outboard of the foot
+            out_x = bx1 + CABLE_HOLE[0] / 2 + 14.0 if cx > 0 else bx0 - CABLE_HOLE[0] / 2 - 14.0
+            others = unary_union([relieved_pocket(q) for n, q in parts.items() if n != name]).buffer(MIN_WEB + 1.0)
+            for c in ((cx, by0 - CABLE_HOLE[1] / 2 - 10.0), (out_x, (by0 + by1) / 2)):
+                if not slot(c[0], c[1], CABLE_HOLE[1], CABLE_HOLE[0], 90).intersects(others):
+                    break
+            holes[name] = c
     if ebox is not None:
         bx0, by0, bx1, by1 = ebox.bounds
         holes["ebox_tray"] = (bx0 - CABLE_HOLE[0] / 2 - 12.0, (by0 + by1) / 2)
