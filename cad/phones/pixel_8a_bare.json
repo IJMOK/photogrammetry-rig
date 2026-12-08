@@ -1,0 +1,49 @@
+{
+  "name": "Google Pixel 8a, bare (spare with a dead screen, wireless ADB)",
+  "source": "Google Pixel hardware tech specs (support.google.com/pixelphone/answer/7158570): 152.1 x 72.7 x 8.9 mm. Camera positions are estimates derived from the cased file minus the case walls: MEASURE.",
+  "bare": {
+    "length": 152.1,
+    "width": 72.7,
+    "depth": 8.9
+  },
+  "use": "bare",
+  "buttons_edge": "up",
+  "_buttons_edge_note": "up: mounted buttons edge UP so the lens (near that edge) clears the jaws; the clip hooks over it beside the buttons",
+  "camera": {
+    "_note": "MEASURE: viewed from the back, phone upright, no case",
+    "lens_from_top": null,
+    "lens_from_left": null,
+    "bar_top_from_top": null,
+    "bar_bottom_from_top": null,
+    "bar_proud_of_case_back": null,
+    "ultrawide_from_main": null,
+    "flash_from_main": null,
+    "_estimate_note": "*_est: cased estimates minus the case walls (4.65 per end, 5.05 per side); the bar stands ~1.6 off the back glass",
+    "lens_from_top_est": 10.4,
+    "lens_from_left_est": 13,
+    "bar_top_from_top_est": 3.4,
+    "bar_bottom_from_top_est": 19.4,
+    "bar_proud_of_case_back_est": 1.6,
+    "ultrawide_from_main_est": 13,
+    "flash_from_main_est": 30
+  },
+  "case": {
+    "_note": "no case: the phone's own corner radius",
+    "corner_radius": null,
+    "corner_radius_est": 8
+  },
+  "buttons": {
+    "_note": "right side seen from the front (left from the back)",
+    "side": "right",
+    "from_top": null,
+    "to_top": null,
+    "from_top_est": 25,
+    "to_top_est": 85
+  },
+  "usb_c": {
+    "edge": "bottom",
+    "centre_from_left": null,
+    "plug_clearance": 15,
+    "centre_from_left_est": 36.35
+  }
+}

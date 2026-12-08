@@ -92,7 +92,7 @@ cam_dist,250,mm,camera,carriage position along the rail (preview)
 col_w,24,mm,camera,square column outer size
 col_len,200,mm,camera,column length
 col_wall,2.4,mm,camera,column wall
-head_z,104,mm,camera,tilt axis above the table/base board (104 puts the Pixel lens level with the object on the full rig; ~76 for the yaw-only stand)
+head_z,66,mm,camera,tilt axis above the table/base board (66 = lowest the sleeve goes; with the bare 8a buttons-up the lens is then ~4 above the pitch axis. Was 104 for buttons-down)
 tilt_deg,0,deg,camera,camera tilt (preview; + looks down)
 ear_d,32,mm,camera,tilt joint ear diameter
 ear_t,8,mm,camera,tilt joint ear thickness
@@ -104,5 +104,6 @@ m4_head_d,7.0,mm,fastener,M4 socket cap head diameter
 arca_w,38,mm,camera,Arca-Swiss dovetail width at the base of the plate
 arca_bev,4.5,mm,camera,Arca 45 deg bevel height
 arca_t,10,mm,camera,printed Arca plate thickness
-phone,pixel_8a,,camera,phone file in cad/phones/
+phone,pixel_8a_bare,,camera,phone file in cad/phones/ (the cradle + clip are built for it)
+phone_alt,pixel_8a,,camera,second phone file: its jaws + clip are built too, named *_cased (the spine fits both)
 case_allowance,0,mm,camera,added all round for a phone case

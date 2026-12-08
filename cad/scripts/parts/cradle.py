@@ -26,6 +26,7 @@ from cad/phones/<phone>.json (any null value uses its *_est guess).
 Frame: the camera module's (clamp top at camera.clamp_top_z, dovetail
 centred on the tilt axis y). The cradle is drawn sitting in the clamp.
 """
+import copy
 import json
 import math
 import os
@@ -92,6 +93,7 @@ def phone(P):
                 flash_offset=val("camera", "flash_from_main", 30.0),
                 corner_r=val("case", "corner_radius", 9.0),
                 btn_from=val("buttons", "from_top"), btn_to=val("buttons", "to_top"),
+                buttons_up=d.get("buttons_edge", "down") == "up",
                 usb_c=val("usb_c", "centre_from_left"))
 
 
@@ -114,9 +116,20 @@ def _x_spring(P, ph):
     return xw0, xw1, xj, xa, xa - ANCHOR_L
 
 
+def _alt(P):
+    """P for the second phone (phone_alt): its jaws and clip are built too, as *_cased."""
+    q = copy.copy(P)
+    q.phone = getattr(P, "phone_alt", P.phone)
+    return q
+
+
 def _spine_x(P, ph):
-    x_lo = _x_spring(P, ph)[4] - SPINE_SPARE
-    x_hi = ph["L"] / 2.0 + C + JAW_WALL + JAW_BASE_L
+    """Spine ends: long enough for both phones' jaws (they slide in the channel)."""
+    phs = [phone(P)]
+    if getattr(P, "phone_alt", None):
+        phs.append(phone(_alt(P)))
+    x_lo = min(_x_spring(P, q)[4] for q in phs) - SPINE_SPARE
+    x_hi = max(q["L"] for q in phs) / 2.0 + C + JAW_WALL + JAW_BASE_L
     return x_lo, x_hi
 
 
@@ -207,7 +220,7 @@ def cradle_jaw(P):
     s, xw0, xw1, zst, zt = _u_jaw(P, +1)
     xb1 = xw1 + JAW_BASE_L
     s = s.fuse(Part.makeBox(xb1 - xw0, SPINE_W, 6.0 + LEDGE, V(xw0, yt - SPINE_W / 2.0, zst)))
-    s = s.fuse(Part.makeBox(JAW_WALL, SPINE_W, zt - zst, V(xw0, yt - SPINE_W / 2.0, zst)))
+    s = s.fuse(Part.makeBox(JAW_WALL, SPINE_W, 6.0 + LEDGE, V(xw0, yt - SPINE_W / 2.0, zst)))   # spine-wide at the base only
     s = s.fuse(_tongue(P, xw0, xb1, zst, yt))
     s = s.cut(cyl(P.m4_clear, 20.0, xw1 + JAW_BASE_L / 2.0, yt, zst - 5))
     return s.removeSplitter()
@@ -240,18 +253,20 @@ def cradle_jaw_spring(P):
     _, _, xj, xa, xa1 = _x_spring(P, ph)
     hb = 6.0 + LEDGE
     s = s.fuse(Part.makeBox(xw0 - xj, SPINE_W, hb, V(xj, yt - SPINE_W / 2.0, zst)))
-    s = s.fuse(Part.makeBox(JAW_WALL, SPINE_W, zt - zst, V(xw1, yt - SPINE_W / 2.0, zst)))
+    s = s.fuse(Part.makeBox(JAW_WALL, SPINE_W, 6.0 + LEDGE, V(xw1, yt - SPINE_W / 2.0, zst)))   # spine-wide at the base only
     s = s.fuse(_tongue(P, xj, xw0, zst, yt))
     # thumb tab at the top of the wall, reaching out over the flexure
-    s = s.fuse(Part.makeBox(12.0 + 0.01, SPINE_W, 6.0, V(xw1 - 12.0, yt - SPINE_W / 2.0, zt - 6.0)))
+    s = s.fuse(Part.makeBox(12.0 + 1.0, SPINE_W, 6.0, V(xw1 - 12.0, yt - SPINE_W / 2.0, zt - 6.0)))
     s = s.fuse(_flexure(P, xj, xa, zst, yt))
     # anchor block: M4 + knob into the channel nut sets it for the phone
     s = s.fuse(Part.makeBox(ANCHOR_L, SPINE_W, hb, V(xa1, yt - SPINE_W / 2.0, zst)))
     s = s.fuse(_tongue(P, xa1, xa, zst, yt))
     s = s.cut(cyl(P.m4_clear, 20.0, (xa + xa1) / 2.0, yt, zst - 5))
-    # USB-C cable slot in the end wall
+    # USB-C cable slot in the end wall: phone-thick, open at the top so the cable
+    # drops in; the front/back walls + lips either side stay (and hold the thumb tab)
     zu = zp + ph["usb_c"]
-    s = s.cut(Part.makeBox(JAW_WALL + 2, 16.0, 40.0, V(xw1 - 1, yt - 8.0, min(zu, zt) - 40.0 + 8.0)))
+    sw = ph["T"] + 2 * C
+    s = s.cut(Part.makeBox(JAW_WALL + 2, sw, zt - zu + 7.0 + 1.0, V(xw1 - 1, yt - sw / 2.0, zu - 7.0)))
     return s.removeSplitter()
 
 
@@ -272,7 +287,9 @@ def _lens(P):
     yt, zc, zs, zp, yb, ph = _frame(P)
     # seen from the back the Pixel's lenses are near its left edge = the buttons
     # edge: turned so that edge is down, the top is at +X
-    return ph["L"] / 2.0 - ph["lens_top"], zp + ph["lens_left"]
+    # buttons_edge "up" (phones.json): the lens edge is at the top, clear of the jaws
+    z = zp + ph["W"] - ph["lens_left"] if ph["buttons_up"] else zp + ph["lens_left"]
+    return ph["L"] / 2.0 - ph["lens_top"], z
 
 
 def _clip_y(P):
@@ -298,6 +315,8 @@ def pol_clip(P):
     pad_y0 = yb - ph["proud"] + g                                  # pad presses on the bar / case back
     s = s.fuse(Part.makeBox(CLIP_W, pad_y0 - y_in + 0.01, 6.0, V(x0, y_in - 0.01, ze - 6.0)))
     s = s.cut(_ycyl(RING_OD + P.tol_slide, y_out - 1, y_in + 1, xl, zl))
+    # room for the retainer flange behind the arm (lens near the edge: it reaches the bridge + pad)
+    s = s.cut(_ycyl(RING_OD + 3.0 + 1.0, y_in - 0.01, pad_y0 + 1.0, xl, zl))
     return s.removeSplitter()
 
 
@@ -340,7 +359,12 @@ PARTS = {
     "pol_clip": (pol_clip, "PETG (black)", "on its side: the C profile on the bed", (0, 1, 0, -90)),
     "pol_ring": (pol_ring, "PETG (black)", "flange down", (1, 0, 0, -90)),
     "pol_retainer": (pol_retainer, "PETG (black)", "flange down", (1, 0, 0, 90)),
+    # the same for the second phone (phone_alt: the cased 8a); ring + retainer are the same parts
+    "cradle_jaw_cased": (lambda P: cradle_jaw(_alt(P)), "PETG", "end wall down (cased phone)", (0, 1, 0, -90)),
+    "cradle_jaw_spring_cased": (lambda P: cradle_jaw_spring(_alt(P)), "PETG", "on its side (cased phone)", (1, 0, 0, -90)),
+    "pol_clip_cased": (lambda P: pol_clip(_alt(P)), "PETG (black)", "on its side (cased phone)", (0, 1, 0, -90)),
 }
+ALT = [k for k in PARTS if k.endswith("_cased")]
 
 
 def vitamins(P):
@@ -365,13 +389,16 @@ def vitamins(P):
         bar = bar.cut(_ycyl(d, yb - ph["proud"] - 1, yb - ph["proud"] + 0.6, xl, zl + dz))
     out = body.fuse(bar)
     if ph["btn_from"] is not None:
-        out = out.fuse(Part.makeBox(ph["btn_to"] - ph["btn_from"], 6.0, 0.8,
-                                    V(L / 2.0 - ph["btn_to"], yt - 3.0, zp - 0.8)))
+        zb = zp + W if ph["buttons_up"] else zp - 0.8
+        out = out.fuse(Part.makeBox(ph["btn_to"] - ph["btn_from"], min(6.0, T - 2), 0.8,
+                                    V(L / 2.0 - ph["btn_to"], yt - min(6.0, T - 2) / 2.0, zb)))
     return {"phone_cased": out}
 
 
 # the clip grips the phone by design; ring and retainer are pressed together
-CLASH_SKIP = [("pol_ring", "pol_retainer"), ("pol_clip", "vit_phone_cased")]
+# the *_cased parts are alternatives for the other phone: not checked against this one
+CLASH_SKIP = [("pol_ring", "pol_retainer"), ("pol_clip", "vit_phone_cased")] + \
+    [(a, b) for a in ALT for b in list(PARTS) + ["vit_phone_cased"] if a != b]
 
 
 # edge finishing (lib/soften.py): lighter rounds on the sliding and dovetail parts;
@@ -383,6 +410,8 @@ def _flex_keep(P):
     return [Part.makeBox(xj - xa + 1.0, SPINE_W + 2, SP_H + 2, V(xa - 0.5, yt - SPINE_W / 2.0 - 1, zst - 0.5))]
 
 
-SOFTEN = {"cradle_spine": {"r_v": 1.0, "r_top": 0.5}, "cradle_jaw": {"r_v": 1.0},
+SOFTEN = {"cradle_spine": {"r_v": 1.0, "r_top": 2.0}, "cradle_jaw": {"r_v": 1.0},
           "cradle_jaw_spring": {"r_v": 1.0, "protect": _flex_keep},
-          "cradle_portrait": {"r_v": 1.0, "r_top": 0.0}}
+          "cradle_portrait": {"r_v": 1.0, "r_top": 0.0},
+          "cradle_jaw_cased": {"r_v": 1.0},
+          "cradle_jaw_spring_cased": {"r_v": 1.0, "protect": lambda P: _flex_keep(_alt(P))}}

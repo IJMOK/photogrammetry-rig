@@ -27,9 +27,10 @@ P24,arca_clamp + arca_jaw,camera,2,PETG,"M4x40 + nut + knob",38 mm Arca
 P25,arca_plate_test,camera,1,PETG,,test the clamp before the cradle
 P26,knob_m4,camera,8,PETG,,"4 camera, 2 lights, 2 cradle"
 P27,cradle_spine,cradle,1,PETG,,Arca dovetail underneath; T-channel
-P28,cradle_jaw + cradle_jaw_spring,cradle,2,PETG,"2x M4x16 + nut + knob",fixed jaw + one-piece spring jaw (printed zigzag flexure + anchor); phone drops in from the top
+P28,cradle_jaw + cradle_jaw_spring,cradle,2,PETG,"2x M4x16 + nut + knob","bare Pixel 8a (buttons edge up): fixed jaw + one-piece spring jaw (printed zigzag flexure + anchor); phone drops in from the top; USB-C slot open at the top"
 P38,cradle_portrait,cradle,1,PETG,"2x insert (spine end); 2x M3x10",second Arca plate for portrait
 P29,pol_clip / pol_ring / pol_retainer,cradle,1 set,PETG black,"film disc 20 mm",clips over the phone's top edge; rotating linear film over the main lens
+P39,cradle_jaw_cased + cradle_jaw_spring_cased + pol_clip_cased,cradle,optional,PETG,,the same jaws and clip for the cased 8a (phone_alt); same spine, ring and retainer
 P30,light_foot,lights,2,PETG,"4x wood screw 4x20 csk; 1x insert + M3x10 thumbscrew",pan + height
 P31,light_post,lights,2,PETG,"M4x25 + nut + knob",
 P32,light_plate,lights,2,PETG,"1/4-20 x 3/8 socket cap into the VL49 foot",
