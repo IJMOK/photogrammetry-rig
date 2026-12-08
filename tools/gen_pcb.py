@@ -1,28 +1,36 @@
-"""Milled controller PCB for the photogrammetry rig (7 Dec 2026): an ESP32-DevKitC-32U, two TMC2209
-StepSticks and a Mini560 5V buck on single-sided 1.2mm FR4, cut on the PrintNC with ONE 1.0mm flat end
-mill: isolation, holes and the cut-out. Adapted from StairTreeChoir/tools/gen_pcb.py (its v2 rules,
-after the first tree panel: no copper under 1.0mm, 1.2mm tracks, thin pour pocketed out, thermal
-reliefs on GND pads, wire links where single-sided copper can't get through).
+"""Milled controller PCB for the photogrammetry rig (7 Dec 2026, CAM reworked 8 Dec): an ESP32-DevKitC-32U,
+two TMC2209 StepSticks and a Mini560 5V buck on single-sided 1.2mm FR4, cut on the PrintNC. Adapted from
+StairTreeChoir/tools/gen_pcb.py (its v2 rules, after the first tree panel: no copper under 1.0mm, 1.2mm
+tracks, no slivers or floating copper, thermal reliefs on GND pads, wire links where single-sided copper
+can't get through).
 
   python tools/gen_pcb.py          (or python -m tools.gen_pcb from the repo root)
 
-writes electronics/pcb/:
-  cam/0_air_frame.nc          spindle off, traces the job's footprint 5mm above the sheet (placement check)
-  cam/1_isolation_1mm.nc      end mill: one pass round every copper area, thermal reliefs, pockets
-  cam/2_holes_1mm.nc          same end mill: pecks every 1.0 hole, helical bores for the bigger ones
-  cam/3_outline_1mm.nc        same end mill: cuts the boards out, no tabs (the tape holds them)
+writes electronics/pcb/ (one file per tool, in the order they run; re-touch Z0 after every change):
+  cam/0_air_frame.nc          spindle off, traces the fixture pocket 5mm up (placement check)
+  cam/1_fixture_pocket_2mm.nc 2mm end mill: pocket for the blank in the sacrificial board (faces the seat
+                              flat) + 2 dowel holes on the flip axis. Once per fixture; Z0 on the board
+  cam/2_isolation_vbit.nc     30deg x 0.2 V-bit: passes round every copper edge
+  cam/3_clearing_2mm.nc       2mm end mill: clears the wide rings round pads and unused copper (never a
+                              copper edge), then the dowel holes through the blank
+  cam/4_drill_1mm.nc          1mm drill: every 1.0 hole + pilots for the 1.4s, pecked longhand
+  cam/5_holes_1mm_endmill.nc  1mm end mill: opens the 1.4 terminal holes helically
+  cam/6_cutout_2mm.nc         2mm end mill: the 3.2 fixing holes (helical), then the cut-out, no tabs
+  cam/legacy_1mm/             the original one-1mm-end-mill job, frozen (not written by this script)
   gerber/                     the board as Gerber + Excellon, for a viewer or other CAM
   board-*.svg, panel.svg      drawings; checks.md: the design and the G-code checked against the netlist
   outline.json                board size and fixing holes for the CAD holder
-  bom.md                      the board's parts
+  bom.md                      the board's parts and the cutters
 
-Isolation is one pass of the 1mm cutter round every signal track, every pad and every unused pad,
-0.5mm out, so nets are exactly 1.0mm apart; all the copper that's left is the GND pour. Pads on
-2.54 pitch are 1.5mm wide ovals for that reason.
+Copper: tracks keep TRACK_GAP (0.4) from the pour, 1.0 from other nets; each pad gets a copper-free ring to
+the pour (PAD_RING 2.7 where the GND pour stays in one piece, else smaller); no solder mask, so the rings
+keep solder off the pour, and tracks neck to 1.0 into pads. Everything not kept is cleared: the V-bit cuts
+every copper edge, the 2mm mill clears what it can reach M2_MARGIN off the copper, the V-bit the rest.
 
 Frames: "component view" = looking at the component side (x right, y up, origin at the board's
 bottom-left corner). The copper is milled face up, so the CNC sees it mirrored: x_cnc = BOARD_W - x.
-G-code zero: X0 Y0 = the panel's bottom-left corner (board A's corner), Z0 = the top of the copper.
+G-code zero: X0 Y0 = the panel's bottom-left corner (board A's corner), Z0 = the top of the copper
+(the fixture job: the top of the sacrificial board).
 """
 
 from __future__ import annotations
@@ -32,11 +40,13 @@ import math
 import re
 import sys
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from shapely import affinity
-from shapely.geometry import LineString, Point, Polygon, box
-from shapely.ops import unary_union
+from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
+from shapely.prepared import prep
+from shapely.ops import linemerge, nearest_points, unary_union
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "electronics" / "pcb"
@@ -50,39 +60,88 @@ HOLE_KEEP = 2.5          # no copper at all within this of a fixing hole's edge 
 KEEP_R = FIX_HOLE_D / 2 + HOLE_KEEP
 THICK = 1.2              # FR4 sheet, single-sided
 
-# ---- the one tool and how it cuts (PrintNC, 18,000 rpm like the tread job) ----
-EM_D = 1.0                         # flat 2-flute carbide end mill: everything
-R = EM_D / 2
-CLEAR = EM_D                       # copper to copper between nets = one pass of the cutter
+# ---- copper rules (v2, no solder mask) ----
+CLEAR = 1.0                        # copper to copper between nets (drawn), and pad to pour at least
+TRACK_GAP = 0.4                    # track to pour: two V-bit passes (tracks aren't soldered; the rings
+                                   # round the pads keep solder off the pour)
 MIN_CU = 1.0                       # v2 rule: no copper narrower than this anywhere
 SLIVER = MIN_CU                    # pour narrower than this is cleared out, not kept
-POCKET_STEP = 0.45                 # between pocket passes (under the cutter radius, so they overlap)
+PAD_RING = 2.7                     # copper-free ring round each pad to the pour, where the GND pour stays
+RING_TRY = (PAD_RING, 2.0, 1.5)    # in one piece (else the next size, else CLEAR): no mask, so solder
+                                   # can't bridge to the pour; the 2mm mill (+2 x M2_MARGIN) fits in 2.7.
+                                   # GND pads' rings are crossed by their thermal spokes.
 SPOKE_W = 1.2                      # thermal relief spokes on GND pads
 SPOKES = 2
-ISO_DEPTH = 0.20                   # through 35um copper; a flat cutter's width doesn't change with depth
-ISO_FEED, ISO_PLUNGE = 350, 60
+NECK_W, NECK_L = MIN_CU, 1.0       # tracks narrow to 1.0 for the last 1.0mm before a pad (less wicking)
+
+# ---- tools: one job per tool, in the order they run (PrintNC, 18,000 rpm like the tread job) ----
+RPM = 18000
+# 1) 30 degree x 0.2mm-tip V-bit (engraving bit): isolation. Its cut width depends on depth, so the
+#    bed and blank must be flat (the fixture pocket faces the seat): +-0.05 width = +-0.19 depth.
+VBIT_ANGLE, VBIT_TIP = 30.0, 0.2
+ISO_DEPTH = 0.10                   # constant depth: through 35um copper with 0.06 to spare
+
+
+def vbit_width(depth: float) -> float:
+    """Width a V-bit cuts at the surface when its tip is `depth` down."""
+    return VBIT_TIP + 2 * depth * math.tan(math.radians(VBIT_ANGLE / 2))
+
+
+VBIT_W = vbit_width(ISO_DEPTH)     # 0.254
+VBIT_TOL = 0.05                    # the G-code must still be right with a V-bit cut 0.05 wider / narrower
+VBIT_STEP = 0.15                   # between V-bit passes (under the narrowest cut, 0.204, so they overlap)
+ISO_FEED, ISO_PLUNGE = 400, 100
+LINK_MAX = 1.0                     # V-bit stays down between passes up to this far apart, off the copper
+# 2) 2mm flat 2-flute carbide end mill: clearing copper, the fixture pocket, the 3.2 and dowel holes,
+#    the cut-out. It never cuts a copper edge: it stays M2_MARGIN off the copper and the V-bit does
+#    the edges.
+M2_D = 2.0
+M2_R = M2_D / 2
+M2_TOL = 0.05                      # checked at 1.95 and 2.05
+M2_MARGIN = 0.25
+CLR_DEPTH = 0.15                   # clearing: through the copper, just into the glass
+CLR_STEP = 1.2                     # between clearing passes (60% of the cutter)
+CLR_FEED, CLR_PLUNGE = 500, 100
+M2_HELIX_FEED = 200
+# 3) 1.0mm drill (carbide PCB drill): every 1.0 hole, pecked straight down, written out longhand
+DR_D = 1.0
+DR_DEPTH = THICK + 0.5             # through, plus the drill point, into the tape/fixture
+DR_PECK = 0.5
+DR_FEED = 50
+# 4) 1.0mm flat end mill: opens the 1.4 terminal holes helically (the 2mm can't make a 1.4)
+EM_D = 1.0
+R = EM_D / 2
 EM_DEPTH = THICK + 0.3             # holes and cut-out: through the board, into the tape
 EM_PLUNGE, EM_HELIX_FEED = 60, 150
-RPM = 18000
-
-# 1.0 holes: the end mill pecks straight down (a flat 1mm end mill makes a 1.0 hole; slow plunge,
-# out above the copper between pecks to clear the glass dust)
-DR_D = EM_D
-DR_DEPTH = EM_DEPTH
-DR_PECK = 0.4
-DR_FEED = 40
-
-# cut-out: the same 1mm end mill, shallow passes (the StairTreeChoir v1 cut-out settings)
-CUT_D = EM_D
+# 5) 2mm again: the fixing holes (helical) and the cut-out
+CUT_D = M2_D
 CUT_R = CUT_D / 2
-CUT_STEPDOWN = 0.5                 # three passes: 0.5, 1.0, 1.5
-CUT_FEED, CUT_PLUNGE = 300, 60
+CUT_STEPDOWN = 0.75                # two passes: 0.75, 1.5 (the 1mm job took 0.5; still conservative)
+CUT_FEED, CUT_PLUNGE = 400, 60
 Z_SAFE, Z_CLEAR = 3.0, 15.0
 Z_HOP, HOP_MAX = 1.0, 20.0         # short hops between isolation loops stay 1mm up
 Z_APPROACH = 0.3                   # rapids stop this far above the copper
+TOOL_CHANGE_MIN = 3                # allowed per tool change + Z re-touch in the time estimates
+
+# ---- fixture: a pocket in the sacrificial board that the blank drops into ----
+# Ask Rob his real blank size. 100 x 160 is too narrow: the 2-up panel needs 102 x 146 with the 2mm
+# cut-out, so 150 x 200 is assumed (a common size; the panel sits in the middle).
+BLANK_W, BLANK_H = 150.0, 200.0
+BLANK_CLEAR = 0.2                  # pocket = blank + this all round
+POCKET_DEPTH = 0.5                 # faces the seat flat for the V-bit; the blank stands 0.7 proud
+POCKET_STEP = 1.4                  # 70% of the 2mm cutter in MDF
+POCKET_FEED, POCKET_PLUNGE = 1200, 150
+DOWEL_D = 3.0                      # registration dowels (3mm pins or drill shanks), on the flip axis
+DOWEL_IN = 8.0                     # dowel centres in from the blank's short edges
+DOWEL_DEPTH = 6.0                  # into the sacrificial board below the pocket floor
+DOWEL_STEP = 0.5
 
 # ---- panel: one board and a spare, 4mm apart ----
 PANEL_COLS, PANEL_ROWS, PANEL_GAP = 1, 2, 4.0
+PANEL_W = PANEL_COLS * BOARD_W + (PANEL_COLS - 1) * PANEL_GAP
+PANEL_H = PANEL_ROWS * BOARD_H + (PANEL_ROWS - 1) * PANEL_GAP
+BLANK_X0, BLANK_Y0 = (PANEL_W - BLANK_W) / 2, (PANEL_H - BLANK_H) / 2   # blank's corner, G-code frame
+FLIP_X = PANEL_W / 2               # flip axis (vertical): a second side would be x -> 2 * FLIP_X - x
 
 W_PWR, W_SIG = 1.2, 1.2            # track widths (v2: 1.2 everywhere; 12V carries ~2A peak)
 
@@ -206,6 +265,11 @@ JUMPERS = [("W1.a", "W1.b"), ("W2.a", "W2.b"), ("W3.a", "W3.b")]
 
 
 def pads() -> list[Pad]:
+    return list(_pads())
+
+
+@lru_cache(maxsize=None)
+def _pads() -> tuple[Pad, ...]:
     out = []
     for header, names, y in (("J3", J3, Y_J3), ("J2", J2, Y_J2)):
         for i, name in enumerate(names, 1):
@@ -230,7 +294,7 @@ def pads() -> list[Pad]:
             out.append(Pad(ref, net, x, y, 2.6, 2.6, hole=1.4))
         else:
             out.append(Pad(ref, net, x, y))
-    return out
+    return tuple(out)
 
 
 def pad(ref: str) -> Pad:
@@ -306,9 +370,6 @@ for _drv, _hdr in (("UY", "MY"), ("UP", "MP")):
     for _c in ("1B", "1A", "2A", "2B"):
         TRACKS[f"{_hdr}_{_c}"] = [(W_PWR, [pc(f"{_drv}.{_c}"), pc(f"{_hdr}.{_c}")])]
 
-# No label grooves: the pour is busy, and the parts' placement is on the assembly drawing.
-LABEL_STROKES: list = []
-
 
 def fix_holes() -> list[tuple[float, float]]:
     i = HOLE_IN
@@ -321,15 +382,34 @@ def keep_zones():
 
 
 def track_shapes(net: str):
-    return unary_union([LineString(pts).buffer(w / 2, quad_segs=16) for w, pts in TRACKS.get(net, [])])
+    """A net's tracks. Where a track ends on one of its net's pads it narrows to NECK_W for the last
+    NECK_L before the pad's edge: with no solder mask, less copper for the solder to run along."""
+    net_pads = [p for p in pads() if p.net == net]
+    out = []
+    for w, pts in TRACKS.get(net, []):
+        line = LineString(pts)
+        shape = line.buffer(w / 2, quad_segs=16)
+        for end in (pts[0], pts[-1]):
+            p = next((q for q in net_pads if math.dist(q.cxy, end) < 1e-6), None)
+            if p is None or w <= NECK_W:
+                continue
+            zone = p.shape().buffer(NECK_L, quad_segs=16)
+            shape = shape.difference(zone.difference(line.buffer(NECK_W / 2, quad_segs=16)))
+        out.append(shape)
+    return unary_union(out)
 
 
 def nets_copper() -> dict:
     """Every net's pads + tracks, before the pour. Unused pads are nets of their own."""
+    return dict(_nets_copper())
+
+
+@lru_cache(maxsize=None)
+def _nets_copper() -> tuple:
     by_net: dict[str, list] = {}
     for p in pads():
         by_net.setdefault(p.net, []).append(p.shape())
-    return {net: unary_union(shapes + [track_shapes(net)]) for net, shapes in by_net.items()}
+    return tuple((net, unary_union(shapes + [track_shapes(net)])) for net, shapes in by_net.items())
 
 
 def board_outline() -> Polygon:
@@ -341,88 +421,136 @@ def mirror(g):
     return affinity.scale(g, xfact=-1, yfact=1, origin=(BOARD_W / 2, 0))
 
 
-def label_paths_cnc() -> list[list[tuple[float, float]]]:
-    return [list(s) for s in LABEL_STROKES]
-
-
-def thermals(nets: dict, raw) -> tuple[list, list]:
-    """Thermal reliefs for the GND pads: (cutter centre lines, component view; [(pad ref, spoke count)]).
-    The cutter runs round each GND pad half a cutter out, broken where a spoke crosses, and never
-    within a cutter radius of any other pad or of signal copper."""
-    pad_list = pads()
+def base_pour(nets: dict):
+    """The pour before any rings are widened: the board less TRACK_GAP round signal copper, CLEAR round
+    every pad and the fixing holes' keep-out; anything narrower than SLIVER is dropped (it would flake)."""
     signal = unary_union([g for n, g in nets.items() if n != "GND"])
-    lines, report = [], []
-    for p in pad_list:
-        if p.net != "GND":
-            continue
-        shape = p.shape()
-        others = unary_union([q.shape() for q in pad_list if q is not p])
-        avoid = unary_union([others.buffer(R + 0.02, quad_segs=16), signal.buffer(R + 0.02, quad_segs=16)])
-        cx, cy = p.cxy
-        reach = max(p.w, p.h) / 2 + EM_D + 0.8
-        good = []
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            spoke = LineString([(cx, cy), (cx + dx * reach, cy + dy * reach)]).buffer(SPOKE_W / 2, cap_style=2)
-            outside = spoke.difference(shape)
-            if outside.area > 0 and raw.intersection(outside).area > 0.98 * outside.area:
-                good.append(((dx, dy), spoke))
-        # prefer an opposite pair along the pad's long axis, then any pair, then one
-        long_y = p.h >= p.w
-        good.sort(key=lambda t: (t[0][1] == 0) if long_y else (t[0][0] == 0))
-        pick = good[:1]
-        for d, sp in good[1:]:
-            if len(pick) < SPOKES and (d[0] == -pick[0][0][0] and d[1] == -pick[0][0][1]):
-                pick.append((d, sp))
-        for d, sp in good[1:]:
-            if len(pick) < SPOKES and (d, sp) not in pick:
-                pick.append((d, sp))
-        report.append((p.ref, len(pick)))
-        if not pick:
-            continue                      # no room for a spoke: left joined to the pour
-        ring = shape.buffer(R, quad_segs=16).exterior
-        cut = ring.difference(unary_union([avoid] + [sp.buffer(R, quad_segs=16) for _, sp in pick]))
-        for part in ([cut] if cut.geom_type == "LineString" else getattr(cut, "geoms", [])):
-            if part.length > 0.05:
-                lines.append(list(part.coords))
-    return lines, report
-
-
-def raw_pour(nets: dict):
-    """Everything that isn't signal copper or within CLEAR of it, less the label and the fixing
-    holes' keep-out: the pour before any thermal reliefs or clearing."""
-    keepout = unary_union([g.buffer(CLEAR, quad_segs=16) for n, g in nets.items() if n != "GND"])
+    all_pads = unary_union([p.shape() for p in pads()])
+    keepout = unary_union([signal.buffer(TRACK_GAP, quad_segs=16), all_pads.buffer(CLEAR, quad_segs=16)])
     raw = board_outline().difference(keepout).difference(keep_zones())
-    if LABEL_STROKES:
-        raw = raw.difference(mirror(unary_union([LineString(s).buffer(R, quad_segs=8) for s in label_paths_cnc()])))
-    return raw
+    return raw.buffer(-SLIVER / 2, quad_segs=16).buffer(SLIVER / 2, quad_segs=16).intersection(raw)
 
 
-def design() -> tuple[dict, list, list]:
-    """(final copper per net in the component view, regions that get pocketed out (thin pour and the
-    fixing holes' keep-out), the GND pads' thermal-relief cutter lines)."""
+def pad_spokes(p: Pad, gap: float, signal, pour) -> list:
+    """Thermal-relief spokes for GND pad `p` across a `gap` ring: up to SPOKES SPOKE_W spokes, each
+    TRACK_GAP from other nets' copper and CLEAR from their pads, out of the fixing holes' keep-out,
+    ending with MIN_CU of its length in `pour` beyond the ring."""
+    sig_pads = _sig_pads()
+    cx, cy = p.cxy
+    ring = p.shape().buffer(gap, quad_segs=16)
+    keep = keep_zones()
+    near = box(cx - gap - 8, cy - gap - 8, cx + gap + 8, cy + gap + 8)
+    avail = pour.intersection(near).difference(ring)
+    good = []
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        half = (p.w if dx else p.h) / 2
+        reach = half + gap + MIN_CU
+        while reach <= half + gap + 4.0:
+            end = (cx + dx * reach, cy + dy * reach)
+            sp = LineString([(cx, cy), end]).buffer(SPOKE_W / 2, quad_segs=16)   # round end: no square corner
+            if (sp.distance(signal) < TRACK_GAP - 0.005 or sp.distance(sig_pads) < CLEAR - 0.005
+                    or sp.intersects(keep) or not board_outline().contains(sp)):
+                break
+            tip = LineString([(end[0] - dx * MIN_CU, end[1] - dy * MIN_CU), end]).buffer(SPOKE_W / 2, cap_style=2)
+            if avail.intersection(tip).area > 0.98 * tip.area:
+                good.append(((dx, dy), sp))
+                break
+            reach += 0.25
+    # prefer an opposite pair along the pad's long axis, then any pair, then one; short spokes first
+    long_y = p.h >= p.w
+    good.sort(key=lambda t: ((t[0][1] == 0) if long_y else (t[0][0] == 0), t[1].area))
+    pick = good[:1]
+    for d, sp in good[1:]:
+        if len(pick) < SPOKES and (d[0] == -pick[0][0][0] and d[1] == -pick[0][0][1]):
+            pick.append((d, sp))
+    for d, sp in good[1:]:
+        if len(pick) < SPOKES and all(d != q for q, _ in pick):
+            pick.append((d, sp))
+    return [sp for _, sp in pick]
+
+
+@lru_cache(maxsize=None)
+def _sig_pads():
+    return unary_union([p.shape() for p in pads() if p.net != "GND"])
+
+
+def gnd_groups(g) -> list[set]:
+    """GND pad refs grouped by the copper pieces of `g` they touch, merged by the wire links."""
+    gp_ = [p for p in pads() if p.net == "GND"]
+    return join_by_jumpers([{p.ref.split()[0] for p in gp_ if c.intersects(p.shape())} for c in components(g)])
+
+
+@lru_cache(maxsize=None)
+def _design() -> tuple:
+    """Start from CLEAR (1.0) rings round every pad, each GND pad with spokes, then widen each pad's
+    copper-free ring to the first of RING_TRY that keeps the GND copper one piece (with the wire links)
+    and every GND pad on a spoke; the 2mm mill fits in the widest. Non-GND pads first: their rings
+    keep solder off the pour."""
     nets = nets_copper()
-    raw = raw_pour(nets)
-    therm, _ = thermals(nets, raw)
-    if therm:
-        raw = raw.difference(unary_union([LineString(t).buffer(R, quad_segs=16) for t in therm]))
-    opened = raw.buffer(-SLIVER / 2, quad_segs=16).buffer(SLIVER / 2, quad_segs=16).intersection(raw)
-    protect = unary_union([p.shape() for p in pads() if p.net == "GND"]).buffer(R + 0.02, quad_segs=16)
-    slivers = [g for g in components(raw.difference(opened).difference(protect)) if g.area > 0.02]
-    pour = raw.difference(unary_union(slivers)) if slivers else raw
-    gnd = unary_union([pour, nets["GND"]])
-    gnd_pads = [p.shape() for p in pads() if p.net == "GND"]
-    nets["GND"] = unary_union([g for g in components(gnd) if any(g.intersects(s) for s in gnd_pads)])
-    # pour pieces touching no GND pad would float: clear them out too
-    floating = [g for g in components(gnd) if not any(g.intersects(s) for s in gnd_pads) and g.area > 0.02]
-    clear = slivers + floating + [keep_zones().intersection(board_outline().buffer(R))]
-    return nets, clear, therm
+    signal = unary_union([g for n, g in nets.items() if n != "GND"])
+    gnd_pads = [p for p in pads() if p.net == "GND"]
+    pour = base_pour(nets)
+    spokes = {p.ref: pad_spokes(p, CLEAR, signal, pour) for p in gnd_pads}
+    pad_cu = unary_union([p.shape() for p in gnd_pads])
+
+    def tidy(g, cut, protect):
+        """Take `cut` out of `g`, then any pour left narrower than SLIVER near it (keeping `protect`)
+        and any piece with no GND pad."""
+        win = cut.buffer(SLIVER + 0.05, quad_segs=8)
+        local = g.intersection(win.buffer(SLIVER + 0.2, quad_segs=8)).difference(cut)
+        opened = local.buffer(-SLIVER / 2, quad_segs=16).buffer(SLIVER / 2, quad_segs=16)
+        removed = local.difference(opened).difference(protect).intersection(win)
+        g = g.difference(unary_union([cut, removed]))
+        return unary_union([c for c in components(g) if any(c.intersects(p.shape()) for p in gnd_pads)])
+
+    g = unary_union([pour, pad_cu] + [s for v in spokes.values() for s in v])
+    g = unary_union([c for c in components(g) if any(c.intersects(p.shape()) for p in gnd_pads)])
+    rings = {}
+    for p in sorted(pads(), key=lambda q: (q.net == "GND", q.x, q.y)):
+        rings[p.ref] = CLEAR
+        for gap in RING_TRY:
+            ring = p.shape().buffer(gap, quad_segs=16)
+            if p.net != "GND" and not ring.intersects(g):
+                rings[p.ref] = gap               # nothing to take away
+                break
+            if p.net == "GND":
+                new = pad_spokes(p, gap, signal, g)
+                if not new:
+                    continue
+                trial_sp = {**spokes, p.ref: new}
+            else:
+                trial_sp = spokes
+            protect = unary_union([pad_cu] + [s for v in trial_sp.values() for s in v])
+            cand = tidy(g, ring.difference(protect), protect)
+            if (len(gnd_groups(cand)) == 1
+                    and all(any(cand.contains(s.buffer(-0.01)) for s in v) for v in trial_sp.values())):
+                g, spokes, rings[p.ref] = cand, trial_sp, gap
+                break
+    nets["GND"] = g
+    report = [(p.ref, len(spokes[p.ref])) for p in gnd_pads]
+    return tuple(nets.items()), tuple(report), tuple(rings.items())
+
+
+def design() -> tuple[dict, list]:
+    """(final copper per net in the component view, [(GND pad ref, spoke count)])."""
+    nets, report, _ = _design()
+    return dict(nets), list(report)
+
+
+def pad_rings() -> dict[str, float]:
+    """Each pad's copper-free ring to the pour (mm)."""
+    return dict(_design()[2])
 
 
 def copper() -> dict:
     return design()[0]
 
 
-# ------------------------------------------------------------------ toolpaths (CNC frame of one board)
+def copper_union():
+    return unary_union(list(copper().values()))
+
+
+# ------------------------------------------------------------------ toolpaths (component view of one board)
 def ring_coords(g) -> list[list[tuple[float, float]]]:
     out = []
     for p in components(g):
@@ -431,34 +559,90 @@ def ring_coords(g) -> list[list[tuple[float, float]]]:
     return out
 
 
-def pocket_loops(region, keep) -> list[list[tuple[float, float]]]:
-    """Cutter centre loops that clear `region` without touching `keep` (both component view): rings
-    POCKET_STEP apart, from the outside in."""
-    allowed = board_outline().buffer(R + 0.3).difference(keep.buffer(R + 0.02, quad_segs=16))
-    t = allowed.intersection(region.buffer(R - 0.02, quad_segs=16))
-    loops = []
+def line_parts(g) -> list[list[tuple[float, float]]]:
+    """The lines in any shapely result, joined end to end where they meet."""
+    if g.is_empty:
+        return []
+    if g.geom_type in ("LineString", "LinearRing"):
+        return [list(g.coords)] if g.length > 0.02 else []
+    parts = [p for p in getattr(g, "geoms", []) if p.geom_type in ("LineString", "LinearRing", "MultiLineString")]
+    lines = [q for p in parts for q in (getattr(p, "geoms", None) or [p])]
+    if not lines:
+        return []
+    merged = linemerge(MultiLineString([list(q.coords) for q in lines]))
+    return [list(q.coords) for q in (getattr(merged, "geoms", None) or [merged]) if q.length > 0.02]
+
+
+def path_cut(paths, width: float):
+    """Area a round tool `width` across clears following `paths` (1-point paths are plunges)."""
+    return unary_union([(LineString(p) if len(p) > 1 else Point(p[0])).buffer(width / 2, quad_segs=8) for p in paths])
+
+
+@lru_cache(maxsize=None)
+def mill2_paths() -> tuple:
+    """2mm clearing passes: rings CLR_STEP apart through every area the cutter fits in while staying
+    M2_MARGIN off the copper, then a plunge on any spot the rings missed (checked with a 1.95 cutter)."""
+    cu = copper_union()
+    allowed = board_outline().difference(cu.buffer(M2_R + M2_MARGIN + 0.01, quad_segs=16))
+    allowed = unary_union([g for g in components(allowed) if g.area > 0.01])
+    paths: list = []
+    t = allowed
     while not t.is_empty and t.area > 1e-4:
-        loops += ring_coords(t)
-        t = t.buffer(-POCKET_STEP, quad_segs=16)
-    return loops
+        paths += [[(round(x, 4), round(y, 4)) for x, y in LineString(r).simplify(0.003).coords] for r in ring_coords(t)]
+        t = t.buffer(-CLR_STEP, quad_segs=16)
+    target = allowed.buffer((M2_D - M2_TOL) / 2 - 0.05, quad_segs=16)
+    for _ in range(4):
+        missed = [g for g in components(target.difference(path_cut(paths, M2_D - M2_TOL - 0.02))) if g.area > 1e-4]
+        if not missed:
+            break
+        for g in missed:
+            q = nearest_points(allowed, g.centroid)[0]
+            paths.append([(round(q.x, 4), round(q.y, 4))])
+    return tuple(tuple(p) for p in paths)
 
 
-def isolation_loops() -> list[list[tuple[float, float]]]:
-    """One pass 0.5 out round every piece of signal copper (each net, each unused pad), the GND pads'
-    thermal reliefs, and pocket passes clearing thin pour and the fixing holes' keep-out; CNC view."""
-    nets, clear, therm = design()
-    loops = []
-    for net, g in nets_copper().items():
-        if net == "GND":
-            continue
-        for piece in components(g):
-            loops += ring_coords(mirror(piece.buffer(R, quad_segs=16)).simplify(0.003))
-    loops += [list(mirror(LineString(t)).simplify(0.003).coords) for t in therm]
-    if clear:
-        keep = unary_union(list(nets.values()))
-        for l in pocket_loops(unary_union(clear), keep):
-            loops.append(list(mirror(LineString(l)).simplify(0.003).coords))
-    return loops
+@lru_cache(maxsize=None)
+def vbit_paths() -> tuple:
+    """V-bit isolation: passes VBIT_STEP apart, offset from the copper, the first one VBIT_W / 2 out (so
+    the V-bit cuts every copper edge), out until they meet the 2mm clearing (or fill the gap where the
+    2mm doesn't fit). Then a pass round anything still missed with the narrowest V-bit cut."""
+    cu = copper_union()
+    wmin = VBIT_W - VBIT_TOL
+    k2 = path_cut(mill2_paths(), M2_D - M2_TOL).buffer(-0.03, quad_segs=8)
+    todo = board_outline().difference(cu).difference(k2)
+    reach = todo.buffer(wmin / 2, quad_segs=16)
+    paths: list = []
+    for k in range(60):
+        ring = cu.buffer(VBIT_W / 2 + k * VBIT_STEP, quad_segs=16).boundary
+        part = line_parts(ring.intersection(reach))
+        if not part:
+            break
+        paths += part
+    safe = board_outline().buffer(1.0).difference(cu.buffer(VBIT_W / 2 - 0.001, quad_segs=16))
+    for _ in range(4):
+        cut = path_cut(paths, wmin - 0.01)
+        rem = [g for g in components(todo.difference(cut)) if g.area > 2e-4 and g.distance(cu) > 0.01]
+        if not rem:
+            break
+        for g in rem:
+            add = line_parts(g.exterior.intersection(safe))
+            if not add:
+                q = g.representative_point()
+                add = [[(q.x, q.y)]] if safe.contains(q) else []
+            paths += add
+    return tuple(tuple((round(x, 4), round(y, 4)) for x, y in LineString(p).simplify(0.003).coords) if len(p) > 1
+                 else tuple(p) for p in paths)
+
+
+@lru_cache(maxsize=None)
+def vbit_safe():
+    """Where the V-bit may cut (component view): everywhere at least half its widest cut off the copper."""
+    return board_outline().buffer(0.5).difference(copper_union().buffer((VBIT_W + VBIT_TOL) / 2 + 0.01, quad_segs=16))
+
+
+def to_cnc(paths, ox: float = 0.0, oy: float = 0.0) -> list[list[tuple[float, float]]]:
+    """Component-view paths -> CNC frame (mirrored), shifted to a board's place on the panel."""
+    return [[(BOARD_W - x + ox, y + oy) for x, y in p] for p in paths]
 
 
 def drill_list() -> list[tuple[float, float, float]]:
@@ -510,18 +694,22 @@ def f(v: float) -> str:
     return "0" if s in ("-0", "") else s
 
 
-TOOL = f"{EM_D:g}MM FLAT 2-FLUTE CARBIDE END MILL"
 TITLE = "PHOTOGRAMMETRY RIG CONTROLLER PCB"
+T_VBIT = f"{VBIT_ANGLE:g} DEG X {VBIT_TIP:g}MM TIP V-BIT - ENGRAVING BIT"
+T_M2 = f"{M2_D:g}MM FLAT 2-FLUTE CARBIDE END MILL"
+T_DRILL = f"{DR_D:g}MM CARBIDE PCB DRILL"
+T_EM1 = f"{EM_D:g}MM FLAT 2-FLUTE CARBIDE END MILL"
+ZERO_PCB = "ZERO: X0 Y0 = PANEL BOTTOM-LEFT CORNER, Z0 = TOP OF THE COPPER"
+ZERO_FIX = "ZERO: X0 Y0 = PANEL BOTTOM-LEFT CORNER, Z0 = TOP OF THE SACRIFICIAL BOARD"
 
 
 class G:
-    def __init__(self, title: str, notes: list[str], spindle: bool = True, tool: str = TOOL, rpm: int = RPM):
+    def __init__(self, title: str, notes: list[str], spindle: bool = True, tool: str = T_M2, rpm: int = RPM,
+                 zero: str = ZERO_PCB):
         def c(t: str) -> str:            # no brackets inside a comment: LinuxCNC rejects nested ones
             return "(" + t.replace("(", "[").replace(")", "]") + ")"
         self.lines = ["%", c(title), c(f"TOOL: {tool}")] + [c(n) for n in notes] + [
-            "(ZERO: X0 Y0 = PANEL BOTTOM-LEFT CORNER, Z0 = TOP OF THE COPPER)",
-            "G21 G90 G17 G40 G94 G54",
-            f"G00 Z{f(Z_CLEAR)}"]
+            c(zero), "G21 G90 G17 G40 G94 G54", f"G00 Z{f(Z_CLEAR)}"]
         if spindle:
             self.lines += [f"S{rpm} M03", "G04 P3"]
         self.x = self.y = None
@@ -539,7 +727,7 @@ class G:
 
     def plunge(self, z: float, feed: float) -> None:
         if z < 0 < self.z and self.z > Z_APPROACH:
-            self.lines.append(f"G00 Z{f(Z_APPROACH)}")     # rapid to just above the copper, then feed
+            self.lines.append(f"G00 Z{f(Z_APPROACH)}")     # rapid to just above the work, then feed
         self.lines.append(f"G01 Z{f(z)} F{f(feed)}")
         self.z = z
 
@@ -558,16 +746,16 @@ class G:
 
 def order_paths(paths, start=(0.0, 0.0)):
     """Nearest-neighbour order. Closed loops start at their vertex nearest the last point; open paths
-    run from whichever end is nearer."""
+    run from whichever end is nearer; 1-point paths are plunges."""
     todo = [list(p) for p in paths]
     out, cur = [], start
     while todo:
         def cost(p):
-            if p[0] == p[-1]:
+            if len(p) > 2 and p[0] == p[-1]:
                 return min(math.dist(cur, q) for q in p[::max(1, len(p) // 24)])
             return min(math.dist(cur, p[0]), math.dist(cur, p[-1]))
         p = todo.pop(min(range(len(todo)), key=lambda i: cost(todo[i])))
-        if p[0] == p[-1]:
+        if len(p) > 2 and p[0] == p[-1]:
             ring = p[:-1]
             k = min(range(len(ring)), key=lambda i: math.dist(cur, ring[i]))
             p = ring[k:] + ring[:k] + [ring[k]]
@@ -578,38 +766,57 @@ def order_paths(paths, start=(0.0, 0.0)):
     return out
 
 
-def cut_paths(g: G, paths, depth: float, feed: float, plunge: float) -> None:
+def cut_paths(g: G, paths, depth: float, feed: float, plunge: float, link=None) -> None:
+    """Cut each path at `depth`. Where `link(a, b)` says the straight move from the end of one path to
+    the start of the next (within LINK_MAX) cuts nothing it shouldn't, stay down instead of hopping."""
+    down = False
     for path in order_paths(paths, (g.x or 0.0, g.y or 0.0)):
-        g.rapid_to(*path[0], hop=Z_HOP)
-        g.plunge(-depth, plunge)
+        if down and math.dist((g.x, g.y), path[0]) <= LINK_MAX and link((g.x, g.y), path[0]):
+            g.line_to(*path[0], feed)
+        else:
+            if down:
+                g.lift(Z_HOP)
+            g.rapid_to(*path[0], hop=Z_HOP)
+            g.plunge(-depth, plunge)
+            down = link is not None
         first = True
         for x, y in path[1:]:
             g.line_to(x, y, feed if first else None)
             first = False
+        if link is None:
+            g.lift(Z_HOP)
+    if down:
         g.lift(Z_HOP)
 
 
-def isolation_moves(g: G) -> None:
-    loops, label = isolation_loops(), label_paths_cnc()
-    for name, ox, oy in panel_offsets():
-        g.lines.append(f"(BOARD {name}: ISOLATION, Z-{f(ISO_DEPTH)})")
-        cut_paths(g, [[(x + ox, y + oy) for x, y in l] for l in loops + label], ISO_DEPTH, ISO_FEED, ISO_PLUNGE)
-    g.lift()
-
-
-def helix(g: G, x: float, y: float, hole_d: float) -> None:
-    """Helical bore: G02 full circles stepping down, then a flat circle at depth."""
-    r = (hole_d - EM_D) / 2
+def helix(g: G, x: float, y: float, hole_d: float, tool_d: float, depth: float, feed: float,
+          step: float = 0.3, z_top: float = 0.0) -> None:
+    """Helical bore: G02 full circles stepping down from just above `z_top`, then a flat circle at depth."""
+    r = (hole_d - tool_d) / 2
     g.rapid_to(x + r, y)
-    g.plunge(0.2, EM_PLUNGE * 2)
-    z, step = 0.2, 0.3
-    while z > -EM_DEPTH:
-        z = max(z - step, -EM_DEPTH)
-        g.lines.append(f"G02 X{f(x + r)} Y{f(y)} Z{f(z)} I{f(-r)} J0 F{f(EM_HELIX_FEED)}")
+    z = z_top + 0.2
+    g.plunge(z, EM_PLUNGE * 2)
+    while z > -depth:
+        z = max(z - step, -depth)
+        g.lines.append(f"G02 X{f(x + r)} Y{f(y)} Z{f(z)} I{f(-r)} J0 F{f(feed)}")
     g.lines.append(f"G02 X{f(x + r)} Y{f(y)} I{f(-r)} J0")
     g.lines.append(f"G01 X{f(x)} Y{f(y)}")
     g.z = z
     g.lift()
+
+
+def peck(g: G, x: float, y: float) -> None:
+    """Drill straight down in DR_PECK steps, out to just above the copper between pecks (no canned cycle)."""
+    g.rapid_to(x, y, hop=Z_HOP)
+    g.lines.append(f"G00 Z{f(Z_APPROACH)}")
+    depth = 0.0
+    while depth > -DR_DEPTH:
+        if depth < 0:
+            g.lines.append(f"G00 Z{f(depth + 0.2)}")    # back down to just above the last peck
+        depth = max(depth - DR_PECK, -DR_DEPTH)
+        g.lines.append(f"G01 Z{f(depth)} F{f(DR_FEED)}")
+        g.lines.append(f"G00 Z{f(Z_APPROACH)}")
+    g.z = Z_APPROACH
 
 
 def board_holes(ox: float, oy: float, g: G, keep) -> list[tuple[float, float, float]]:
@@ -624,27 +831,6 @@ def board_holes(ox: float, oy: float, g: G, keep) -> list[tuple[float, float, fl
     return out
 
 
-def hole_moves(g: G) -> None:
-    """End mill: pecks every 1.0 hole straight down; bores the bigger ones helically."""
-    for name, ox, oy in panel_offsets():
-        g.lines.append(f"(BOARD {name}: HOLES)")
-        for x, y, d in board_holes(ox, oy, g, lambda d: True):
-            if d > DR_D + 0.05:
-                helix(g, x, y, d)
-                continue
-            g.rapid_to(x, y, hop=Z_HOP)
-            g.lines.append(f"G00 Z{f(Z_APPROACH)}")
-            depth = 0.0
-            while depth > -DR_DEPTH:
-                if depth < 0:
-                    g.lines.append(f"G00 Z{f(depth + 0.2)}")    # back down to just above the last peck
-                depth = max(depth - DR_PECK, -DR_DEPTH)
-                g.lines.append(f"G01 Z{f(depth)} F{f(DR_FEED)}")
-                g.lines.append(f"G00 Z{f(Z_APPROACH)}")
-            g.z = Z_APPROACH
-    g.lift()
-
-
 def outline_loop(ox: float, oy: float) -> list[tuple[float, float]]:
     """The cutter's centre round one board: outside the edge by its radius, corners stay square."""
     p = box(ox, oy, ox + BOARD_W, oy + BOARD_H).buffer(CUT_R, quad_segs=4)
@@ -656,7 +842,132 @@ def outline_loop(ox: float, oy: float) -> list[tuple[float, float]]:
     return pts + [pts[0]]
 
 
-def outline_moves(g: G) -> None:
+def pocket_rect() -> tuple[float, float, float, float]:
+    """The fixture pocket (x0, y0, x1, y1), G-code frame: the blank plus BLANK_CLEAR all round."""
+    return (BLANK_X0 - BLANK_CLEAR, BLANK_Y0 - BLANK_CLEAR,
+            BLANK_X0 + BLANK_W + BLANK_CLEAR, BLANK_Y0 + BLANK_H + BLANK_CLEAR)
+
+
+def dowels() -> list[tuple[float, float]]:
+    """Registration dowel centres, G-code frame: on the flip axis, near the blank's short edges."""
+    return [(FLIP_X, BLANK_Y0 + DOWEL_IN), (FLIP_X, BLANK_Y0 + BLANK_H - DOWEL_IN)]
+
+
+def fixture_moves(g: G) -> None:
+    """Face the pocket from the middle out (rings POCKET_STEP apart), dog-bone the corners so the
+    blank's square corners drop in, then bore the dowel holes from the pocket floor."""
+    x0, y0, x1, y1 = pocket_rect()
+    r = M2_R
+    half = min(x1 - x0, y1 - y0) / 2
+    insets, d = [], r
+    while d < half - 1e-6:
+        insets.append(d)
+        d += POCKET_STEP
+    xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
+    if x1 - x0 <= y1 - y0:
+        centre = [(xm, y0 + half), (xm, y1 - half)]
+    else:
+        centre = [(x0 + half, ym), (x1 - half, ym)]
+    g.lines.append(f"(POCKET {f(x1 - x0)} X {f(y1 - y0)}, Z-{f(POCKET_DEPTH)} IN ONE PASS, FACES THE SEAT)")
+    g.rapid_to(*centre[0])
+    g.plunge(-POCKET_DEPTH, POCKET_PLUNGE)
+    g.line_to(*centre[1], POCKET_FEED)
+    for i, d in enumerate(reversed(insets)):
+        pts = [(x0 + d, y0 + d), (x1 - d, y0 + d), (x1 - d, y1 - d), (x0 + d, y1 - d)]   # CCW: climb inside
+        k = min(range(4), key=lambda j: math.dist(pts[j], (g.x, g.y)))
+        pts = pts[k:] + pts[:k] + [pts[k]]
+        last = i == len(insets) - 1
+        for x, y in pts:
+            g.line_to(x, y)
+            if last:                                  # dog-bone: the cutter's edge reaches the corner
+                cx = x0 if x < xm else x1
+                cy = y0 if y < ym else y1
+                g.line_to(cx + (x - cx) / math.sqrt(2), cy + (y - cy) / math.sqrt(2))
+                g.line_to(x, y)
+    g.lift()
+    g.lines.append(f"(DOWEL HOLES {f(DOWEL_D)} ON THE FLIP AXIS X{f(FLIP_X)}, {f(DOWEL_DEPTH)} BELOW THE POCKET FLOOR)")
+    for x, y in dowels():
+        helix(g, x, y, DOWEL_D, M2_D, POCKET_DEPTH + DOWEL_DEPTH, M2_HELIX_FEED, DOWEL_STEP, -POCKET_DEPTH)
+
+
+N_BOARDS = PANEL_COLS * PANEL_ROWS
+RETOUCH = "TOOL CHANGE: FIT THE {}, THEN RE-TOUCH Z0 ON THE COPPER. X0 Y0 STAY AS THEY ARE"
+
+
+def gcode_fixture() -> str:
+    x0, y0, x1, y1 = pocket_rect()
+    g = G(f"{TITLE} - 1 FIXTURE POCKET IN THE SACRIFICIAL BOARD", [
+        f"JOB 1 OF 6. ONCE PER FIXTURE: MILLS A {f(x1 - x0)} X {f(y1 - y0)} X {f(POCKET_DEPTH)} POCKET FOR THE "
+        f"{f(BLANK_W)} X {f(BLANK_H)} BLANK, FACING THE SEAT FLAT, AND 2 DOWEL HOLES, {f(DOWEL_D)}MM, ON THE FLIP AXIS",
+        f"TOUCH Z0 ON THE SACRIFICIAL BOARD, NOT THE COPPER. F{POCKET_FEED}",
+        "AFTER THIS: DON'T MOVE X0 Y0. TAPE THE BLANK INTO THE POCKET, COPPER UP"], zero=ZERO_FIX)
+    fixture_moves(g)
+    return g.end()
+
+
+def gcode_isolation() -> str:
+    g = G(f"{TITLE} - 2 ISOLATION, {N_BOARDS} BOARDS", [
+        f"JOB 2 OF 6. ISOLATION: PASSES {f(VBIT_STEP)} APART ROUND EVERY COPPER EDGE, Z-{f(ISO_DEPTH)} "
+        f"= {VBIT_W:.2f} WIDE, F{ISO_FEED}",
+        RETOUCH.format("V-BIT") + ". THE CUT WIDTH FOLLOWS THE DEPTH: TOUCH OFF CAREFULLY"], tool=T_VBIT)
+    for name, ox, oy in panel_offsets():
+        g.lines.append(f"(BOARD {name}: ISOLATION, Z-{f(ISO_DEPTH)})")
+        safe = prep(affinity.translate(mirror(vbit_safe()), ox, oy))
+        cut_paths(g, to_cnc(vbit_paths(), ox, oy), ISO_DEPTH, ISO_FEED, ISO_PLUNGE,
+                  link=lambda a, b: safe.contains(LineString([a, b])))
+    g.lift()
+    return g.end()
+
+
+def gcode_clearing() -> str:
+    g = G(f"{TITLE} - 3 CLEARING, {N_BOARDS} BOARDS", [
+        f"JOB 3 OF 6. CLEARS THE COPPER-FREE RINGS AND UNUSED COPPER, Z-{f(CLR_DEPTH)}, F{CLR_FEED}, STAYING "
+        f"{f(M2_MARGIN)} OFF THE COPPER EDGES THE V-BIT CUT; THEN THE 2 DOWEL HOLES, {f(DOWEL_D)}MM, THROUGH THE BLANK",
+        RETOUCH.format(f"{f(M2_D)}MM END MILL")])
+    for name, ox, oy in panel_offsets():
+        g.lines.append(f"(BOARD {name}: CLEARING, Z-{f(CLR_DEPTH)})")
+        cut_paths(g, to_cnc(mill2_paths(), ox, oy), CLR_DEPTH, CLR_FEED, CLR_PLUNGE)
+    g.lift()
+    g.lines.append("(DOWEL HOLES THROUGH THE BLANK, INTO THE FIXTURE'S)")
+    for x, y in dowels():
+        helix(g, x, y, DOWEL_D, M2_D, EM_DEPTH, M2_HELIX_FEED)
+    return g.end()
+
+
+def gcode_drill() -> str:
+    g = G(f"{TITLE} - 4 DRILL, {N_BOARDS} BOARDS", [
+        f"JOB 4 OF 6. EVERY {DR_D:.1f} HOLE, AND A PILOT IN EACH 1.4 HOLE: PECKED TO Z-{f(DR_DEPTH)} IN "
+        f"{f(DR_PECK)} STEPS AT F{DR_FEED}, OUT TO Z{f(Z_APPROACH)} BETWEEN PECKS",
+        RETOUCH.format(f"{f(DR_D)}MM DRILL")], tool=T_DRILL)
+    for name, ox, oy in panel_offsets():
+        g.lines.append(f"(BOARD {name}: DRILL)")
+        for x, y, d in board_holes(ox, oy, g, lambda d: d < 1.5):
+            peck(g, x, y)
+    g.lift()
+    return g.end()
+
+
+def gcode_open_holes() -> str:
+    g = G(f"{TITLE} - 5 OPEN THE 1.4 HOLES, {N_BOARDS} BOARDS", [
+        f"JOB 5 OF 6. THE 1.4 TERMINAL HOLES, BORED HELICALLY FROM THE PILOT TO Z-{f(EM_DEPTH)}, F{EM_HELIX_FEED}",
+        RETOUCH.format(f"{f(EM_D)}MM END MILL")], tool=T_EM1)
+    for name, ox, oy in panel_offsets():
+        g.lines.append(f"(BOARD {name}: HOLES)")
+        for x, y, d in board_holes(ox, oy, g, lambda d: DR_D + 0.05 < d < 1.5):
+            helix(g, x, y, d, EM_D, EM_DEPTH, EM_HELIX_FEED)
+    g.lift()
+    return g.end()
+
+
+def gcode_cutout() -> str:
+    g = G(f"{TITLE} - 6 FIXING HOLES AND CUT OUT, {N_BOARDS} BOARDS", [
+        f"JOB 6 OF 6. THE {f(FIX_HOLE_D)} FIXING HOLES HELICALLY, THEN OUTSIDE EACH {f(BOARD_W)} X {f(BOARD_H)} "
+        f"BOARD, {f(CUT_STEPDOWN)} PER PASS TO Z-{f(EM_DEPTH)}, F{CUT_FEED}, NO TABS: THE TAPE HOLDS THEM",
+        RETOUCH.format(f"{f(M2_D)}MM END MILL")])
+    for name, ox, oy in panel_offsets():
+        g.lines.append(f"(BOARD {name}: FIXING HOLES)")
+        for x, y, d in board_holes(ox, oy, g, lambda d: d >= 1.5):
+            helix(g, x, y, d, M2_D, EM_DEPTH, M2_HELIX_FEED)
     for name, ox, oy in panel_offsets():
         g.lines.append(f"(BOARD {name}: CUT OUT)")
         loop = outline_loop(ox, oy)
@@ -671,58 +982,34 @@ def outline_moves(g: G) -> None:
                 g.line_to(x, y, CUT_FEED if first else None)
                 first = False
         g.lift()
-
-
-N_BOARDS = PANEL_COLS * PANEL_ROWS
-NOTE_ISO = f"ISOLATION: ONE PASS ROUND EVERY COPPER AREA, Z-{f(ISO_DEPTH)}, F{ISO_FEED}"
-NOTE_HOLES = (f"1.0 HOLES PECKED TO Z-{f(DR_DEPTH)} IN {f(DR_PECK)} STEPS AT F{DR_FEED}; "
-              f"1.4 AND {f(FIX_HOLE_D)} HOLES BORED HELICALLY")
-NOTE_CUT = (f"CUT-OUT: OUTSIDE EACH {f(BOARD_W)} X {f(BOARD_H)} BOARD, {f(CUT_STEPDOWN)} PER PASS TO "
-            f"Z-{f(EM_DEPTH)}, F{CUT_FEED}, NO TABS")
-SAME_TOOL = "SAME END MILL AS FILE 1: NO TOOL CHANGE. RE-TOUCH Z0 ONLY IF THE TOOL WAS DISTURBED"
-
-
-def gcode_isolation() -> str:
-    g = G(f"{TITLE} - 1 ISOLATION, {N_BOARDS} BOARDS", [NOTE_ISO, "TOUCH OFF Z ON THE COPPER"])
-    isolation_moves(g)
     return g.end()
 
 
-def gcode_holes() -> str:
-    g = G(f"{TITLE} - 2 HOLES, {N_BOARDS} BOARDS", [NOTE_HOLES, SAME_TOOL])
-    hole_moves(g)
-    return g.end()
-
-
-def gcode_outline() -> str:
-    g = G(f"{TITLE} - 3 CUT OUT, {N_BOARDS} BOARDS", [NOTE_CUT, SAME_TOOL])
-    outline_moves(g)
-    return g.end()
-
-
-JOB = ("cam/1_isolation_1mm.nc", "cam/2_holes_1mm.nc", "cam/3_outline_1mm.nc")
+# The job in the order it runs, one tool each. JOB[0] is cut with Z0 on the sacrificial board; the rest
+# cut the copper clad (Z0 on the copper) and are what the checks re-read.
+JOB = ("cam/1_fixture_pocket_2mm.nc", "cam/2_isolation_vbit.nc", "cam/3_clearing_2mm.nc",
+       "cam/4_drill_1mm.nc", "cam/5_holes_1mm_endmill.nc", "cam/6_cutout_2mm.nc")
+PCB_JOB = JOB[1:]
+JOB_TOOL = dict(zip(JOB, ("m2", "vbit", "m2", "drill", "em1", "m2")))
+TOOL_NAME = {"m2": T_M2, "vbit": T_VBIT, "drill": T_DRILL, "em1": T_EM1}
 
 
 def gcode_job() -> dict[str, str]:
-    """The job, one file per stage, in the order they run."""
-    return dict(zip(JOB, (gcode_isolation(), gcode_holes(), gcode_outline())))
-
-
-def gcode_all() -> str:
-    """The job files back to back: what the checks re-read."""
-    return "".join(gcode_job().values())
+    """The job, one file per tool, in the order they run."""
+    return dict(zip(JOB, (gcode_fixture(), gcode_isolation(), gcode_clearing(), gcode_drill(),
+                          gcode_open_holes(), gcode_cutout())))
 
 
 def gcode_frame() -> str:
-    w, h = panel_size()
-    m = CUT_D
+    x0, y0, x1, y1 = pocket_rect()
     g = G(f"{TITLE} - 0 AIR FRAME (SPINDLE OFF)", [
-        f"TRACES THE AREA THE JOB CUTS ({f(w + 2 * m)} X {f(h + 2 * m)}) 5MM ABOVE THE SHEET",
-        "CHECK IT STAYS ON THE COPPER CLAD AND CLEAR OF THE TAPE EDGES"], spindle=False)
-    g.rapid_to(-m, -m)
+        f"TRACES THE FIXTURE POCKET ({f(x1 - x0)} X {f(y1 - y0)}) 5MM ABOVE THE SACRIFICIAL BOARD",
+        "RUN IT BEFORE JOB 1 WITH THE 2MM FITTED: CHECK THE POCKET FITS ON THE BOARD, CLEAR OF CLAMPS AND SCREWS"],
+        spindle=False, zero=ZERO_FIX)
+    g.rapid_to(x0, y0)
     g.lines.append("G00 Z5")
     g.z = 5
-    for x, y in ((w + m, -m), (w + m, h + m), (-m, h + m), (-m, -m)):
+    for x, y in ((x1, y0), (x1, y1), (x0, y1), (x0, y0)):
         g.line_to(x, y, 2000)
     return g.end()
 
@@ -787,16 +1074,19 @@ def simulate(text: str, width: float, zmax: float = 0.0, zmin: float = -99.0):
     return unary_union(geoms)
 
 
-def checks(cu: dict, job: str, width: float = EM_D) -> tuple[list[str], list[str]]:
-    """Design rules on the drawn copper, then the copper the G-code actually leaves on board A.
-    Failures about nets start with "nets:" (the 0.95 / 1.05 cutter runs check only those)."""
+def checks(cu: dict, files: dict, vbit_w: float = VBIT_W, m2_d: float = M2_D) -> tuple[list[str], list[str]]:
+    """Design rules on the drawn copper, then the copper the G-code (each file re-read with its own
+    tool's width) actually leaves on board A, and the fixture. Failures about nets start with "nets:"
+    (the runs with a wider / narrower V-bit or 2mm mill check only those)."""
     out, fails = [], []
+    nominal = abs(vbit_w - VBIT_W) < 1e-9 and abs(m2_d - M2_D) < 1e-9
 
     def check(ok: bool, text: str, nets_rule: bool = False) -> None:
         out.append(f"- {'PASS' if ok else '**FAIL**'}: {text}")
         if not ok:
             fails.append(("nets: " if nets_rule else "") + text)
 
+    width = {"vbit": vbit_w, "m2": m2_d, "drill": DR_D, "em1": EM_D}
     pad_list = pads()
     raw = nets_copper()
     names = sorted(raw)
@@ -805,6 +1095,16 @@ def checks(cu: dict, job: str, width: float = EM_D) -> tuple[list[str], list[str
                                      f"(min {CLEAR}; closest {worst[1]} / {worst[2]})")
     gnd_gap = min(raw["GND"].distance(g) for n, g in raw.items() if n != "GND")
     check(gnd_gap >= CLEAR - 0.005, f"GND pads {gnd_gap:.3f}mm from any other net (min {CLEAR})")
+    signal = unary_union([g for n, g in raw.items() if n != "GND"])
+    pour_gap = cu["GND"].distance(signal)
+    check(pour_gap >= TRACK_GAP - 0.005, f"GND pour {pour_gap:.3f}mm from signal copper (min {TRACK_GAP}, tracks)")
+    pour_pad = cu["GND"].distance(_sig_pads())
+    check(pour_pad >= CLEAR - 0.005, f"GND pour {pour_pad:.2f}mm from any non-GND pad (min {CLEAR})")
+    rings = pad_rings()
+    full = sum(abs(r - PAD_RING) < 1e-9 for r in rings.values())
+    count = {gap: sum(abs(r - gap) < 1e-9 for r in rings.values()) for gap in RING_TRY + (CLEAR,)}
+    out.append(f"- INFO: copper-free ring round each pad to the pour: {', '.join(f'{f(k)}mm on {v}' for k, v in count.items())} "
+               f"pads ({full} of {len(rings)} at the full {f(PAD_RING)}; GND pads' rings are crossed by their spokes)")
     all_cu = unary_union(list(cu.values()))
     keep = min(Point(*h).distance(all_cu) for h in fix_holes()) - FIX_HOLE_D / 2
     check(keep >= HOLE_KEEP - 0.005, f"no copper within {keep:.2f}mm of a fixing hole's edge (min {HOLE_KEEP}: "
@@ -814,20 +1114,18 @@ def checks(cu: dict, job: str, width: float = EM_D) -> tuple[list[str], list[str
     ring = min(p.ring() for p in pad_list)
     check(ring >= 0.24, f"smallest annular ring {ring:.2f}mm")
     gnd_parts = components(cu["GND"])
-    gnd_groups = join_by_jumpers([{p.ref.split()[0] for p in pad_list if p.net == "GND" and g.intersects(p.shape())}
-                                  for g in gnd_parts])
     used = sorted({a.split(".")[0] for a, _ in JUMPERS if pad(a).net == "GND"})
     links = f", joined by {', '.join(used)}" if len(gnd_parts) > 1 and used else ""
-    check(len(gnd_groups) == 1, f"GND pour is {len(gnd_parts)} piece(s){links}, reaching all "
-                                f"{sum(p.net == 'GND' for p in pad_list)} GND pads", True)
+    check(len(gnd_groups(cu["GND"])) == 1, f"GND pour is {len(gnd_parts)} piece(s){links}, reaching all "
+                                           f"{sum(p.net == 'GND' for p in pad_list)} GND pads", True)
 
+    # ---- re-read the G-code: board A
     ox, oy = panel_offsets()[0][1:]
     board_a = box(ox, oy, ox + BOARD_W, oy + BOARD_H)
-    iso_part = job.split("(BOARD A: HOLES")[0]
-    iso = simulate(iso_part, width, zmin=-ISO_DEPTH - 0.01)
-    before_cut, cut_part = job.split("(BOARD A: CUT OUT)", 1) if "(BOARD A: CUT OUT)" in job else (job, "")
-    holes = unary_union([simulate(before_cut, width, zmax=-ISO_DEPTH - 0.01),
-                         simulate("(BOARD A: CUT OUT)" + cut_part, width * CUT_D / EM_D, zmax=-ISO_DEPTH - 0.01)])
+    sim = {n: (simulate(files[n], width[JOB_TOOL[n]], zmin=-0.5), simulate(files[n], width[JOB_TOOL[n]], zmax=-0.5))
+           for n in PCB_JOB}
+    iso = unary_union([sim[n][0] for n in (JOB[1], JOB[2])])           # V-bit + clearing, at the copper
+    holes = unary_union([s[1] for s in sim.values()] + [sim[n][0] for n in JOB[3:]])
     left = mirror(board_a.difference(iso).difference(holes))
     pieces = components(left)
     piece_nets: dict[int, set] = {}
@@ -851,9 +1149,9 @@ def checks(cu: dict, job: str, width: float = EM_D) -> tuple[list[str], list[str
         linked = sum(1 for refs in piece_refs.values() if any(net_of[r] == net for r in refs)) > 1
         check(n == 1, f"milled copper: {net} is {('one piece' + (' with a wire link' if linked else '')) if n == 1 else f'{n} pieces'} "
                       f"({sum(p.net == net for p in pad_list)} pads)", True)
-    floating = [round(g.area, 2) for i, g in enumerate(pieces) if i not in piece_nets and g.area > 0.05]
-    check(not floating, f"milled copper: {len(floating)} floating scraps over 0.05mm2 {floating if floating else ''}", True)
-    if abs(width - EM_D) < 1e-9:
+    floating = [round(g.area, 3) for i, g in enumerate(pieces) if i not in piece_nets and g.area > 0.02]
+    check(not floating, f"milled copper: {len(floating)} floating scraps over 0.02mm2 {floating if floating else ''}", True)
+    if nominal:
         undrilled = mirror(board_a.difference(iso))
         op = undrilled.buffer(-(MIN_CU - 0.02) / 2, quad_segs=16).buffer((MIN_CU - 0.02) / 2, quad_segs=16)
         thin = [g for g in components(undrilled.difference(op)) if g.area > 0.05]
@@ -861,37 +1159,76 @@ def checks(cu: dict, job: str, width: float = EM_D) -> tuple[list[str], list[str
                           for g in sorted(thin, key=lambda g: -g.area)[:6])
         check(not thin, f"milled copper: nothing narrower than {MIN_CU:g}mm ({len(thin)} thin bits over 0.05mm2"
                         + (f": {where}" if thin else "") + "; component view, before drilling)")
-        _, therm_rep = thermals(raw, raw_pour(raw))
-        few = [f"{r} {n}" for r, n in therm_rep if n < 1]
-        check(not few, f"every GND pad has a thermal relief with at least one {SPOKE_W:g}mm spoke "
+        therm_rep = design()[1]
+        few = [r for r, n in therm_rep if n < 1]
+        check(not few, f"every GND pad has a thermal relief: a copper-free ring crossed by {SPOKE_W:g}mm spokes "
                        f"({len(therm_rep)} pads, {sum(n for _, n in therm_rep)} spokes)" + (f": none on {few}" if few else ""))
         milled_keep = min(Point(*h).distance(left) for h in fix_holes()) - FIX_HOLE_D / 2
         check(milled_keep >= HOLE_KEEP - 0.02, f"milled copper: nearest copper {milled_keep:.2f}mm from a fixing "
                                                f"hole's edge (min {HOLE_KEEP})")
-    nicked = mirror(iso).intersection(unary_union([g.buffer(-0.02) for n, g in raw.items()])).area
-    check(nicked < 0.01, f"the isolation pass never cuts drawn pads or tracks ({nicked:.4f}mm2 overlap)")
-    keep_ring = min(left.intersection(p.shape()).area / (p.shape().area - math.pi * (p.hole / 2) ** 2) for p in pad_list)
-    check(keep_ring > 0.97, f"every pad keeps {keep_ring:.0%} or more of its copper after drilling")
-    drilled = mirror(holes.intersection(board_a.buffer(-0.01)))
-    bad = []
-    for p in pad_list:
-        hole = drilled.intersection(Point(*p.xy).buffer(p.hole / 2 + 0.3))
-        dia = 2 * math.sqrt(hole.area / math.pi) if not hole.is_empty else 0
-        if abs(dia - p.hole) > 0.06:
-            bad.append(f"{p.ref} {dia:.2f}")
-    check(not bad, f"every part hole cut to size ({len(pad_list)} holes)" + (f": {bad}" if bad else ""))
-    fixes = [2 * math.sqrt(drilled.intersection(Point(*h).buffer(FIX_HOLE_D)).area / math.pi) for h in fix_holes()]
-    check(all(abs(d - FIX_HOLE_D) < 0.06 for d in fixes), f"fixing holes cut at {', '.join(f'{d:.2f}' for d in fixes)} "
-                                                          f"(want {FIX_HOLE_D}), centres {HOLE_IN} in from both edges")
+        gnd_left = unary_union([g for i, g in enumerate(pieces) if piece_nets.get(i) == {"GND"}])
+        near = min(p.shape().distance(gnd_left) for p in pad_list if p.net != "GND")
+        check(near >= CLEAR - 0.03, f"milled copper: GND copper at least {near:.2f}mm from any "
+                                                        f"non-GND pad (min {CLEAR})")
+        nicked = mirror(iso).intersection(unary_union([g.buffer(-0.02) for g in cu.values()])).area
+        check(nicked < 0.01, f"the V-bit and the clearing never cut the copper the design keeps ({nicked:.4f}mm2 overlap)")
+        centres = simulate(files[JOB[2]].split("(DOWEL")[0], 0.001, zmin=-0.5).intersection(board_a.buffer(2))
+        m2_gap = mirror(centres).distance(all_cu) - M2_R
+        check(m2_gap >= M2_MARGIN - 0.01, f"the 2mm clearing stays {m2_gap:.2f}mm off the copper (min {M2_MARGIN}): "
+                                          f"the V-bit cuts every copper edge")
+        keep_ring = min(left.intersection(p.shape()).area / (p.shape().area - math.pi * (p.hole / 2) ** 2) for p in pad_list)
+        check(keep_ring > 0.97, f"every pad keeps {keep_ring:.0%} or more of its copper after drilling")
+        drilled = mirror(holes.intersection(board_a.buffer(-0.01)))
+        bad = []
+        for p in pad_list:
+            hole = drilled.intersection(Point(*p.xy).buffer(p.hole / 2 + 0.3))
+            dia = 2 * math.sqrt(hole.area / math.pi) if not hole.is_empty else 0
+            if abs(dia - p.hole) > 0.06:
+                bad.append(f"{p.ref} {dia:.2f}")
+        n14 = sum(p.hole > DR_D + 0.05 for p in pad_list)
+        check(not bad, f"every part hole cut to size ({len(pad_list) - n14} x {f(DR_D)} drilled, {n14} x 1.4 opened "
+                       f"with the {f(EM_D)}mm end mill)" + (f": {bad}" if bad else ""))
+        fixes = [2 * math.sqrt(drilled.intersection(Point(*h).buffer(FIX_HOLE_D)).area / math.pi) for h in fix_holes()]
+        check(all(abs(d - FIX_HOLE_D) < 0.06 for d in fixes),
+              f"fixing holes cut at {', '.join(f'{d:.2f}' for d in fixes)} by the {f(M2_D)}mm mill "
+              f"(want {FIX_HOLE_D}), centres {HOLE_IN} in from both edges")
     slot = holes.intersection(box(ox - 3, oy - 3, ox + BOARD_W + 3, oy + BOARD_H + 3))
     outer = [g for g in components(slot) if g.interiors]
     if outer:
         inner = Polygon(max(outer, key=lambda g: g.area).interiors[0]).bounds
-        check(abs(inner[2] - inner[0] - BOARD_W) < 0.05 and abs(inner[3] - inner[1] - BOARD_H) < 0.05,
-              f"board A cuts out at {inner[2] - inner[0]:.2f} x {inner[3] - inner[1]:.2f} (want {BOARD_W:g} x {BOARD_H:g})")
+        check(abs(inner[2] - inner[0] - BOARD_W) < 0.05 + abs(m2_d - M2_D)
+              and abs(inner[3] - inner[1] - BOARD_H) < 0.05 + abs(m2_d - M2_D),
+              f"board A cuts out at {inner[2] - inner[0]:.2f} x {inner[3] - inner[1]:.2f} (want {BOARD_W:g} x {BOARD_H:g})", True)
     else:
-        check(False, "board A's cut-out isn't a closed loop")
-    check(len(re.findall(r"\(BOARD [A-Z]: CUT OUT\)", job)) == N_BOARDS, f"{N_BOARDS} boards in the job")
+        check(False, "board A's cut-out isn't a closed loop", True)
+    check(len(re.findall(r"\(BOARD [A-Z]: CUT OUT\)", files[JOB[-1]])) == N_BOARDS, f"{N_BOARDS} boards in the job")
+
+    # ---- the fixture and the blank
+    if nominal:
+        x0, y0, x1, y1 = pocket_rect()
+        rect = box(x0, y0, x1, y1)
+        fx = files[JOB[0]]
+        pocket = simulate(fx, m2_d, zmin=-POCKET_DEPTH - 0.01)
+        missed, over = rect.difference(pocket).area, pocket.difference(rect.buffer(0.35)).area
+        check(missed < 0.05 and over < 0.01, f"fixture pocket {f(x1 - x0)} x {f(y1 - y0)} x {f(POCKET_DEPTH)} faced "
+                                             f"all over, square corners dog-boned ({missed:.3f}mm2 missed)")
+        deep = simulate(fx, m2_d, zmax=-POCKET_DEPTH - 0.01)
+        thru = unary_union([s[1] for s in sim.values()])
+        sizes = []
+        for x, y in dowels():
+            for g in (deep, thru):
+                a = g.intersection(Point(x, y).buffer(DOWEL_D)).area
+                sizes.append(2 * math.sqrt(a / math.pi))
+        sym = all(abs(x - FLIP_X) < 1e-9 for x, _ in dowels())
+        check(all(abs(d - DOWEL_D) < 0.06 for d in sizes) and sym,
+              f"dowel holes {', '.join(f'{d:.2f}' for d in sizes)} (want {f(DOWEL_D)}; fixture, then blank, same "
+              f"centres) on the flip axis X{f(FLIP_X)}")
+        blank = box(BLANK_X0, BLANK_Y0, BLANK_X0 + BLANK_W, BLANK_Y0 + BLANK_H)
+        cuts = unary_union([s for v in sim.values() for s in v])
+        margin = min(blank.exterior.distance(cuts), min(Point(*d).distance(holes.difference(
+            unary_union([Point(*q).buffer(DOWEL_D) for q in dowels()]))) for d in dowels()) - DOWEL_D / 2)
+        check(blank.buffer(-3).contains(cuts), f"every cut is on the {f(BLANK_W)} x {f(BLANK_H)} blank, "
+                                               f"{margin:.1f}mm or more from its edge and the dowels")
     return out, fails
 
 
@@ -926,7 +1263,7 @@ LABEL_AT = {"MY": (3.0, 49.0, -90), "MP": (3.0, 19.0, -90), "C3": (16.1, 49.6, 0
             "M": (83.0, 13.0, -90)}
 
 
-def board_svg(cu: dict, component_side: bool, loops=None) -> str:
+def board_svg(cu: dict, component_side: bool, vbit=None, mill=None) -> str:
     pad_list = pads()
     m = 4
     parts = []
@@ -934,15 +1271,19 @@ def board_svg(cu: dict, component_side: bool, loops=None) -> str:
         title = "Component side: parts go in here (copper faint, seen through the board)"
         tf = lambda g: g  # noqa: E731
     else:
-        title = "Copper side, as milled (mirror image); blue = the 1mm cutter's centre line"
+        title = "Copper side, as milled (mirror image); blue = V-bit passes, red = 2mm clearing (centre lines)"
         tf = mirror
     parts.append(svg_path(board_outline(), fill="#2f5d3a" if not component_side else "#d9c99a", stroke="#222", stroke_width=0.2))
     for net, g in cu.items():
         parts.append(svg_path(tf(g), fill="#c8803a", opacity=0.35 if component_side else 1))
-    if loops and not component_side:
-        for l in loops:
-            parts.append('<polyline points="' + " ".join(f"{x:.3f},{-y:.3f}" for x, y in l)
-                         + '" fill="none" stroke="#0af" stroke-width="0.08"/>')
+    if not component_side:
+        for paths, col, w in ((vbit or [], "#0af", 0.05), (mill or [], "#e33", 0.12)):
+            for l in to_cnc(paths):
+                if len(l) == 1:
+                    parts.append(f'<circle cx="{l[0][0]:.3f}" cy="{-l[0][1]:.3f}" r="0.2" fill="{col}"/>')
+                    continue
+                parts.append('<polyline points="' + " ".join(f"{x:.3f},{-y:.3f}" for x, y in l)
+                             + f'" fill="none" stroke="{col}" stroke-width="{w}"/>')
     for p in pad_list:
         x = p.x if component_side else BOARD_W - p.x
         parts.append(f'<circle cx="{x:.3f}" cy="{-p.y:.3f}" r="{p.hole / 2}" fill="#111"/>')
@@ -1017,7 +1358,7 @@ def panel_svg(cu: dict) -> str:
             f'<rect x="{-m}" y="{-h - m}" width="{w + 2 * m}" height="{h + 2 * m + 8}" fill="#fff"/>'
             + "".join(parts) +
             f'<text x="0" y="{m + 3}" font-size="3.5">Panel as it sits on the PrintNC, copper up: {w:g} x {h:g}mm '
-            f'(cut-out reaches {CUT_D:g}mm further all round)</text></svg>\n')
+            f'(cut-out reaches {CUT_D:g}mm further all round), in the middle of the {BLANK_W:g} x {BLANK_H:g} blank</text></svg>\n')
 
 
 # ------------------------------------------------------------------ Gerber / Excellon (component view = top view)
@@ -1091,12 +1432,18 @@ BOM = [
     ("W1, W2, W3", "wire link (resistor-lead offcut)", 3, "component side, lying flat; fit before the sockets"),
     ("", "M3 x 8 screw + M3 heat-set insert", 4, "into the printed holder"),
     ("", "LED + 2-way Dupont lead (panel LED)", 1, "the 1k R4 is on the board"),
-    ("", "FR4 single-sided 1.2mm, at least 102 x 146", 1, "two boards (one spare)"),
+    ("", f"FR4 single-sided 1.2mm blank, {BLANK_W:g} x {BLANK_H:g} (BLANK_W/H; at least 102 x 146)", 1,
+     "two boards (one spare); drops into the fixture pocket"),
+    ("tool", f"V-bit {VBIT_ANGLE:g}° x {VBIT_TIP:g}mm tip, 3.175 shank", 1, "isolation (cam/2)"),
+    ("tool", f"{M2_D:g}mm flat 2-flute carbide end mill", 1, "fixture, clearing, 3.2 + dowel holes, cut-out (cam/1, 3, 6)"),
+    ("tool", f"{DR_D:g}mm carbide PCB drill", 1, "1.0 holes + pilots (cam/4)"),
+    ("tool", f"{EM_D:g}mm flat 2-flute carbide end mill", 1, "opens the 1.4 holes (cam/5)"),
+    ("", f"2 x {DOWEL_D:g}mm dowel pins (or drill shanks)", 2, "registration in the fixture, for a second side"),
 ]
 
 
 def bom_md() -> str:
-    lines = ["# Controller PCB: parts", "", "Generated by tools/gen_pcb.py; don't edit.", "",
+    lines = ["# Controller PCB: parts and cutters", "", "Generated by tools/gen_pcb.py; don't edit.", "",
              "| Ref | Part | Qty | Note |", "|---|---|---|---|"]
     lines += [f"| {r} | {p} | {q} | {n} |" for r, p, q, n in BOM]
     return "\n".join(lines) + "\n"
@@ -1125,43 +1472,65 @@ def stats(text: str) -> tuple[float, float]:
     return length, minutes
 
 
+ROBUST = (("V-bit", VBIT_W - VBIT_TOL, M2_D), ("V-bit", VBIT_W + VBIT_TOL, M2_D),
+          ("2mm mill", VBIT_W, M2_D - M2_TOL), ("2mm mill", VBIT_W, M2_D + M2_TOL))
+
+
+def robust_checks(cu: dict, files: dict) -> tuple[list[str], list[str]]:
+    """The same G-code with each tool cutting VBIT_TOL / M2_TOL wider or narrower: nets only."""
+    lines, fails = [], []
+    for what, vw, md in ROBUST:
+        _, f2 = checks(cu, files, vw, md)
+        f2 = [x[len("nets: "):] for x in f2 if x.startswith("nets: ")]
+        size = f"{vw:.3f}mm-wide V-bit cut" if what == "V-bit" else f"{md:g}mm mill"
+        lines.append(f"- {'PASS' if not f2 else '**FAIL**'}: the same G-code with a {size} (others nominal): "
+                     + ("same nets, no shorts, no breaks, no floating copper" if not f2 else "; ".join(f2)))
+        fails += f2
+    return lines, fails
+
+
+def job_times(files: dict) -> list[tuple[str, str, float, float]]:
+    """[(file, tool, cutting m, minutes incl. a tool change and Z re-touch)]."""
+    out = []
+    for name in JOB:
+        length, minutes = stats(files[name])
+        out.append((name, TOOL_NAME[JOB_TOOL[name]], length / 1000, minutes + TOOL_CHANGE_MIN))
+    return out
+
+
 def write() -> tuple[list[str], list[str]]:
     cu = copper()
     files = {"cam/0_air_frame.nc": gcode_frame(), **gcode_job()}
-    job = "".join(files[n] for n in JOB)
-    report, fails = checks(cu, job)
-    robust = []
-    for wd in (0.95, 1.05):
-        _, f2 = checks(cu, job, wd)
-        f2 = [x[len("nets: "):] for x in f2 if x.startswith("nets: ")]
-        robust.append(f"- {'PASS' if not f2 else '**FAIL**'}: the same G-code with a {wd}mm cutter: "
-                      + ("same nets, no shorts, no breaks" if not f2 else "; ".join(f2)))
-        fails += f2
+    report, fails = checks(cu, files)
+    robust, f2 = robust_checks(cu, files)
+    fails += f2
     files[f"gerber/{NAME}-B_Cu.gbr"] = gerber(unary_union(list(cu.values())), "bottom copper, seen from the top")
     files[f"gerber/{NAME}-Edge_Cuts.gbr"] = gerber_outline()
     files[f"gerber/{NAME}.drl"] = excellon()
     files["board-component-side.svg"] = board_svg(cu, True)
-    files["board-copper-side.svg"] = board_svg(cu, False, isolation_loops() + label_paths_cnc())
+    files["board-copper-side.svg"] = board_svg(cu, False, vbit_paths(), mill2_paths())
     files["panel.svg"] = panel_svg(cu)
     files["outline.json"] = outline_json()
     files["bom.md"] = bom_md()
-    times = []
-    for name in JOB:
-        length, minutes = stats(files[name])
-        times.append(f"| {name.split('/')[-1]} | {length / 1000:.1f} m | ~{minutes:.0f} min |")
-    length, minutes = stats(job)
-    times.append(f"| 1 to 3 together | {length / 1000:.1f} m | ~{minutes:.0f} min, no tool change |")
+    times = [f"| {n.split('/')[-1]} | {t.lower()} | {m:.1f} m | ~{mins:.0f} min |" for n, t, m, mins in job_times(files)]
+    total = sum(x[3] for x in job_times(files))
+    times.append(f"| all six | 5 tool changes | | ~{total:.0f} min (~{total - job_times(files)[0][3]:.0f} without "
+                 f"the fixture, which is milled once) |")
     pw, ph = panel_size()
     files["checks.md"] = "\n".join([
         "# Controller PCB: checks", "",
         "Generated by tools/gen_pcb.py; don't edit. The first block checks the drawn copper; the rest re-reads "
-        "cam/1 to 3 in order, works out the copper and holes they actually leave on board A, and compares that "
-        "with the netlist.", "", f"One {EM_D:g}mm flat end mill does it all: isolation one pass, {ISO_DEPTH}mm deep; "
-        f"the holes; the cut-out. Wire links W1, W2 and W3 count as joins.", ""]
-        + report + robust + ["", f"Panel {pw:g} x {ph:g}mm ({PANEL_COLS} x {PANEL_ROWS} boards, {PANEL_GAP:g}mm apart); "
-                             f"the cut-out reaches {CUT_D:g}mm past it all round.", "",
-                             "| File | Cutting | Time (feeds only, rough) |", "|---|---|---|"] + times + [""])
-    for stale in (OUT / "cam").glob("*.nc"):
+        "cam/2 to 6 in order, each with its own tool's width, works out the copper and holes they actually leave "
+        "on board A, and compares that with the netlist; then the fixture (cam/1) and the blank.", "",
+        f"Tools: {VBIT_ANGLE:g}° x {VBIT_TIP:g}mm V-bit at {f(ISO_DEPTH)}mm deep = {VBIT_W:.3f}mm cut "
+        f"(w = {VBIT_TIP:g} + 2·d·tan {VBIT_ANGLE / 2:g}°); {f(M2_D)}mm flat end mill; {f(DR_D)}mm drill; {f(EM_D)}mm "
+        f"flat end mill. Wire links W1, W2 and W3 count as joins.", ""]
+        + report + robust + ["", f"Panel {pw:g} x {ph:g}mm ({PANEL_COLS} x {PANEL_ROWS} boards, {PANEL_GAP:g}mm "
+                             f"apart) in the middle of a {f(BLANK_W)} x {f(BLANK_H)} blank; the cut-out reaches "
+                             f"{CUT_D:g}mm past it all round.", "",
+                             f"| File | Tool | Cutting | Time (feeds, rapids at 5 m/min, +{TOOL_CHANGE_MIN} min "
+                             f"tool change; rough) |", "|---|---|---|---|"] + times + [""])
+    for stale in (OUT / "cam").glob("*.nc"):          # cam/legacy_1mm/ is left alone
         if f"cam/{stale.name}" not in files:
             stale.unlink()
     for name, text in files.items():
