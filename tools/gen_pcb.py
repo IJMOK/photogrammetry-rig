@@ -163,7 +163,7 @@ J3 = ["GND", "IO23", "IO22", "TX", "RX", "IO21", "GND", "IO19", "IO18", "IO5",
       "IO17", "IO16", "IO4", "IO0", "IO2", "IO15", "D1", "D0", "CLK"]
 ESP_NETS = {("J2", 1): "3V3", ("J2", 7): "P_STEP", ("J2", 8): "P_DIR", ("J2", 9): "Y_STEP",
             ("J2", 10): "Y_DIR", ("J2", 14): "GND", ("J2", 15): "P_EN", ("J2", 19): "5V",
-            ("J3", 1): "GND", ("J3", 2): "LED", ("J3", 7): "GND", ("J3", 8): "HOME", ("J3", 9): "ESTOP",
+            ("J3", 1): "GND", ("J3", 2): "LED", ("J3", 6): "YHOME", ("J3", 7): "GND", ("J3", 8): "HOME", ("J3", 9): "ESTOP",
             ("J3", 11): "TX", ("J3", 12): "UART", ("J3", 13): "Y_EN"}
 
 # TMC2209 StepSticks, both turned 180 degrees from the Pololu drawing: logic row on the right (DIR at
@@ -252,6 +252,11 @@ POS = {
     "R4.IO23": (xe(2), 55.0, "LED", "v"), "R4.LED": (xe(3), 55.0, "LED_A", "v"),
     # J4 home switch / hall: GND, IO19, 5V (top right)
     "J4.GND": (80.0, 59.5, "GND", "v"), "J4.IO19": (82.54, 59.5, "HOME", "v"), "J4.5V": (85.08, 59.5, "5V", "v"),
+    # J7 yaw home (KW11-3Z or A3144): GND, IO21, 5V, above J4 (same order). IO21 can't get out past the
+    # UART / yaw-EN bus on copper, so W4 (insulated wire, component side) carries it from W4.a over J3.6
+    # to W4.b above J7
+    "J7.GND": (80.0, 62.8, "GND", "v"), "J7.IO21": (82.54, 62.8, "YHOME", "v"), "J7.5V": (85.08, 62.8, "5V", "v"),
+    "W4.a": (xe(6), 57.0, "YHOME", "r"), "W4.b": (82.54, 65.4, "YHOME", "r"),
     # J5 E-stop: IO18, GND
     "J5.IO18": (xe(9), 57.0, "ESTOP", "v"), "J5.GND": (xe(10), 57.0, "GND", "v"),
     # J6 status LED: anode (through R4), GND
@@ -265,7 +270,7 @@ POS = {
     "W2.a": (30.9, 50.0, "GND", "r"), "W2.b": (39.0, 50.0, "GND", "r"),
     "W3.a": (18.46, 39.6, "3V3", "v"), "W3.b": (18.46, 32.2, "3V3", "v"),
 }
-JUMPERS = [("W1.a", "W1.b"), ("W2.a", "W2.b"), ("W3.a", "W3.b")]
+JUMPERS = [("W1.a", "W1.b"), ("W2.a", "W2.b"), ("W3.a", "W3.b"), ("W4.a", "W4.b")]
 
 
 def pads() -> list[Pad]:
@@ -346,6 +351,7 @@ TRACKS = {
         (W_PWR, [pc("M.OUT+a"), pc("M.OUT+b")]),
         (W_PWR, [pc("M.OUT+a"), (pc("M.OUT+a")[0], 21.2), (xe(19), 21.2), pc("J2.19")]),
         (W_PWR, [pc("J2.19"), (xe(19), 40.0), (X_5V_R, 40.0), (X_5V_R, 55.2), (pc("J4.5V")[0], 55.2), pc("J4.5V")]),
+        (W_PWR, [pc("J4.5V"), pc("J7.5V")]),
     ],
     "UART": [
         (W_SIG, [pc("J3.12"), pc("R1.UART"), (pc("R1.UART")[0], Y_UART_TOP), (X_UART, Y_UART_TOP),
@@ -366,6 +372,7 @@ TRACKS = {
     "P_DIR": [(W_SIG, [pc("J2.8"), (xe(8), Y_PDIR), (30.2, Y_PDIR), (29.6, pc("UP.DIR")[1]), pc("UP.DIR")])],
     "HOME": [(W_SIG, [pc("J3.8"), (xe(8), Y_HOME_IR), (X_HOME_R, Y_HOME_IR), (X_HOME_R, 53.0),
                       (pc("J4.IO19")[0], 53.0), pc("J4.IO19")])],
+    "YHOME": [(W_SIG, [pc("J3.6"), pc("W4.a")]), (W_SIG, [pc("W4.b"), pc("J7.IO21")])],
     "ESTOP": [(W_SIG, [pc("J3.9"), pc("J5.IO18")])],
     "LED": [(W_SIG, [pc("J3.2"), pc("R4.IO23")])],
     "LED_A": [(W_SIG, [pc("R4.LED"), pc("J6.A")])],
@@ -1266,9 +1273,9 @@ def bodies() -> list[tuple]:
 
 
 PART_LABELS = {"R1": "R1 1k", "R2": "R2 10k", "R3": "R3 10k", "R4": "R4 1k", "C1": "C1 100µF, + left", "C2": "C2 100µF, + left",
-               "C3": "C3 0.1µF", "C4": "C4 0.1µF", "J1": "J1 12V IN", "J4": "J4 HOME: GND IO19 5V",
+               "C3": "C3 0.1µF", "C4": "C4 0.1µF", "J1": "J1 12V IN", "J4": "J4 HOME: GND IO19 5V", "J7": "J7 YAW HOME: GND IO21 5V",
                "J5": "J5 E-STOP", "J6": "J6 LED + −", "MY": "MY yaw motor", "MP": "MP pitch motor",
-               "W1": "W1", "W2": "W2", "W3": "W3", "M": "Mini560 (IN wires)"}
+               "W1": "W1", "W2": "W2", "W3": "W3", "W4": "W4", "M": "Mini560 (IN wires)"}
 # label (x, y, angle) where the default (centred above the part) would collide
 LABEL_AT = {"MY": (3.0, 49.0, -90), "MP": (3.0, 19.0, -90), "C3": (16.1, 49.6, 0), "C4": (16.1, 19.6, 0),
             "M": (83.0, 13.0, -90)}
@@ -1434,13 +1441,15 @@ BOM = [
     ("M", "Mini560 5V buck module (from the tree project)", 1, "on a 6-way 90° pin header (pins 1, 2, 5, 6 used); IN by two short wires"),
     ("J1", "2-way 5.08 screw terminal (KF301 / KF2EDG)", 1, "12V in; 3A blade fuse in the lead, off the board"),
     ("MY, MP", "4-way 2.54 pin header (straight)", 2, "motor cables (4-pin XH/Dupont end)"),
-    ("J4", "3-way 2.54 pin header", 1, "home sensor: GND, IO19, 5V"),
+    ("J4", "3-way 2.54 pin header", 1, "pitch home sensor: GND, IO19, 5V"),
+    ("J7", "3-way 2.54 pin header", 1, "yaw home sensor (optional): GND, IO21, 5V"),
     ("J5, J6", "2-way 2.54 pin header", 2, "E-stop (IO18, GND); status LED (+, −)"),
     ("C1, C2", "100µF 35V electrolytic, 8mm, 3.5mm pitch", 2, "+ marked on the drawing"),
     ("C3, C4", "0.1µF ceramic, 5.08mm pitch", 2, ""),
     ("R1, R4", "1kΩ 1/4W", 2, "standing"),
     ("R2, R3", "10kΩ 1/4W", 2, "standing"),
     ("W1, W2, W3", "wire link (resistor-lead offcut)", 3, "component side, lying flat; fit before the sockets"),
+    ("W4", "insulated wire link, ~30mm", 1, "component side, IO21 to J7; route it clear of the J5 plug"),
     ("", "M3 x 8 screw + M3 heat-set insert", 4, "into the printed holder"),
     ("", "LED + 2-way Dupont lead (panel LED)", 1, "the 1k R4 is on the board"),
     ("", f"FR4 single-sided {THICK:g}mm blank, {BLANK_W:g} x {BLANK_H:g} (BLANK_W/H; at least 102 x 146)", 1,

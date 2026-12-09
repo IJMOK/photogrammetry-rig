@@ -35,7 +35,7 @@ def cu():
 def test_esp32_pin_map_matches_firmware(nets_of):
     # docs/pinmap.md and firmware/src/config.h: GPIO -> net
     want = {"IO17": "TX", "IO16": "UART", "IO25": "Y_STEP", "IO26": "Y_DIR", "IO4": "Y_EN",
-            "IO32": "P_STEP", "IO33": "P_DIR", "IO13": "P_EN", "IO19": "HOME", "IO18": "ESTOP", "IO23": "LED",
+            "IO32": "P_STEP", "IO33": "P_DIR", "IO13": "P_EN", "IO19": "HOME", "IO21": "YHOME", "IO18": "ESTOP", "IO23": "LED",
             "3V3": "3V3", "5V": "5V"}
     got = {}
     for p in gp.pads():

@@ -8,17 +8,17 @@ Tools: 30° x 0.2mm V-bit at 0.1mm deep = 0.254mm cut (w = 0.2 + 2·d·tan 15°)
 - PASS: GND pads 1.000mm from any other net (min 1.0)
 - PASS: GND pour 0.400mm from signal copper (min 0.4, tracks)
 - PASS: GND pour 1.00mm from any non-GND pad (min 1.0)
-- INFO: copper-free ring round each pad to the pour: 2.7mm on 96, 2mm on 8, 1.5mm on 5, 1mm on 6 pads (96 of 115 at the full 2.7; GND pads' rings are crossed by their spokes)
+- INFO: copper-free ring round each pad to the pour: 2.7mm on 96, 2mm on 10, 1.5mm on 7, 1mm on 7 pads (96 of 120 at the full 2.7; GND pads' rings are crossed by their spokes)
 - PASS: no copper within 2.60mm of a fixing hole's edge (min 2.5: the inserts and screw heads never touch copper)
 - PASS: signal copper at least 0.5mm in from the board edge
 - PASS: smallest annular ring 0.25mm
-- PASS: GND pour is 2 piece(s), joined by W2, reaching all 23 GND pads
+- PASS: GND pour is 2 piece(s), joined by W2, reaching all 24 GND pads
 - PASS: milled copper: no piece joins two nets
 - PASS: milled copper: 12V is one piece (6 pads)
 - PASS: milled copper: 3V3 is one piece with a wire link (10 pads)
-- PASS: milled copper: 5V is one piece (4 pads)
+- PASS: milled copper: 5V is one piece (5 pads)
 - PASS: milled copper: ESTOP is one piece (2 pads)
-- PASS: milled copper: GND is one piece with a wire link (23 pads)
+- PASS: milled copper: GND is one piece with a wire link (24 pads)
 - PASS: milled copper: HOME is one piece (2 pads)
 - PASS: milled copper: LED is one piece (2 pads)
 - PASS: milled copper: LED_A is one piece (2 pads)
@@ -35,18 +35,19 @@ Tools: 30° x 0.2mm V-bit at 0.1mm deep = 0.254mm cut (w = 0.2 + 2·d·tan 15°)
 - PASS: milled copper: P_STEP is one piece (2 pads)
 - PASS: milled copper: TX is one piece (2 pads)
 - PASS: milled copper: UART is one piece with a wire link (6 pads)
+- PASS: milled copper: YHOME is one piece with a wire link (4 pads)
 - PASS: milled copper: Y_DIR is one piece (2 pads)
 - PASS: milled copper: Y_EN is one piece (3 pads)
 - PASS: milled copper: Y_STEP is one piece (2 pads)
 - PASS: milled copper: 0 floating scraps over 0.02mm2 
 - PASS: milled copper: nothing narrower than 1mm (0 thin bits over 0.05mm2; component view, before drilling)
-- PASS: every GND pad has a thermal relief: a copper-free ring crossed by 1.2mm spokes (23 pads, 37 spokes)
+- PASS: every GND pad has a thermal relief: a copper-free ring crossed by 1.2mm spokes (24 pads, 39 spokes)
 - PASS: milled copper: nearest copper 2.60mm from a fixing hole's edge (min 2.5)
 - PASS: milled copper: GND copper at least 1.00mm from any non-GND pad (min 1.0)
 - PASS: the V-bit and the clearing never cut the copper the design keeps (0.0000mm2 overlap)
 - PASS: the 2mm clearing stays 0.25mm off the copper (min 0.25): the V-bit cuts every copper edge
 - PASS: every pad keeps 100% or more of its copper after drilling
-- PASS: every part hole cut to size (113 x 1 drilled, 2 x 1.4 opened with the 1mm end mill)
+- PASS: every part hole cut to size (118 x 1 drilled, 2 x 1.4 opened with the 1mm end mill)
 - PASS: fixing holes cut at 3.20, 3.20, 3.20, 3.20 by the 2mm mill (want 3.2), centres 4.0 in from both edges
 - PASS: board A cuts out at 98.00 x 69.00 (want 98 x 69)
 - PASS: 2 boards in the job
@@ -63,9 +64,9 @@ Panel 98 x 142mm (1 x 2 boards, 4mm apart) in the middle of a 150 x 200 blank; t
 | File | Tool | Cutting | Time (feeds, rapids at 5 m/min, +3 min tool change; rough) |
 |---|---|---|---|
 | 1_fixture_pocket_2mm.nc | 2mm flat 2-flute carbide end mill | 21.5 m | ~21 min |
-| 2_isolation_vbit.nc | 30 deg x 0.2mm tip v-bit - engraving bit | 20.4 m | ~58 min |
+| 2_isolation_vbit.nc | 30 deg x 0.2mm tip v-bit - engraving bit | 21.0 m | ~59 min |
 | 3_clearing_2mm.nc | 2mm flat 2-flute carbide end mill | 1.5 m | ~7 min |
-| 4_drill_1mm.nc | 1mm carbide pcb drill | 0.7 m | ~19 min |
+| 4_drill_1mm.nc | 1mm carbide pcb drill | 0.8 m | ~19 min |
 | 5_holes_1mm_endmill.nc | 1mm flat 2-flute carbide end mill | 0.1 m | ~4 min |
 | 6_cutout_2mm.nc | 2mm flat 2-flute carbide end mill | 2.3 m | ~10 min |
-| all six | 5 tool changes | | ~117 min (~97 without the fixture, which is milled once) |
+| all six | 5 tool changes | | ~120 min (~99 without the fixture, which is milled once) |
