@@ -30,6 +30,10 @@ struct Settings {
   float homeTravel = 160;    // deg: give up if not found within this
   float homeTimeoutS = 90;
   bool homeHighTriggered = true;  // NC switch: pin HIGH (open) = triggered
+  bool yawHome = false;           // yaw home sensor fitted (GPIO21)
+  float yawHomeDeg = 0;           // yaw angle where the sensor triggers
+  int yawHomeDir = 1;             // yaw homing direction (+1 / -1)
+  bool yawHomeHighTriggered = true;  // KW11-3Z NC: HIGH = triggered; A3144: set false
   bool estopButton = false;       // physical E-stop on GPIO18 fitted
   // jog / goto motion
   float yawSpeed = 30;       // deg/s

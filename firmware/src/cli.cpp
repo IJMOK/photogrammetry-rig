@@ -1,4 +1,4 @@
-#include "cli.h"
+﻿#include "cli.h"
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -14,7 +14,7 @@ const char kHelp[] =
     "ScanRig commands:\n"
     "  help                      this list\n"
     "  status                    full status (JSON)\n"
-    "  home                      home the pitch axis\n"
+    "  home [yaw|pitch]          home pitch then yaw (if fitted)\n"
     "  jog y|p <deg>             jog yaw or pitch by <deg>\n"
     "  goto <yaw> <pitch>        move to angles ('-' leaves an axis alone)\n"
     "  zero                      call the current yaw 0\n"
@@ -67,6 +67,7 @@ void execute(const String& line) {
     req["cmd"] = "status";
   } else if (c == "home") {
     req["cmd"] = "home";
+    if (n >= 2) req["axis"] = t[1];
   } else if (c == "jog" && n == 3 && isNum(t[2])) {
     req["cmd"] = "jog";
     req["axis"] = t[1];

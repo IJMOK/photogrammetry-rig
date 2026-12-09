@@ -1,4 +1,4 @@
-#include "scan.h"
+﻿#include "scan.h"
 
 #include <math.h>
 
@@ -169,7 +169,7 @@ bool start(const String& name, bool dry, String& msg) {
   g_startMs = millis();
   g_endMs = 0;
   g_stops.clear();
-  if (!motion::homed()) {
+  if (!motion::allHomed()) {
     if (!motion::startHoming(msg)) return false;
     g_state = State::Homing;
     g_reason = "homing first";
@@ -202,7 +202,7 @@ bool resume(String& msg) {
     msg = "not paused";
     return false;
   }
-  if (motion::estopped() || !motion::homed()) {
+  if (motion::estopped() || !motion::allHomed()) {
     msg = "can't resume: E-stop or not homed";
     return false;
   }
@@ -243,7 +243,7 @@ void loop() {
   switch (g_state) {
     case State::Homing:
       if (!motion::homing()) {
-        if (motion::homed()) beginRunning();
+        if (motion::allHomed()) beginRunning();
         else doAbort(motion::lastError().length() ? motion::lastError() : String("homing failed"));
       }
       break;

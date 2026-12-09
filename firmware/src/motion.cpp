@@ -18,7 +18,8 @@ const char* kAxisName[2] = {"yaw", "pitch"};
 
 rig::AxisCfg axisCfg[2];  // the config the step counts were made with
 
-bool g_homed = false;
+bool g_homed = false;     // pitch
+bool g_yawHomed = false;  // yaw (only with a yaw home sensor)
 bool g_estop = false;
 String g_estopReason;
 String g_lastError;
@@ -29,11 +30,14 @@ uint8_t g_pollIdx = 0;
 bool g_reconfig[2] = {true, true};
 
 // debounced inputs
-bool g_home = false, g_estopBtn = false;
-uint8_t g_homeCnt = 0, g_estopCnt = 0;
+bool g_home = false, g_yawHome = false, g_estopBtn = false;
+uint8_t g_homeCnt = 0, g_yawHomeCnt = 0, g_estopCnt = 0;
+bool g_yawHomePrev = false;
 
 enum class HP : uint8_t { None, Clear, Fast, Settle1, Backoff, Slow, Settle2, Park };
 HP g_hp = HP::None;
+Axis g_ha = PITCH;          // axis being homed
+bool g_queueYaw = false;    // home yaw after pitch
 uint32_t g_homeStart = 0;
 const char* kHpName[] = {"", "clearing switch", "seeking", "touched", "backing off",
                          "re-approaching", "found", "parking"};
@@ -57,8 +61,21 @@ double spd(Axis a) { return rig::stepsPerDeg(axisCfg[a]); }
 long toSteps(Axis a, double deg) { return rig::degToSteps(deg, axisCfg[a]); }
 double toDeg(Axis a, long steps) { return rig::stepsToDeg(steps, axisCfg[a]); }
 
-// approach direction for homing: towards whichever soft limit the switch is nearer
-int homeDir() { return cfg.pitchHomeDeg >= (cfg.pitchMin + cfg.pitchMax) / 2 ? 1 : -1; }
+// approach direction for homing: pitch towards whichever soft limit the switch
+// is nearer; yaw as set (it turns freely)
+int homeDir(Axis a = PITCH) {
+  if (a == YAW) return cfg.yawHomeDir >= 0 ? 1 : -1;
+  return cfg.pitchHomeDeg >= (cfg.pitchMin + cfg.pitchMax) / 2 ? 1 : -1;
+}
+bool trig(Axis a) { return a == YAW ? g_yawHome : g_home; }
+float homeDeg(Axis a) { return a == YAW ? cfg.yawHomeDeg : cfg.pitchHomeDeg; }
+float homeTravel(Axis a) { return a == YAW ? 400.0f : cfg.homeTravel; }  // yaw: just over a turn
+void setHomed(Axis a, bool v) { (a == YAW ? g_yawHomed : g_homed) = v; }
+float wrap180(float d) {
+  while (d > 180) d -= 360;
+  while (d <= -180) d += 360;
+  return d;
+}
 
 void setSpeed(Axis a, float degPerS, float degPerS2) {
   uint32_t hz = (uint32_t)max(1.0, degPerS * spd(a));
@@ -142,6 +159,12 @@ bool readHomeRaw() {
   return cfg.homeHighTriggered ? high : !high;
 }
 
+bool readYawHomeRaw() {
+  if (!cfg.yawHome) return false;
+  bool high = digitalRead(pins::YAW_HOME) == HIGH;
+  return cfg.yawHomeHighTriggered ? high : !high;
+}
+
 void debounce(bool raw, bool& state, uint8_t& cnt) {
   if (raw == state) {
     cnt = 0;
@@ -164,78 +187,115 @@ bool checkReady(Axis a, String& msg) {
 }
 
 void homingFail(const String& why) {
-  st[PITCH]->stopMove();
+  st[g_ha]->stopMove();
   g_hp = HP::None;
-  g_homed = false;
-  g_lastError = "homing failed: " + why;
+  g_queueYaw = false;
+  setHomed(g_ha, false);
+  g_lastError = String(kAxisName[g_ha]) + " homing failed: " + why;
   Serial.println(g_lastError);
+}
+
+// Start the homing sequence on one axis (caller checked the driver).
+void beginAxis(Axis a) {
+  g_ha = a;
+  setHomed(a, false);
+  g_homeStart = millis();
+  const int dir = homeDir(a);
+  st[a]->enableOutputs();
+  setSpeed(a, cfg.homeFast, cfg.homeFast * 4);
+  if (trig(a)) {
+    // already on the sensor (or the wire is broken): move away first
+    st[a]->move(-dir * toSteps(a, cfg.homeBackoff * 3));
+    g_hp = HP::Clear;
+  } else {
+    st[a]->move(dir * toSteps(a, homeTravel(a)));
+    g_hp = HP::Fast;
+  }
 }
 
 void homingLoop() {
   if (g_hp == HP::None) return;
-  FastAccelStepper* p = st[PITCH];
-  const int dir = homeDir();
-  const long homeSteps = toSteps(PITCH, cfg.pitchHomeDeg);
+  const Axis a = g_ha;
+  FastAccelStepper* p = st[a];
+  const int dir = homeDir(a);
+  const long homeSteps = toSteps(a, homeDeg(a));
+  const bool on = trig(a);
   if (millis() - g_homeStart > (uint32_t)(cfg.homeTimeoutS * 1000)) {
     homingFail("timeout");
     return;
   }
   switch (g_hp) {
-    case HP::Clear:  // switch was pressed at the start: move away first
-      if (!g_home) {
+    case HP::Clear:  // sensor was triggered at the start: move away first
+      if (!on) {
         p->stopMove();
         g_hp = HP::Settle1;  // treat as "touched", then back off normally
       } else if (!p->isRunning()) {
-        homingFail("switch still triggered after moving away (wire broken? NC switch?)");
+        homingFail("sensor still triggered after moving away (wire broken? NC switch? polarity setting?)");
       }
       break;
     case HP::Fast:
-      if (g_home) {
+      if (on) {
         p->forceStopAndNewPosition(homeSteps);
         g_hp = HP::Settle1;
       } else if (!p->isRunning()) {
-        homingFail("switch not found within " + String(cfg.homeTravel, 0) + " deg");
+        homingFail("sensor not found within " + String(homeTravel(a), 0) + " deg");
       }
       break;
     case HP::Settle1:
       if (!p->isRunning()) {
-        setSpeed(PITCH, cfg.homeFast, cfg.homeFast * 4);
-        p->move(-dir * toSteps(PITCH, cfg.homeBackoff));
+        p->enableOutputs();
+        setSpeed(a, cfg.homeFast, cfg.homeFast * 4);
+        p->move(-dir * toSteps(a, cfg.homeBackoff));
         g_hp = HP::Backoff;
       }
       break;
     case HP::Backoff:
       if (!p->isRunning()) {
-        if (g_home) {
-          homingFail("switch did not release after back-off");
+        if (on) {
+          homingFail("sensor did not release after back-off");
           return;
         }
-        setSpeed(PITCH, cfg.homeSlow, cfg.homeSlow * 10);
-        p->move(dir * toSteps(PITCH, cfg.homeBackoff * 2 + 2));
+        p->enableOutputs();
+        setSpeed(a, cfg.homeSlow, cfg.homeSlow * 10);
+        p->move(dir * toSteps(a, cfg.homeBackoff * 2 + 2));
         g_hp = HP::Slow;
       }
       break;
     case HP::Slow:
-      if (g_home) {
+      if (on) {
         p->forceStopAndNewPosition(homeSteps);
         g_hp = HP::Settle2;
       } else if (!p->isRunning()) {
-        homingFail("switch not found on slow re-approach");
+        homingFail("sensor not found on slow re-approach");
       }
       break;
     case HP::Settle2:
       if (!p->isRunning()) {
         p->setCurrentPosition(homeSteps);
-        g_homed = true;
+        setHomed(a, true);
         g_lastError = "";
-        Serial.printf("homed: pitch = %.1f deg\n", cfg.pitchHomeDeg);
-        setSpeed(PITCH, cfg.pitchSpeed, cfg.pitchAccel);
-        p->moveTo(toSteps(PITCH, rig::clampPitch(cfg.pitchParkDeg, limits())));
+        Serial.printf("homed: %s = %.1f deg\n", kAxisName[a], homeDeg(a));
+        p->enableOutputs();
+        if (a == PITCH) {
+          setSpeed(PITCH, cfg.pitchSpeed, cfg.pitchAccel);
+          p->moveTo(toSteps(PITCH, rig::clampPitch(cfg.pitchParkDeg, limits())));
+        } else {
+          setSpeed(YAW, cfg.yawSpeed, cfg.yawAccel);
+          p->moveTo(0);  // yaw 0 faces the camera
+        }
         g_hp = HP::Park;
       }
       break;
     case HP::Park:
-      if (!p->isRunning()) g_hp = HP::None;
+      if (!p->isRunning()) {
+        g_hp = HP::None;
+        if (a == PITCH && g_queueYaw) {
+          g_queueYaw = false;
+          String m;
+          if (checkReady(YAW, m)) beginAxis(YAW);
+          else g_lastError = "yaw not homed: " + m;
+        }
+      }
       break;
     default:
       break;
@@ -244,6 +304,7 @@ void homingLoop() {
 
 void safetyLoop() {
   debounce(readHomeRaw(), g_home, g_homeCnt);
+  debounce(readYawHomeRaw(), g_yawHome, g_yawHomeCnt);
   debounce(digitalRead(pins::ESTOP) == HIGH, g_estopBtn, g_estopCnt);
   if (cfg.estopButton && g_estopBtn && !g_estop) estop("E-stop button");
 
@@ -252,6 +313,15 @@ void safetyLoop() {
       fabs(pitchDeg() - cfg.pitchHomeDeg) > 3.0f) {
     estop("home switch tripped at pitch " + String(pitchDeg(), 1) + " deg (wiring?)");
   }
+  // Yaw passes its sensor every turn: a trigger far from where it should be
+  // means lost steps (or a bump). Not dangerous, so just drop "yaw homed".
+  // (The trigger zone is ~10-20 deg wide and its edge depends on direction.)
+  if (g_yawHome && !g_yawHomePrev && g_yawHomed && g_hp == HP::None &&
+      fabs(wrap180(yawDeg() - cfg.yawHomeDeg)) > 30.0f) {
+    g_yawHomed = false;
+    g_lastError = "yaw home seen at yaw " + String(yawDeg(), 1) + " deg: yaw lost steps, home again";
+  }
+  g_yawHomePrev = g_yawHome;
 }
 
 void idleLoop() {
@@ -269,6 +339,7 @@ void idleLoop() {
 
 void begin() {
   pinMode(pins::HOME, INPUT_PULLUP);
+  pinMode(pins::YAW_HOME, INPUT_PULLUP);
   pinMode(pins::ESTOP, INPUT_PULLUP);
   pinMode(pins::YAW_EN, OUTPUT);
   pinMode(pins::PITCH_EN, OUTPUT);
@@ -302,6 +373,7 @@ void begin() {
   pollDriver(YAW);
   pollDriver(PITCH);
   g_home = readHomeRaw();
+  g_yawHome = g_yawHomePrev = readYawHomeRaw();
   g_estopBtn = digitalRead(pins::ESTOP) == HIGH;
 }
 
@@ -325,12 +397,15 @@ float yawTargetDeg() { return st[YAW] ? toDeg(YAW, st[YAW]->targetPos()) : 0; }
 float pitchTargetDeg() { return st[PITCH] ? toDeg(PITCH, st[PITCH]->targetPos()) : 0; }
 bool moving() { return st[YAW] && (st[YAW]->isRunning() || st[PITCH]->isRunning()); }
 bool homed() { return g_homed; }
+bool yawHomed() { return g_yawHomed; }
+bool allHomed() { return g_homed && (!cfg.yawHome || g_yawHomed); }
 bool homing() { return g_hp != HP::None; }
 const char* homingPhase() { return kHpName[(int)g_hp]; }
 bool estopped() { return g_estop; }
 const String& estopReason() { return g_estopReason; }
 const String& lastError() { return g_lastError; }
 bool homeSwitch() { return g_home; }
+bool yawHomeSwitch() { return g_yawHome; }
 bool estopButtonOpen() { return g_estopBtn; }
 
 bool jog(Axis axis, float deg, String& msg) {
@@ -387,31 +462,26 @@ bool moveTo(float yaw, float pitch, const Speeds& s, String& msg) {
   return true;
 }
 
-bool startHoming(String& msg) {
+bool startHoming(String& msg, bool pitch, bool yaw) {
   if (homing()) {
     msg = "already homing";
     return false;
   }
-  if (!checkReady(PITCH, msg)) return false;
+  yaw = yaw && cfg.yawHome;
+  if (!pitch && !yaw) {
+    msg = cfg.yawHome ? "nothing to home" : "no yaw home sensor fitted (set yaw_home 1)";
+    return false;
+  }
   if (moving()) {
     msg = "wait for motion to stop";
     return false;
   }
-  const int dir = homeDir();
-  g_homed = false;
+  if (pitch && !checkReady(PITCH, msg)) return false;
+  if (yaw && !checkReady(YAW, msg)) return false;
   g_lastError = "";
-  g_homeStart = millis();
-  st[PITCH]->enableOutputs();
-  setSpeed(PITCH, cfg.homeFast, cfg.homeFast * 4);
-  if (g_home) {
-    // already on the switch (or the wire is broken): move away first
-    st[PITCH]->move(-dir * toSteps(PITCH, cfg.homeBackoff * 3));
-    g_hp = HP::Clear;
-  } else {
-    st[PITCH]->move(dir * toSteps(PITCH, cfg.homeTravel));
-    g_hp = HP::Fast;
-  }
-  msg = "homing";
+  g_queueYaw = pitch && yaw;
+  beginAxis(pitch ? PITCH : YAW);
+  msg = pitch && yaw ? "homing pitch, then yaw" : (pitch ? "homing pitch" : "homing yaw");
   return true;
 }
 
@@ -421,6 +491,7 @@ bool zeroYaw(String& msg) {
     return false;
   }
   st[YAW]->setCurrentPosition(0);
+  g_yawHomed = false;  // a hand-set zero, not the sensor's
   msg = "yaw zeroed";
   return true;
 }
@@ -428,6 +499,7 @@ bool zeroYaw(String& msg) {
 void stop() {
   if (g_hp != HP::None) {
     g_hp = HP::None;
+    g_queueYaw = false;
     g_lastError = "homing cancelled";
   }
   st[YAW]->stopMove();
@@ -444,6 +516,8 @@ void estop(const String& reason) {
   digitalWrite(pins::PITCH_EN, HIGH);
   g_hp = HP::None;
   g_homed = false;  // pitch may have dropped with the driver off
+  g_yawHomed = false;
+  g_queueYaw = false;
   if (!g_estop) Serial.println("E-STOP: " + reason);
   g_estop = true;
   g_estopReason = reason;
@@ -521,6 +595,8 @@ void settingsChanged(const String& key) {
     axisCfg[YAW] = newYaw;
     st[YAW]->setCurrentPosition(toSteps(YAW, y));
   }
+  if (key == "yaw_invert" || key == "yaw_home_deg" || key == "yaw_home_dir" || key == "yaw_home" || key == "*")
+    g_yawHomed = false;
   if (gearing || key == "pitch_invert" || key == "*") {
     axisCfg[PITCH] = newPitch;
     if (g_homed) {

@@ -1,5 +1,5 @@
 // Motion: two steppers (FastAccelStepper), TMC2209 setup and health over
-// UART, pitch homing, soft limits and the E-stop latch. All calls are
+// UART, homing (pitch, and yaw if fitted), soft limits and the E-stop latch. All calls are
 // non-blocking; motion::loop() must run often (every few ms).
 #pragma once
 
@@ -34,13 +34,16 @@ float pitchDeg();
 float yawTargetDeg();
 float pitchTargetDeg();
 bool moving();
-bool homed();
+bool homed();      // pitch homed
+bool yawHomed();   // yaw homed on its sensor
+bool allHomed();   // pitch, and yaw too if a yaw home sensor is fitted
 bool homing();
 const char* homingPhase();
 bool estopped();
 const String& estopReason();
 const String& lastError();  // last homing / safety message
 bool homeSwitch();          // true = triggered (or wire broken)
+bool yawHomeSwitch();
 bool estopButtonOpen();
 
 // Moves. Return false and fill msg if refused (E-stop, not homed, driver
@@ -48,7 +51,7 @@ bool estopButtonOpen();
 bool jog(Axis axis, float deg, String& msg);
 bool gotoAngles(bool hasYaw, float yaw, bool hasPitch, float pitch, String& msg);
 bool moveTo(float yaw, float pitch, const Speeds& s, String& msg);
-bool startHoming(String& msg);
+bool startHoming(String& msg, bool pitch = true, bool yaw = true);  // pitch first, then yaw (if fitted)
 bool zeroYaw(String& msg);
 void stop();  // controlled stop with deceleration (also cancels homing)
 void estop(const String& reason);

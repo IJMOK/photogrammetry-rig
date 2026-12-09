@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #define FW_NAME "ScanRig"
-#define FW_VERSION "0.1.0"
+#define FW_VERSION "0.2.0"
 #define HOSTNAME "scanrig"
 
 namespace pins {
@@ -20,7 +20,8 @@ constexpr int PITCH_STEP = 32;
 constexpr int PITCH_DIR = 33;
 constexpr int PITCH_EN = 13;  // active low, 10k pull-up
 
-constexpr int HOME = 19;   // INPUT_PULLUP, NC switch to GND: open (HIGH) = triggered
+constexpr int HOME = 19;   // pitch home, INPUT_PULLUP: KW11-3Z NC (HIGH = triggered) or A3144 (LOW)
+constexpr int YAW_HOME = 21;  // yaw home (optional), same choice of sensor
 constexpr int ESTOP = 18;  // INPUT_PULLUP, NC button to GND: open (HIGH) = stop
 constexpr int LED = 23;
 }  // namespace pins

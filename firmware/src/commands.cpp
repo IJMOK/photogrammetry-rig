@@ -79,7 +79,9 @@ bool run(JsonVariantConst req, JsonObject resp) {
   // --- motion ---
   if (cmd == "home") {
     if (scan::active()) return reply(resp, false, "not while a scan is running");
-    ok = motion::startHoming(msg);
+    String ax = req["axis"] | "all";
+    bool p = ax != "yaw" && ax != "y", y = ax != "pitch" && ax != "p";
+    ok = motion::startHoming(msg, p, y);
     return reply(resp, ok, msg);
   }
   if (cmd == "jog") {
@@ -217,6 +219,9 @@ void statusJson(JsonObject o) {
   o["estop_reason"] = motion::estopReason();
   o["error"] = motion::lastError();
   o["homed"] = motion::homed();
+  o["yaw_homed"] = motion::yawHomed();
+  o["all_homed"] = motion::allHomed();
+  o["yaw_home"] = cfg.yawHome;
   o["homing"] = motion::homingPhase();
   o["moving"] = motion::moving();
   o["yaw"] = serialized(String(motion::yawDeg(), 2));
@@ -224,6 +229,7 @@ void statusJson(JsonObject o) {
   o["yaw_target"] = serialized(String(motion::yawTargetDeg(), 2));
   o["pitch_target"] = serialized(String(motion::pitchTargetDeg(), 2));
   o["home_switch"] = motion::homeSwitch();
+  o["yaw_home_switch"] = motion::yawHomeSwitch();
   o["estop_button"] = cfg.estopButton ? motion::estopButtonOpen() : false;
   o["pitch_min"] = cfg.pitchMin;
   o["pitch_max"] = cfg.pitchMax;
