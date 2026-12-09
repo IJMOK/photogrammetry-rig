@@ -200,19 +200,15 @@ Park at 0,0 (the scan does this), power off, lift by the hand holds, and hang it
    - the polariser (clip per phone, or a universal arm).
 8. Optional coded targets in the platter inlay.
 
-## Questions
+## Decisions (Rob, 9 Dec)
 
-1. **Processing:**
-   - happy with COLMAP + OpenMVS on this PC as the default?
-   - or would you rather test RealityScan first, or consider a newer GPU?
-2. **Coded targets in the platter inlay:** worth it? They pick the software,
-   since each package reads its own target type.
-3. **Polariser for any phone:**
-   - per-phone clip (current);
-   - universal arm off the spine;
-   - or both?
-4. **Software dependencies:** `scan.py` is standard library only. The checks,
-   contact sheets and processing need Pillow, numpy, OpenCV and trimesh in a
-   venv. OK?
-5. **Phones to plan for** besides the 8a (bare and cased): any particular ones,
-   or just a range, roughly 140–170 mm long and 7–12 mm thick?
+1. Processing: **COLMAP + OpenMVS on the CPU** (this PC), scripted by `tools/process.py` with the rig's pose priors.
+2. **Coded targets** in the platter's white inlay: ArUco/AprilTag type, to suit the COLMAP route.
+3. Polariser: **both**, the per-phone clip (from the profile) and a universal arm off the spine.
+4. Cradle for **a range of phones**: about 140-170 long, 64-80 wide, 7-12 thick (cased or bare).
+5. Homing: **both options on both axes** (KW11-3Z or A3144).
+6. Cradle arms **redrawn to print lying down**.
+7. The rig runs on the **garage workbench**; the PC drives it over Wi-Fi.
+8. Tools beyond `scan.py` use Pillow/numpy/OpenCV/trimesh in a venv (`scan.py` stays standard library).
+
+Build order: homing, arms, electronics box (jack/switch/E-stop), yaw cable route, setting aids, any-phone cradle + universal polariser, coded targets, then the software (doctor/plan/preview/calibrate, process.py, report).
