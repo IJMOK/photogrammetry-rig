@@ -1,7 +1,7 @@
 id,part,module,qty,material,bought_hardware,notes
-P01,yaw_housing,turntable,1,PETG,"yaw NEMA17: 4x M3x10 (slotted for mesh); M8x45 axle + nyloc + 2 washers; 4x insert (arm bosses)",stands alone on the table for yaw-only scans
+P01,yaw_housing,turntable,1,PETG,"yaw NEMA17: 4x M3x10 (slotted for mesh); M8x45 axle + nyloc + 2 washers","stands alone on the table for yaw-only scans; arm bosses are M3 clearance (heads inside, inserts in the arms); deck pocket for the yaw A3144 (P43); 2 countersunk holes in the -X wall for yaw_switch_mount (P41)"
 P02,yaw_pinion,turntable,1,PETG,"1x M3x4 grub + 1x M3 nut",15T herringbone on the D-shaft
-P03,platter_hub_gear,turntable,1,PETG,"2x 608; 3x insert",60T herringbone + bearing hub
+P03,platter_hub_gear,turntable,1,PETG,"2x 608; 3x insert; 6x3 magnet (yaw hall option only)","60T herringbone + bearing hub; magnet pocket underneath at r30 / 300 deg (hall) and a fin with a ramped lobe at 245 deg (KW11-3Z): both are always printed"
 P04,platter_disc + platter_inlay,turntable,1,PLA/PETG black + white (AMS),"3x M3x10 (through socket_boss)",140 mm flat disc printed face down; pattern = 0.2 mm white inlay; white first in the filament order
 P05,platter_disc_250 + platter_inlay_250,turntable,1,PLA/PETG black + white (AMS),"3x M3x10 (through socket_boss)",alternative 250 mm (fills the bed); camera >= 175 mm away
 P37,socket_boss,turntable,1,PETG,,bayonet socket + flange clamping either disc to the hub; spigot centres the disc
@@ -10,15 +10,15 @@ P07,holder_cup,holders,1,PETG/PLA,,Blu-Tack cup
 P08,holder_collet_3/5/8,holders,3,PETG,,round shanks: nominal -0.5..+0.2
 P09,collet_collar,holders,1,PETG,"1x M3x16 + 1x M3 nut",fits all three collets
 P10,holder_clamp,holders,1,PETG,,flexure tweezer clamp (PETG: PLA would crack)
-P11,cradle_arm_r / _l,pitch,2,PETG,"2x M3x12 each into the housing inserts; M8 nut captive in the leg",clear the 250 disc
+P11,cradle_arm_r / _l,pitch,2,PETG,"2x insert each (root pad); 2x M3x14 each from inside the housing; M8 nut captive in the leg; 6x3 magnet in the _l leg (pitch hall option only)","C-channel beam, prints lying on its flat side; clear the 250 disc; both legs have the magnet pocket, only _l (idle side, -X) is used"
 P12,upright_drive,pitch,1,PETG,"2x 608; 4x insert (ring bolts); 4x wood screw 4x20 csk",
-P13,upright_idle,pitch,1,PETG,"2x 608; 2x insert (switch); 4x wood screw 4x20 csk; M8x35 + washer (pivot)",KW11-3Z bracket
+P13,upright_idle,pitch,1,PETG,"2x 608; 2x insert (switch); 4x wood screw 4x20 csk; M8x35 + washer (pivot)",home bracket: takes the KW11-3Z (P19) or hall_home_pitch (P40)
 P14,pl_sun,pitch,1,PETG,"1x M3x4 grub + 1x M3 nut",12T
 P15,pl_planet,pitch,3,PETG,,18T on printed pins
 P16,pl_carrier,pitch,1,PETG,"M8x35 head captive (output shaft) + washer",
 P17,pl_carrier_cap,pitch,1,PETG,"3x M3x10 self-tapped into the pins",
 P18,pl_ring_a / pl_ring_b,pitch,2,PETG,"4x M3x40 through both into the upright; pitch NEMA17: 4x M3x8",48T ring split at the herringbone apex
-P19,KW11-3Z home switch,pitch,1,bought,"2x M3x16 into the bracket inserts",arm leg presses the roller at pitch ~88-90
+P19,KW11-3Z home switch,pitch,1 (option),bought,"2x M3x16 into the bracket inserts","choose one per axis: this or P40; arm leg presses the roller at pitch ~88-90"
 P20,camera_rail,camera,1,PETG,"4x wood screw 4x20 csk",prints on the bed diagonal
 P21,camera_carriage,camera,1,PETG,"M4x16 + M4 nut in the rail channel; knob; 2x M3x10 to the column",
 P22,camera_column,camera,1,PETG,"2x insert",200 mm
@@ -30,11 +30,19 @@ P27,cradle_spine,cradle,1,PETG,,Arca dovetail underneath; T-channel
 P28,cradle_jaw + cradle_jaw_spring,cradle,2,PETG,"2x M4x16 + nut + knob","bare Pixel 8a (buttons edge up): fixed jaw + one-piece spring jaw (printed zigzag flexure + anchor); phone drops in from the top; USB-C slot open at the top"
 P38,cradle_portrait,cradle,1,PETG,"2x insert (spine end); 2x M3x10",second Arca plate for portrait
 P29,pol_clip / pol_ring / pol_retainer,cradle,1 set,PETG black,"film disc 20 mm",clips over the phone's top edge; rotating linear film over the main lens
-P39,cradle_jaw_cased + cradle_jaw_spring_cased + pol_clip_cased,cradle,optional,PETG,,the same jaws and clip for the cased 8a (phone_alt); same spine, ring and retainer
+P39,cradle_jaw_cased + cradle_jaw_spring_cased + pol_clip_cased,cradle,optional,PETG,,"the same jaws and clip for the cased 8a (phone_alt); same spine, ring and retainer"
 P30,light_foot,lights,2,PETG,"4x wood screw 4x20 csk; 1x insert + M3x10 thumbscrew",pan + height
 P31,light_post,lights,2,PETG,"M4x25 + nut + knob",
 P32,light_plate,lights,2,PETG,"1/4-20 x 3/8 socket cap into the VL49 foot",
 P33,polariser_sleeve + bezel,lights,2 sets,PETG/PLA black,"film ~76 x 62",
 P34,base board,base,1,12 mm ply (routed),"2x 6 mm dowel (flip); stick-on feet",PrintNC 5 mm end mill: locating pockets + cable channels; tools/gen_base.py
-P35,ebox_tray + ebox_lid,electronics,1 set,PETG,"8x insert; 4x M3x8 board + 4x M3x8 lid; 2x wood screw",from electronics/pcb/outline.json
+P35,ebox_tray + ebox_lid,electronics,1 set,PETG,"8x insert; 4x M3x8 board + 4x M3x8 lid; 2x wood screw; jack (P45) + rocker (P46) in the -Y wall, E-stop (P47) in the lid","from electronics/pcb/outline.json; power bay on -Y (box 122.8 x 103.8, was 77.8 deep); labels 12V / O/I / STOP debossed 0.4"
+P45,DC-022 5.5x2.1 panel jack,electronics,1,bought,"its nut (14 AF) inside the tray wall","M11 thread with a flat: 11.2 D-hole, flat at the top; file the flat off if yours is round; wire centre pin = +12 V to the rocker"
+P46,KCD1 rocker switch (21x15 bezel),electronics,1,bought,"snaps in from outside","19.2 x 13.0 hole, wall thinned to 1.8 inside; 3 A blade fuse stays in the 12 V lead; between jack + and J1 +12V"
+P47,16 mm latching mushroom E-stop (NC),electronics,1,bought,"its nut under the lid boss","16.2 hole in the lid over the power bay; ~19 mm block below the 4 mm panel; NC contacts to J5 (IO18 / GND) with a 2-pin Dupont lead"
 P36,coupon_* + coupon_bay_test,coupon,1 set,PETG,,tolerance coupon (done 7 Dec) + bayonet v2 test strip
+P40,hall_home_pitch,pitch,1 (option),PETG,"2x M3x16 into the idle upright's switch inserts; A3144 (P43); 6x3 magnet (P44) in cradle_arm_l","choose one per axis: A3144 carrier in place of the KW11-3Z (P19); sensor face down over a 0.4 mm skin; print as modelled"
+P41,yaw_switch_mount,turntable,1 (option),PETG,"2x insert; 2x M3x8 countersunk from inside the housing; KW11-3Z (P42) on 2x M3x16 + 2x M3 nut (radial slots, nut traps underneath)","choose one per axis: yaw home by microswitch (else A3144 in the deck); fit before the yaw motor"
+P42,KW11-3Z yaw home switch,turntable,1 (option),bought,"on yaw_switch_mount (P41)","choose one per axis: this or the yaw A3144 + magnet; the gear's fin lobe presses the roller; wire COM + NC to J7"
+P43,A3144 hall sensor,pitch + turntable,0-2 (option),bought,,"choose one per axis: pitch face down in hall_home_pitch (J4); yaw face up in the yaw_housing deck pocket (J7); switches on a SOUTH pole at the branded face"
+P44,6x3 mm magnet,pitch + turntable,0-2 (option),bought,"drop of CA or epoxy","one per hall: cradle_arm_l leg (pitch), platter_hub_gear underside (yaw); south pole towards the sensor, test before gluing"

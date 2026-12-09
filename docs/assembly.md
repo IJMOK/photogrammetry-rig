@@ -9,23 +9,44 @@ face, until they sit 0.2 mm below flush. Let them cool before loading them.
 
 ## 1. Turntable (yaw)
 
-1. Fit 4 inserts in the housing's side bosses (two each side). They are for
-   the cradle arms.
-2. Press the two 608s into the hub gear from below until they stop on the lip.
-3. Fit 3 inserts in the hub flange.
-4. Fit the pinion to the yaw motor's D-shaft: M3 nut in the collar trap, M3×4
+The housing's side bosses are plain M3 clearance holes now (9 Dec): the
+inserts are in the cradle arms, and the screws go in from inside the housing.
+
+Yaw home: choose the **hall** (A3144 in the deck, magnet in the gear) or the
+**microswitch** (KW11-3Z on `yaw_switch_mount`, pressed by the gear's fin).
+The gear has the magnet pocket and the fin either way. See
+[5. Home sensors](#5-home-sensors) for polarity and wiring.
+
+1. **Microswitch only:** fit 2 inserts in `yaw_switch_mount`'s wall plate.
+   Hold the plate against the outside of the housing's −X wall and fix it
+   with 2× M3×8 countersunk from inside; the heads sit flush. Do this
+   **before the yaw motor goes in**: the motor covers the screw heads.
+2. **Hall only:** bend the A3144's legs down 90°, close to the body. Lay it
+   **face up** (branded face) in the deck pocket, legs down through the slot
+   into the housing. Glue the magnet into the pocket under the hub gear
+   (polarity: see section 5).
+3. Press the two 608s into the hub gear from below until they stop on the lip.
+4. Fit 3 inserts in the hub flange.
+5. Fit the pinion to the yaw motor's D-shaft: M3 nut in the collar trap, M3×4
    grub onto the flat. Leave about 1 mm between the pinion and the motor face.
-5. Fix the motor under the deck: 4× M3×10 through the slots, finger tight.
-6. Put the M8×45 bolt head-up through the hub's bearings. Add a washer, then
+6. Fix the motor under the deck: 4× M3×10 through the slots, finger tight.
+7. Put the M8×45 bolt head-up through the hub's bearings. Add a washer, then
    the deck and the axle boss, then a nyloc underneath. Tighten until the hub
    turns freely with no rock.
-7. Slide the motor along its slots until the gears mesh with a hair of
+8. Slide the motor along its slots until the gears mesh with a hair of
    backlash. Tighten the 4 screws, then turn the platter by hand through a
    full turn: it should be smooth everywhere.
-8. Disc: 3× M3×8 through the disc into the hub inserts.
-9. Holder: insert + M3×10 thumbscrew; the hex key goes in and the screw
-   holds it. Push the plug into the disc socket and twist about 45° until it
-   clicks.
+9. **Microswitch only:** M3 nuts into the two traps under the mount's
+   platform. Lay the KW11-3Z on the platform, roller towards the axis, and
+   fix it with 2× M3×16 down through the switch and the radial slots into the
+   nuts. Slide it along the slots until the fin's lobe **just presses** the
+   roller, then tighten. Turn the gear by hand through a full turn: it should
+   click at the lobe and be clear everywhere else. Do this before the disc
+   goes on: the disc covers the switch.
+10. Disc: 3× M3×10 through `socket_boss` and the disc into the hub inserts.
+11. Holder: insert + M3×10 thumbscrew; the hex key goes in and the screw
+    holds it. Push the plug into the disc socket and twist about 45° until it
+    clicks.
 
 For yaw-only scans, the housing stands on the table on its own.
 
@@ -84,6 +105,10 @@ Order matters: build the gearbox on the upright before the cradle goes in.
 2. **Uprights.** Press two 608s into each upright, one from each face; they
    stop on the middle lip. Fit 4 inserts in the drive upright's outer face
    (ring bolts) and 2 in the idle upright's switch bracket.
+   **Arms:** 2 inserts in each arm's root pad (the face that meets the
+   housing). For the pitch hall, glue the magnet into the pocket in
+   `cradle_arm_l`'s leg (the idle side; `_r` has the same pocket, unused),
+   polarity tested first (section 5).
 3. **Drive side.** The pivot bolt's head is captive in the carrier, and its
    nut is captive in the arm. So the arm is screwed onto the bolt while the
    carrier can still be held: before the planets, ring half B and the motor.
@@ -110,28 +135,86 @@ Order matters: build the gearbox on the upright before the cradle goes in.
    M8×35 + washer from the outside through the idle upright's bearings, and
    tighten it into the arm while you hold the arm.
 5. **Join.** Stand the turntable between the two uprights (the uprights are
-   still loose) and bolt each arm to the housing's side bosses with
-   2× M3×12. The arms' root pads leave the screw heads reachable from
-   outside.
+   still loose) and bolt each arm to the housing with 2× M3×14 from
+   **inside** the housing, through the side bosses into the arm's inserts.
+   Reach in from the open underside with a short hex key.
 6. **Base.** With the cradle level, screw both uprights to the board
    (4 wood screws each). Check the cradle swings freely by hand from −45° to
    +90° before powering anything.
-7. **Home switch.** Screw the KW11-3Z to the idle upright's bracket (2× M3×16
-   into the inserts), roller hanging down. Tilt the cradle to +90° (platter
-   facing the camera). The arm's top edge should just press the roller.
-   Bend the lever if it doesn't. Wire COM + NC to the board's HOME input.
+7. **Home (choose one).**
+   - **Microswitch:** screw the KW11-3Z to the idle upright's bracket
+     (2× M3×16 into the inserts), roller hanging down. Tilt the cradle to
+     +90° (platter facing the camera). The idle arm's leg face should just
+     press the roller. Bend the lever if it doesn't. Wire COM + NC to J4.
+   - **Hall:** the A3144 goes **face down** (branded face) in
+     `hall_home_pitch`'s shaft, on the 0.4 mm skin, legs bent 90° up out of
+     the top; the solder joints sit in the pocket at the top. Screw the
+     carrier to the bracket with 2× M3×16 into the inserts. At +90° its
+     underside clears the leg face (and magnet) by about 1.5 mm.
 
-## 5. Lights
+## 5. Home sensors
+
+Choose one per axis: KW11-3Z microswitch or A3144 hall + 6×3 mm magnet.
+
+**Magnet polarity.** The A3144 switches on only when a **south** pole faces
+its branded face (the bevelled one with the marking). Test before gluing:
+power the sensor and hold the magnet over it, then flip the magnet and try
+again. Either plug it into the board and watch `status` (`home_switch` for
+pitch, `yaw_home_switch` for yaw, with the hall settings below), or on the
+bench put 5 V on VCC, GND on GND and an LED + 1 kΩ from 5 V to OUT: the LED
+lights on the south pole. (A meter alone reads nothing: OUT is open
+collector.) Mark the face that works, then glue the magnet in that way up
+with a drop of CA or epoxy, flush with the surface.
+
+**Wiring.** A3144 pins, branded face towards you, legs down: VCC, GND, OUT.
+That isn't the header order, so make up the lead rather than plugging
+straight in:
+
+| Axis | Header | Pins (left to right) | Hall | KW11-3Z |
+|---|---|---|---|---|
+| Pitch | J4 | GND, IO19, 5V | OUT → IO19, VCC → 5V, GND → GND | COM + NC to IO19 + GND, 5V unused |
+| Yaw | J7 | GND, IO21, 5V | OUT → IO21, VCC → 5V, GND → GND | COM + NC to IO21 + GND, 5V unused |
+
+**Firmware settings** (`set <name> <value>`, see [firmware.md](firmware.md)):
+
+| Setting | Hall | KW11-3Z (NC) |
+|---|---|---|
+| `home_high_trig` (pitch) | 0 | 1 (default) |
+| `yaw_home` | 1 | 1 |
+| `yaw_home_high` | 0 | 1 |
+
+Leave `yaw_home` at 0 if yaw has no home sensor.
+
+## 6. Lights
 
 Screw the feet down at about ±45° on the camera side, about 220 mm from the
 yaw axis. Post into the foot, with the thumbscrew locking height and pan.
 Plate onto the post's teeth: M4×25 + nut + knob. Light onto the plate:
 1/4"-20 × 3/8" from below. Film frame over the front.
 
-## 6. First power-up
+## Electronics box
+
+The power panel is on the box's −Y wall (the side away from the camera), in a
+bay in front of the board; the E-stop is in the lid over that bay.
+
+1. **Board:** 4 inserts in the bosses, board copper side down, 4× M3×8.
+   4 inserts in the corner posts for the lid.
+2. **Jack** (`12V`): from outside, flat on the thread at the top; nut inside.
+   **Rocker** (`O/I`): snap it in from outside (the wall is thinned to 1.8 mm
+   inside for its clips).
+3. **12 V:** jack centre pin (+) → rocker → J1 +12V (top pin); jack sleeve →
+   J1 GND. Run the pair along the bay and up the gap left of the board into
+   J1's wire entries. Keep the 3 A blade fuse in the PSU lead.
+4. **E-stop** (`STOP`): through the lid from the top, nut on the boss
+   underneath. Its NC contacts → J5 (IO18, GND) with a 2-pin Dupont lead,
+   over the ESP32 under the lid. Pressed (or a broken wire) = stop.
+5. Motor leads out through the left slot, USB on the right, sensor leads
+   through the top-edge slot. Lid on with 4× M3×8.
+
+## 7. First power-up
 
 See [wiring.md](wiring.md) and [firmware.md](firmware.md). Check 12 V
 polarity and the 5 V buck output before the ESP32 goes in. Then:
 - jog yaw;
-- home pitch with a hand near the switch;
+- home pitch with a hand near the switch (and yaw, if `yaw_home` is on);
 - run the `quick` profile with the phone paired.

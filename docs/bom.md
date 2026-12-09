@@ -51,6 +51,18 @@ project, cut with V-bits.
 The home switch is a **KW11-3Z** (about 28×16×10 mm, 2× Ø3 holes ~22 mm
 apart), not a KW10: the mount is drawn for it.
 
+**Home sensors: choose one per axis (9 Dec 2026).** Each axis can home on a
+KW11-3Z microswitch or on an A3144 hall sensor over a 6×3 mm magnet. The
+packs above cover any mix (10 switches, 10 halls, a pack of magnets).
+
+| Axis | Microswitch option | Hall option |
+|---|---|---|
+| Pitch (J4) | KW11-3Z on the idle upright, 2× M3×16 into its inserts | `hall_home_pitch` carrier in the same place (2× M3×16) + A3144 + magnet in `cradle_arm_l`'s leg |
+| Yaw (J7) | `yaw_switch_mount` (2 inserts, 2× M3×8 countersunk) + KW11-3Z on 2× M3×16 + 2× M3 nut | A3144 in the housing deck + magnet in the hub gear's underside |
+
+The gear's fin and both magnet pockets are always printed, so you can change
+your mind later without a reprint (apart from the two small printed parts).
+
 ### Still to order
 
 Nothing: everything required is ordered or in hand (7 Dec 2026). In hand:
@@ -129,20 +141,25 @@ textured platter. Grams per part come from Bambu Studio once the CAD exists.
   - 37 mm CPL: a linear film disc in a printed rotating holder over the Pixel lens does the same cross-polarisation;
   - spring assortment: printed PETG flexures in the spring clamp and the generic cradle.
 
-## Hardware count from the finished CAD (7 Dec 2026, evening)
+## Hardware count from the CAD (9 Dec 2026)
 
-Counted from [`cad/parts.csv`](../cad/parts.csv) after the camera post, pitch
-stage, holders, lights and cradle were drawn. **Check these against stock**,
-especially the M4 bolts (8 now, the first list said 6) and the M8 lengths.
+Recounted from [`cad/parts.csv`](../cad/parts.csv) after the 9 Dec changes:
+the arm inserts moved from the housing into the arms, the home sensor options
+were added, and the stale disc and polariser-arm screws were corrected (the
+disc screws are M3×10 through `socket_boss`; cradle v2 has no screwed
+polariser arm). **Check these against stock**, especially the M4 bolts and
+the M8 lengths. "Yaw switch" lines apply only if yaw homes on the KW11-3Z.
 
 | Item | Qty | Where |
 |---|---|---|
-| M3 heat-set inserts | 20 (+4 electronics box) | housing 4, hub 3, hex holder 1, column 2, drive upright 4, idle upright 2, light feet 2, cradle jaw 2 |
+| M3 heat-set inserts | 20 (+2 yaw switch, +8 electronics box) | cradle arms 4 (2 each), hub 3, hex holder 1, column 2, drive upright 4, idle upright 2, light feet 2, cradle portrait 2; yaw switch mount 2 |
 | M3×4 grub + M3 nut | 2 + 2 | yaw pinion, sun gear |
-| M3×8 socket cap | 9 (+4 box) | disc 3, pitch motor 4, polariser arm 2 |
-| M3×10 | 12 | yaw motor 4, hex thumbscrew 1, column 2, carrier cap 3 (self-tapped), light thumbscrews 2 |
-| M3×12 | 4 | cradle arms to the housing |
-| M3×16 + M3 nut | 3 + 1 | collet collar 1 (+ nut), KW11-3Z 2 |
+| M3×8 socket cap | 4 (+8 box) | pitch motor 4 |
+| M3×8 countersunk | 2 (yaw switch) | `yaw_switch_mount` through the housing's −X wall |
+| M3×10 | 17 | yaw motor 4, disc 3, hex thumbscrew 1, column 2, carrier cap 3 (self-tapped), light thumbscrews 2, cradle portrait 2 |
+| M3×14 | 4 | housing to the cradle arms (from inside the housing; ~5.6 mm into the insert, M3×16 would bottom out) |
+| M3×16 + M3 nut | 3 + 1 (+2 + 2 yaw switch) | collet collar 1 (+ nut), pitch home 2 (KW11-3Z or `hall_home_pitch`); yaw KW11-3Z 2 + 2 nuts |
+| Home sensing, per axis | 1 KW11-3Z, or 1 A3144 + 1 magnet 6×3 | pitch and yaw; see "Home sensors" above |
 | M3×40 | 4 | gearbox ring halves into the drive upright |
 | **M4 socket cap + nut** | **8 + 8** | ×16: carriage lock, 2 cradle jaws; ×20: head height lock; ×25: head tilt, 2 light tilts; ×40: Arca jaw |
 | M8 bolts | 1× M8×45, 2× M8×35 | yaw axle; two pitch pivots (35–40 fine) |

@@ -19,6 +19,8 @@ Parts:
   platter_disc     140 flat disc printed face down, pattern pockets 0.2 deep
   platter_inlay    the pattern itself (AMS white, first layer)
   holder_hex_key   bayonet plug + column with a 5 mm hex socket and M3 thumbscrew
+  yaw_switch_mount KW11-3Z bracket on the -X wall (yaw home switch; the alternative is
+                   the A3144 in the deck under the gear's magnet)
 """
 import math
 
@@ -87,7 +89,7 @@ def yaw_housing(P):
     pads = []
     for sx in (-1, 1):
         for y in (5.0, -25.0):
-            b = Part.makeCylinder(4.5, 8.0, V(sx * (P.housing_hw - w), y, -22.0), V(-sx, 0, 0))
+            b = Part.makeCylinder(4.5, 6.0, V(sx * (P.housing_hw - w), y, -22.0), V(-sx, 0, 0))   # screw heads inside (inserts in the arms)
             pads.append((sx, y))
             s = s.fuse(b)
     cuts = [cyl(P.m8_clear, 30.0, 0, 0, -P.deck_t - 12.0)]
@@ -98,8 +100,16 @@ def yaw_housing(P):
         for sy in (-1, 1):
             cuts.append(_slot(P.m3_clear, 2.0, P.deck_t + 2, sx * hb, my + sy * hb, -P.deck_t - 1))
     for sx, y in pads:
-        cuts.append(Part.makeCylinder(P.insert_d / 2.0, P.insert_l + 1.0,
+        cuts.append(Part.makeCylinder(P.m3_clear / 2.0, w + 6.0 + 1.0,
                                       V(sx * (P.housing_hw + 0.01), y, -22.0), V(-sx, 0, 0)))
+    # yaw home A3144 (TO-92S) face up in the deck under the gear's magnet; legs bent down through a slot
+    hx, hy = yaw_mag_xy()
+    cuts.append(Part.makeBox(4.3, 3.3, 1.8 + 0.01, V(hx - 2.15, hy - 1.65, -1.8)))
+    cuts.append(Part.makeBox(4.3, 1.2, P.deck_t + 1, V(hx - 2.15, hy - 1.65 - 0.6, -P.deck_t - 0.5)))
+    # yaw switch bracket: 2x M3 countersunk through the -X wall (heads flush inside)
+    for y, z in YS_SCREW_YZ:
+        cuts.append(Part.makeCylinder(P.m3_clear / 2.0, w + 2, V(-P.housing_hw - 1, y, z), V(1, 0, 0)))
+        cuts.append(Part.makeCone(1.7, 3.3, 1.65, V(-P.housing_hw + w - 1.65 + 0.01, y, z), V(1, 0, 0)))
     # cable slot in the back wall, open at the bottom edge
     cuts.append(Part.makeBox(16.0, w + 2, 12.0, V(-8.0, y0 - 1, zb - 1)))
     for c in cuts:
@@ -123,6 +133,94 @@ def yaw_pinion(P):
 
 
 WEB_T = 3.0             # gear web thickness between rim and hub
+YAW_MAG_R, YAW_MAG_DEG = 30.0, 300.0     # yaw home magnet (6x3) under the web, between two windows, over the deck
+MAG_D, MAG_H = 6.3, 3.2
+
+
+def yaw_mag_xy():
+    a = math.radians(YAW_MAG_DEG)
+    return YAW_MAG_R * math.cos(a), YAW_MAG_R * math.sin(a)
+
+
+# ---- yaw home microswitch (alternative to the hall): a KW11-3Z lying flat under
+# the platter's edge, outside the housing's -X wall, roller facing the axis. A fin
+# on the gear (between two web windows) has a ramped tip that pushes the roller
+# outwards as it passes, either way round.
+# Local frame for the switch: s = along the tangent, -r = local Y, z absolute;
+# turned by YS_DEG + 90 about Z into place.
+YS_DEG = 245.0                       # where the switch sits (and the fin is drawn: yaw 0 = home)
+YS_RIN = 54.0                        # switch body inner edge from the yaw axis
+YS_S1 = 3.0                          # body's roller end along the tangent
+YS_ZB = 16.2                         # switch body bottom (abs z): roller level with the fin tip
+KW_L, KW_H, KW_T, KW_HOLES = 27.8, 15.9, 10.3, 22.2
+KW_HOLE_IN = 5.15                    # hole line in from the body edge opposite the lever
+FIN_R1, FIN_R2 = 44.0, 53.0          # fin tip from / to (roller pushed out to ~53)
+FIN_Z0, FIN_Z1 = 18.0, 21.5          # fin tip, gear-local z (abs = + yaw_gap)
+YS_PLATE_Y = (-70.0, -46.0)          # bracket plate on the -X wall
+YS_PLATE_T = 7.0
+YS_SCREW_YZ = ((-52.0, -8.0), (-64.0, -8.0))   # 2x M3 csk through the wall into inserts
+
+
+def _ys_place(shape):
+    shape.rotate(V(0, 0, 0), V(0, 0, 1), YS_DEG + 90.0)
+    return shape
+
+
+def _ys_holes_local():
+    s0 = YS_S1 - KW_L
+    y = -(YS_RIN + KW_H - KW_HOLE_IN)
+    return [(YS_S1 - (KW_L - KW_HOLES) / 2.0, y), (s0 + (KW_L - KW_HOLES) / 2.0, y)]
+
+
+def _fin(P):
+    """Fin + ramped tip along +X (gear-local), to be turned to YS_DEG."""
+    w = 2.5
+    # inside the rim's solid band up to the rim top (the pinion's teeth reach r 43.6 there), then out to FIN_R1
+    wall = Part.makeBox(40.0 - 19.0, 2 * w, FIN_Z1 - WEB_T, V(19.0, -w, WEB_T))
+    wall = wall.fuse(Part.makeBox(FIN_R1 - 39.0, 2 * w, FIN_Z1 - P.yaw_w - 1.5, V(39.0, -w, P.yaw_w + 1.5)))   # 1.5 over the pinion teeth
+    zt0 = FIN_Z0 - (FIN_R2 - 4.0 - FIN_R1)          # 45 deg underside starts here at FIN_R1
+    pts = [(FIN_R1, -8.0), (FIN_R2 - 4.0, -8.0), (FIN_R2, -2.0), (FIN_R2, 2.0), (FIN_R2 - 4.0, 8.0), (FIN_R1, 8.0)]
+    lobe = Part.Face(Part.makePolygon([V(x, y, zt0) for x, y in pts] + [V(pts[0][0], pts[0][1], zt0)])).extrude(V(0, 0, FIN_Z1 - zt0))
+    # 45 deg sides in Y (no tangential overhang) and in X (no radial overhang)
+    vy = Part.Face(Part.makePolygon([V(FIN_R1 - 1, -w, zt0), V(FIN_R1 - 1, w, zt0), V(FIN_R1 - 1, w + 20, zt0 + 20),
+                                     V(FIN_R1 - 1, -w - 20, zt0 + 20), V(FIN_R1 - 1, -w, zt0)])).extrude(V(FIN_R2 - FIN_R1 + 2, 0, 0))
+    vx = Part.Face(Part.makePolygon([V(FIN_R1 - 0.01, -10, zt0), V(FIN_R1 - 0.01, -10, FIN_Z1 + 1), V(FIN_R2 + 1, -10, FIN_Z1 + 1),
+                                     V(FIN_R2 + 1, -10, FIN_Z0), V(FIN_R2 - 4.0, -10, FIN_Z0), V(FIN_R1 - 0.01, -10, zt0)])).extrude(V(0, 20, 0))
+    tip = lobe.common(vy).common(vx)
+    f = wall.fuse(tip).removeSplitter()
+    f.rotate(V(0, 0, 0), V(0, 0, 1), YS_DEG)
+    return f
+
+
+def yaw_switch_mount(P):
+    """KW11-3Z bracket on the housing's -X wall (2x M3 csk from inside, fitted
+    before the motor). The switch sits on the platform: 2x M3 through radial
+    slots into nuts underneath, slide it to set the roller pressure."""
+    s0 = YS_S1 - KW_L
+    m = 2.0
+    plat = Part.makeBox(KW_L + 2 * m, KW_H + 2 * m, 4.0, V(s0 - m, -(YS_RIN + KW_H + m), YS_ZB - 4.0))
+    for x, y in _ys_holes_local():
+        plat = plat.cut(Part.makeBox(P.m3_clear, P.m3_clear + 6.0, 6.0, V(x - P.m3_clear / 2.0, y - P.m3_clear / 2.0 - 3.0, YS_ZB - 5.0)))
+        plat = plat.cut(Part.makeBox(5.9, 5.9 + 6.0, 2.6, V(x - 2.95, y - 2.95 - 3.0, YS_ZB - 4.01)))   # nut slot
+    plat = _ys_place(plat)
+    x0 = -P.housing_hw
+    plate = Part.makeBox(YS_PLATE_T, YS_PLATE_Y[1] - YS_PLATE_Y[0], YS_ZB - 4.0 + 0.01 + 16.0,
+                         V(x0 - YS_PLATE_T, YS_PLATE_Y[0], -16.0))
+    s = plate.fuse(plat)
+    # web joining the plate top to the platform
+    bb = plat.BoundBox
+    s = s.fuse(Part.makeBox(YS_PLATE_T, YS_PLATE_Y[1] - YS_PLATE_Y[0], 4.0, V(x0 - YS_PLATE_T, YS_PLATE_Y[0], YS_ZB - 4.0)))
+    for y, z in YS_SCREW_YZ:
+        s = s.cut(Part.makeCylinder(P.insert_d / 2.0, P.insert_l + 0.5, V(x0 + 0.01, y, z), V(-1, 0, 0)))
+    return s.removeSplitter()
+
+
+def kw11_yaw(P):
+    s0 = YS_S1 - KW_L
+    body = Part.makeBox(KW_L, KW_H, KW_T, V(s0, -(YS_RIN + KW_H), YS_ZB))
+    roller = Part.makeCylinder(2.4, 4.0, V(YS_S1 - 3.0, -(YS_RIN - 3.5), YS_ZB + KW_T / 2.0 - 2.0))
+    lever = Part.makeBox(KW_L - 4.0, 3.5, 1.0, V(s0 + 2.0, -YS_RIN - 0.01, YS_ZB + KW_T / 2.0 - 0.5))
+    return _ys_place(body.fuse(roller).fuse(lever))
 
 
 def platter_hub_gear(P):
@@ -138,6 +236,8 @@ def platter_hub_gear(P):
         a = math.radians(30 + 60 * i)
         rw = (hub_r + rim_in) / 2.0
         tool = tool.fuse(cyl(rim_in - hub_r - 4.0, P.yaw_w + 2, rw * math.cos(a), rw * math.sin(a), -1))
+    mx, my_ = yaw_mag_xy()
+    tool = tool.fuse(cyl(MAG_D, MAG_H + 1, mx, my_, -1))                          # yaw home magnet, face flush underneath
     g = g.cut(tool.removeSplitter())
 
     hub = cyl(HUB_BODY_D, HUB_H)
@@ -153,7 +253,8 @@ def platter_hub_gear(P):
     hub = hub.cut(cyl(RECESS_D, HUB_H, 0, 0, seat_h))        # leaves a lip over the outer races
     for x, y in bosses:
         hub = hub.cut(cyl(P.insert_d, P.insert_l + 0.01, x, y, HUB_H - P.insert_l))
-    s = g.fuse(hub)
+    mag_boss = cyl(10.0, WEB_T + 1.8, mx, my_, 0).cut(cyl(MAG_D, MAG_H + 1, mx, my_, -1))   # closes the pocket above the web
+    s = g.fuse(hub.fuse(mag_boss).fuse(_fin(P)))
     s.translate(V(0, 0, z0))
     return s.removeSplitter()
 
@@ -341,6 +442,7 @@ PARTS = {
     "platter_disc_250": (lambda P: platter_disc(P, P.platter_max_d), "PLA/PETG black (AMS slot 1)", "fills the bed, FACE DOWN, with platter_inlay_250 in white", (1, 0, 0, 180)),
     "platter_inlay_250": (lambda P: platter_inlay(P, P.platter_max_d), "PLA/PETG white (AMS slot 2)", "part of platter_disc_250", (1, 0, 0, 180)),
     "holder_hex_key": (holder_hex_key, "PETG", "plug down, hex socket up", None),
+    "yaw_switch_mount": (yaw_switch_mount, "PETG", "wall face down (platform standing up); alternative to the deck hall", (0, 1, 0, -90)),
 }
 
 
@@ -360,17 +462,22 @@ def vitamins(P):
     zt = z + 2 * P.b608_w
     out["m8_bolt"] = cyl(13.0, 8.0, 0, 0, zt + 1.6).fuse(cyl(8.0, 45.0, 0, 0, zt + 1.6 - 45.0 + 0.01))
     out["washers"] = cyl(16.0, 1.6, 0, 0, 0).fuse(cyl(16.0, 1.6, 0, 0, zt)).cut(cyl(8.4, 50, 0, 0, -10))
+    out["kw11_yaw"] = kw11_yaw(P)
     return out
 
 
 # meshing gears (checked by tooth profile) and parts that touch by design
 CLASH_SKIP = [("yaw_pinion", "platter_hub_gear"),
+              # at yaw 0 the fin's lobe presses the KW11's roller (home = switch pressed);
+              # the vitamin is drawn with its lever at rest. Clear elsewhere (checked over a turn)
+              ("platter_hub_gear", "vit_kw11_yaw"),
               ("platter_disc", "platter_disc_250"), ("holder_hex_key", "platter_disc_250"),
               ("platter_disc", "platter_inlay"), ("platter_disc_250", "platter_inlay_250"),
               ("platter_disc", "platter_inlay_250"), ("platter_disc_250", "platter_inlay"),
               ("platter_inlay", "platter_inlay_250"), ("socket_boss", "platter_disc_250"),
               ("socket_boss", "platter_inlay_250"), ("holder_hex_key", "platter_inlay_250"),
-              ("platter_hub_gear", "vit_608_1"), ("platter_hub_gear", "vit_608_2")]
+              ("platter_hub_gear", "vit_608_1"), ("platter_hub_gear", "vit_608_2"),
+              ("yaw_switch_mount", "vit_kw11_yaw"), ("yaw_switch_mount", "yaw_housing")]   # bolted together
 
 
 def preview_placements(P):
@@ -394,4 +501,5 @@ SOFTEN = {
     "platter_disc": False, "platter_inlay": False, "platter_disc_250": False, "platter_inlay_250": False,
     "socket_boss": {"protect": _bay_keep(lambda P: _disc_z(P) + SB_FLOOR, 0.5)},
     "holder_hex_key": {"protect": _bay_keep(lambda P: _disc_z(P) + 2.0)},
+    "yaw_switch_mount": {"r_v": 1.5, "r_top": 0.8},
 }

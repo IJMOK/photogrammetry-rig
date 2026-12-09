@@ -6,17 +6,24 @@ orientation, and every plate below is sliced and ready
 (`cad/out/plates/*.gcode.3mf`). The whole rig is about **35 h and 1.2 kg**
 (plus 3h40 / 136 g for the optional 250 mm platter).
 
+**9 Dec CAD changes: re-slice before printing.** `yaw_housing`,
+`platter_hub_gear`, both cradle arms and `upright_idle` changed, so the
+`turntable`, `pitch_arms` and `upright_idle` plates below are out of date. The
+arms now print **lying on their flat side**, C-channel open upwards (they used
+to stand on their bottom). Two new small parts aren't on a plate yet:
+`hall_home_pitch` and `yaw_switch_mount` (see "Home sensor parts" below).
+
 ## Print order
 
 | # | Plate | Why now | Needs first |
 |---|---|---|---|
 | 1 | `bayonet_v2` | test strip with 0.4 / 0.5 / 0.6 detents + the new plug (52 min) | nothing |
-| 2 | `turntable` | yaw stage: with the camera post it already scans (yaw-only) | bayonet result (the disc and hex holder carry the bayonet) |
+| 2 | `turntable` | yaw stage: with the camera post it already scans (yaw-only); add `yaw_switch_mount` if yaw homes on the microswitch | bayonet result (the disc and hex holder carry the bayonet) |
 | 3 | `camera_rail`, `camera_post` | camera side | nothing |
 | 4 | `cradle` | Pixel cradle + polariser disc | **lens measurements** (cad/phones/pixel_8a.json) |
 | 5 | `lights` | VL49 stands + film frames | measure the VL49 (80 × 66 × 30 assumed) |
 | 6 | `holders` | cup, collets, clamp | bayonet result |
-| 7 | `gearbox`, `pitch_arms`, `upright_drive`, `upright_idle` | pitch stage | M8 bolts, base board |
+| 7 | `gearbox`, `pitch_arms`, `upright_drive`, `upright_idle` | pitch stage; add `hall_home_pitch` if pitch homes on the hall | M8 bolts, base board |
 | 8 | `electronics` | box for the milled board (2 h) | board milled |
 | — | `platter_250` | big platter, optional | bayonet result |
 
@@ -61,8 +68,15 @@ Claude (sets `bay_detent`: 0.4 / 0.5 / 0.6).
 Hardware: NEMA17 + 4× M3×10 through the deck slots, M8×45 bolt head-up + 2
 washers + nyloc, 2× 608 pressed into the hub from below, 3× M3 inserts in the
 hub flange + 3× M3×10 socket caps through `socket_boss` and the platter, M3×4 grub + M3 nut in
-the pinion collar, 4× M3 inserts in the housing side bosses (for the cradle
-arms), 1× M3 insert + M3 thumbscrew in the hex-key holder.
+the pinion collar, 1× M3 insert + M3 thumbscrew in the hex-key holder. The
+housing's side bosses take no inserts now: the cradle arms carry them, and
+4× M3×14 go in from inside the housing.
+
+Yaw home, choose one: an A3144 face up in the deck pocket + a 6×3 mm magnet in
+the pocket under the hub gear (r 30, 300°); or `yaw_switch_mount` (2 inserts,
+2× M3×8 countersunk through the −X wall) with a KW11-3Z on 2× M3×16 + nuts,
+pressed by the fin's ramped lobe on the gear (245°). The gear has both
+features, so it prints the same either way.
 
 ## 3. Camera post
 
@@ -94,7 +108,20 @@ the sleeve and press the bezel's pins in.
 
 ## 6. Pitch stage
 
-See [assembly.md](assembly.md).
+See [assembly.md](assembly.md). The arms print lying on their flat side
+(`(1, 0, 0, -90)` in `pitch.py`), C-channel open upwards, with 2 inserts each
+in the root pad. Both legs have a 6×3 magnet pocket; only `cradle_arm_l`'s
+(idle side) is used, and only for the pitch hall.
+
+## Home sensor parts (choose one per axis)
+
+| Part | For | Print | Hardware |
+|---|---|---|---|
+| `hall_home_pitch` | A3144 pitch home in place of the KW11-3Z | as modelled: the 0.4 mm sensor skin on the bed, shaft open upwards | A3144, 2× M3×16 into the idle upright's inserts |
+| `yaw_switch_mount` | KW11-3Z yaw home | wall face down, platform standing up | 2 inserts, 2× M3×8 countersunk, 2× M3×16 + 2× M3 nut for the switch |
+
+Both are small PETG parts: add them to the `upright_idle` and `turntable`
+plates when those are re-sliced.
 
 <!-- sliced -->
 

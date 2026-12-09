@@ -62,12 +62,17 @@ def placements(P, module, part, pitch_deg=0.0):
         return []
     if part.endswith("_cased"):
         return []                         # cradle parts for the other phone
+    if part.startswith("hall_home"):
+        return []                         # alternatives to the KW11-3Z switches shown
     if module == "lights":
         return [(f"{part}_{tag}", pl) for tag, pl in light_places(P)]
     if module == "electronics":
         return [(part, ebox_place(P))]
-    if module in ("camera", "cradle"):
+    if module == "camera":
         return [(part, App.Placement(V(0, 0, camera_dz(P)), App.Rotation()))]
+    if module == "cradle":                # dovetail (under the lens) on the clamp's centre line
+        from parts import cradle as cr
+        return [(part, App.Placement(V(-cr.mount_x(P), 0, camera_dz(P)), App.Rotation()))]
     if module in TILTING_MODULES or part in TILTING_PARTS:
         return [(part, tilt(P, pitch_deg))]
     return [(part, App.Placement())]

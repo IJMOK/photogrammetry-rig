@@ -16,7 +16,8 @@ pitch 0 in the turntable frame (yaw axis Z, deck top z=0, camera +Y).
   pl_ring_a / _b     48T herringbone ring split at the apex (so the planets
                      can go in), _b also holds the motor; 4x M3x40 through
                      both into inserts in the upright
-  (home)             the idle arm's leg itself presses the KW11-3Z roller
+  (home)             the idle arm's leg itself presses the KW11-3Z roller, or
+                     hall_home_pitch (A3144) takes its place over a 6x3 magnet in the leg
 
 The pivot bolt is the output shaft: carrier, bolt, the 608 inner races and
 the arm are clamped into one stack, driven by the bolt head hex in the
@@ -37,7 +38,10 @@ V = App.Vector
 
 LEG_T = 12.0             # arm leg thickness (X)
 UP_T = 16.0              # upright thickness: 2x 608 (7) + 2 mm lip
-BEAM_Y = (-18.0, -3.0)   # beam between the housing insert bosses
+ARM_HW = 18.0            # arm half-width (Y): flat print face at +ARM_HW, = PIVOT_R
+BEAM_H = 36.0
+CH_FLANGE, CH_WEB, CH_WALL = 4.0, 3.0, 3.0   # C-channel beam
+MAG_D, MAG_H = 6.3, 3.2   # 6x3 home magnet pocket
 ARM_ZB = -44.0           # bottom of the arm (flat for printing)
 PIVOT_R = 18.0
 M8_HEAD_AF, M8_HEAD_H = 13.0, 5.3
@@ -107,19 +111,28 @@ def _hex_x(h, x0, y, z):
 
 # ---------------------------------------------------------------- cradle
 def _arm(P):
-    """+X arm; the -X arm is its mirror."""
+    """+X arm; the -X arm is its mirror. v2 (9 Dec): one flat side at y = +ARM_HW
+    so it prints lying on it (layers along the leg). The beam is a C-channel
+    open on the -Y side (the top while printing); the leg is solid. M3 inserts
+    in the pad take screws from inside the housing."""
     az = axis_z(P)
     x0 = P.housing_hw
     lx0 = leg_x0(P)
     lx1 = lx0 + LEG_T
-    pad = Part.makeBox(12.0, 44.0, -14.0 - ARM_ZB, V(x0, -32.0, ARM_ZB))
-    beam = Part.makeBox(lx1 - x0, BEAM_Y[1] - BEAM_Y[0], 36.0, V(x0, BEAM_Y[0], ARM_ZB))
-    leg = Part.makeBox(LEG_T, 2 * 16.0, az - ARM_ZB, V(lx0, -16.0, ARM_ZB))
+    h = ARM_HW
+    pad = Part.makeBox(12.0, h + 32.0, -14.0 - ARM_ZB, V(x0, -32.0, ARM_ZB))
+    beam = Part.makeBox(lx1 - x0, 2 * h, BEAM_H, V(x0, -h, ARM_ZB))
+    leg = Part.makeBox(LEG_T, 2 * h, az - ARM_ZB, V(lx0, -h, ARM_ZB))
     boss = _xcyl(2 * PIVOT_R, lx0, lx1, 0, az)
     face = _xcyl(14.0, lx1 - 0.01, lx1 + 1.0, 0, az)          # bears on the inner race only
     s = pad.fuse(beam).fuse(leg).fuse(boss).fuse(face)
-    for y in (5.0, -25.0):                                     # M3 into the housing inserts
-        s = s.cut(_xcyl(P.m3_clear, x0 - 1, x0 + 13, y, -22.0))
+    # C-channel: pocket from the -Y side, leaving flanges top + bottom and a web at +Y
+    s = s.cut(Part.makeBox(lx0 - CH_WALL - (x0 + 12.0 + CH_WALL), 2 * h - CH_WEB + 0.01, BEAM_H - 2 * CH_FLANGE,
+                           V(x0 + 12.0 + CH_WALL, -h - 0.01, ARM_ZB + CH_FLANGE)))
+    for y in (5.0, -25.0):                                     # M3 inserts: screws come from inside the housing
+        s = s.cut(_xcyl(P.insert_d, x0 - 0.01, x0 + P.insert_l + 1.0, y, -22.0))
+    # home magnet (6x3) in the leg face that meets the switch roller / hall at pitch +90
+    s = s.cut(Part.makeCylinder(MAG_D / 2.0, MAG_H, V((lx0 + lx1) / 2.0, -h - 0.01, az + HOME_SW_Y), V(0, 1, 0)))
     s = s.cut(_xcyl(P.m8_clear, lx0 - 1, lx1 + 2, 0, az))
     s = s.cut(_hex_x(hex_prism(M8_NUT_AF + 0.3, M8_NUT_H, 0, 0, 0, 30), lx0 - 0.01, 0, az))
     return s.removeSplitter()
@@ -185,8 +198,42 @@ def _upright(P, drive):
 # points along -Y.
 SW_L, SW_H, SW_T, SW_HOLES = 27.8, 15.9, 10.3, 22.2
 HOME_SW_Y = -60.0
-HOME_SW_Z = 28.0          # hole line above the pitch axis
-SW_Z0 = 20.0              # switch body bottom above the axis (roller below it)
+HOME_SW_Z = 30.0          # hole line above the pitch axis
+SW_Z0 = 22.0              # switch body bottom above the axis (roller below it); leg face at +ARM_HW at pitch 90
+
+
+# A3144 hall (TO-92S "UA": 4.0 x 3.0 x 1.52, legs ~14) as the alternative to
+# the KW11-3Z: same two inserts, same place. Branded face down towards the
+# leg; legs bent 90 deg up out of the top. The magnet's SOUTH pole must face it
+# (check with the sensor before gluing: IO19 goes LOW).
+HALL_W, HALL_H, HALL_T = 4.0, 3.0, 1.52
+HALL_SKIN = 0.4
+HALL_GAP = 1.5            # carrier underside above the leg face at pitch 90
+
+
+def hall_shaft(w=HALL_W, h=HALL_H, t=HALL_T, depth=20.0, c=0.3):
+    """Vertical shaft for the sensor lying face down (body w x h horizontal),
+    from the top; the caller places it."""
+    return Part.makeBox(w + c, h + c, depth)
+
+
+def hall_home_pitch(P):
+    """Carrier for an A3144 in place of the KW11-3Z on the idle upright."""
+    az = axis_z(P)
+    x1 = up_x0(P)
+    x0 = x1 - SW_T
+    zb = az + ARM_HW + HALL_GAP
+    zt = az + SW_Z0 + SW_H
+    s = Part.makeBox(SW_T, SW_L, zt - zb, V(x0, HOME_SW_Y - SW_L / 2.0, zb))
+    for dy in (-SW_HOLES / 2.0, SW_HOLES / 2.0):
+        s = s.cut(_xcyl(P.m3_clear, x0 - 1, x1 + 1, HOME_SW_Y + dy, az + HOME_SW_Z))
+    xs = leg_x0(P) + LEG_T / 2.0                          # over the magnet
+    c = 0.3
+    sh = hall_shaft(depth=zt - zb)
+    sh.translate(V(xs - (HALL_H + c) / 2.0, HOME_SW_Y - (HALL_W + c) / 2.0, zb + HALL_SKIN))
+    s = s.cut(sh)
+    s = s.cut(Part.makeBox(6.0, 9.0, 4.0, V(xs - 3.0, HOME_SW_Y - 4.5, zt - 4.0 + 0.01)))   # solder joints + wires
+    return s.mirror(V(0, 0, 0), V(1, 0, 0)).removeSplitter()
 
 
 def upright_drive(P):
@@ -338,8 +385,8 @@ def pl_ring_b(P):
 
 
 PARTS = {
-    "cradle_arm_r": (cradle_arm_r, "PETG", "standing on its flat bottom as modelled", None),
-    "cradle_arm_l": (cradle_arm_l, "PETG", "standing on its flat bottom as modelled (mirror of _r)", None),
+    "cradle_arm_r": (cradle_arm_r, "PETG", "lying on its flat side (C-channel open upwards)", (1, 0, 0, -90)),
+    "cradle_arm_l": (cradle_arm_l, "PETG", "lying on its flat side (C-channel open upwards; mirror of _r)", (1, 0, 0, -90)),
     "upright_drive": (upright_drive, "PETG", "on its inner face (608 seat down)", (0, 1, 0, 90)),
     "upright_idle": (upright_idle, "PETG", "on its inner face (608 seat down)", (0, 1, 0, -90)),
     "pl_sun": (pl_sun, "PETG", "collar up", (0, 1, 0, -90)),
@@ -348,6 +395,7 @@ PARTS = {
     "pl_carrier_cap": (pl_carrier_cap, "PETG", "flat", (0, 1, 0, -90)),
     "pl_ring_a": (pl_ring_a, "PETG", "upright-face side down", (0, 1, 0, -90)),
     "pl_ring_b": (pl_ring_b, "PETG", "motor face down", (0, 1, 0, 90)),
+    "hall_home_pitch": (hall_home_pitch, "PETG", "as modelled (sensor skin on the bed); alternative to the KW11-3Z", None),
 }
 
 
@@ -375,11 +423,13 @@ def vitamins(P):
 
 # pairs that touch by design or are checked by 2D profile instead
 CLASH_SKIP = [("pl_sun", "pl_planet"), ("pl_planet", "pl_ring_a"), ("pl_planet", "pl_ring_b"),
-              ("pl_sun", "vit_nema17_pitch"), ("pl_planet", "pl_carrier")]
+              ("pl_sun", "vit_nema17_pitch"), ("pl_planet", "pl_carrier"),
+              ("hall_home_pitch", "vit_kw11_home")]          # alternatives: same place
 
 
 # edge finishing (lib/soften.py): gears as drawn; upright feet sit in the ply pockets
 SOFTEN = {"pl_sun": False, "pl_planet": False, "pl_ring_a": False, "pl_ring_b": False,
           "upright_drive": {"r_foot": 3.0, "r_v": 8.0, "r_top": 2.5},
           "upright_idle": {"r_foot": 3.0, "r_v": 8.0, "r_top": 2.5},
-          "cradle_arm_r": {"r_v": 5.0, "r_top": 2.0}, "cradle_arm_l": {"r_v": 5.0, "r_top": 2.0}}
+          "cradle_arm_r": {"r_v": 5.0, "r_top": 2.0}, "cradle_arm_l": {"r_v": 5.0, "r_top": 2.0},
+          "hall_home_pitch": {"r_v": 1.5, "r_top": 0.8}}

@@ -133,6 +133,14 @@ def _spine_x(P, ph):
     return x_lo, x_hi
 
 
+def mount_x(P):
+    """Arca dovetail x in this module's frame: under the main lens (landscape), so the
+    lens sits on the clamp's centre line = the yaw axis. rig.placements shifts the
+    cradle by -mount_x. The jaws slide in the spine, so another phone (or the cased
+    one) is set by sliding them until its lens is over the dovetail's centre mark."""
+    return _lens(P)[0]
+
+
 def _dovetail(P, x, y, z):
     """Arca plate (38 wide across X, 45 deg bevels, 40 long along Y), bottom at z."""
     hw, bev = P.arca_w / 2.0, P.arca_bev
@@ -148,14 +156,19 @@ def cradle_spine(P):
     yt, zc, zs, zp, yb, ph = _frame(P)
     x_lo, x_hi = _spine_x(P, ph)
     s = Part.makeBox(x_hi - x_lo, SPINE_W, SPINE_H, V(x_lo, yt - SPINE_W / 2.0, zs))
-    s = s.fuse(_dovetail(P, 0, yt, zc))
+    xm = mount_x(P)
+    s = s.fuse(_dovetail(P, xm, yt, zc))
     skin, slot_w = 3.0, P.m4_clear + 0.1
     ch_w, ch_h = P.m4_nut_af + 0.6, 3.6
     zst = zs + SPINE_H
     L = x_hi - x_lo
     s = s.cut(Part.makeBox(L + 2, slot_w, skin + 1, V(x_lo - 1, yt - slot_w / 2.0, zst - skin)))
     s = s.cut(Part.makeBox(L + 2, ch_w, ch_h, V(x_lo - 1, yt - ch_w / 2.0, zst - skin - ch_h)))
-    s = s.cut(cyl(6.6, P.arca_t + 1, 0, yt, zc - 0.5))             # 1/4"-20 clearance in the dovetail
+    s = s.cut(cyl(6.6, P.arca_t + 1, xm, yt, zc - 0.5))            # 1/4"-20 clearance in the dovetail
+    # lens centre mark: a V notch across the spine's top (+Y/-Y faces) at the dovetail centre
+    for yy in (yt - SPINE_W / 2.0, yt + SPINE_W / 2.0):
+        n = Part.makeBox(1.0, 1.2, SPINE_H - 1.0, V(xm - 0.5, yy - 0.6, zs + 0.5))
+        s = s.cut(n)
     for y in _portrait_screw_y(yt):                                 # portrait plate inserts in the +X end
         s = s.cut(Part.makeCylinder(P.insert_d / 2.0, P.insert_l, V(x_hi + 0.01, y, zs + 4.0), V(-1, 0, 0)))
     return s.removeSplitter()

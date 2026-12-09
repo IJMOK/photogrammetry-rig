@@ -21,6 +21,8 @@ moving = {
     "cradle_arm_r": pt.cradle_arm_r(P),
     "cradle_arm_l": pt.cradle_arm_l(P),
     "nema17_yaw": tt.vitamins(P)["nema17_yaw"],
+    "yaw_switch_mount": tt.yaw_switch_mount(P),
+    "kw11_yaw": tt.vitamins(P)["kw11_yaw"],
 }
 vit = pt.vitamins(P)
 fixed = {
