@@ -589,7 +589,7 @@ def dhash(gray, crop: float = 0.5) -> str:
     cw, ch = w * crop, h * crop
     box = (int((w - cw) / 2), int((h - ch) / 2), int((w + cw) / 2), int((h + ch) / 2))
     small = gray.crop(box).resize((9, 8))
-    px = list(small.getdata())
+    px = small.tobytes()             # 'L': one byte per pixel
     bits = 0
     for y in range(8):
         for x in range(8):
@@ -1015,8 +1015,8 @@ def plan_scan(size, cam: dict, overlap=0.75, fill=0.7, distance=None, pitch_rang
             warn.append(f"depth of field: sharp {near:.0f}-{far:.0f} mm but the object spans {need[0]:.0f}-{need[1]:.0f} mm "
                         f"at the worst angle ({coc_px:g} px blur): focus on its middle (the tilt axis)"
                         + (f"; all sharp from {d_ok} mm (then --zoom 2 to fill the frame)" if d_ok else
-                           "; even the rail's far end isn't enough: accept soft ends, or use a smaller --coc-px "
-                           "only if the blur is tolerable"))
+                           "; even the rail's far end isn't enough: accept soft ends (or a larger --coc-px "
+                           "if more blur is acceptable)"))
     eta = estimate_seconds(prof)
     return {"size": [L, W, H], "envelope": round(envelope, 1), "distance": round(D, 1),
             "fill_distance": round(d_fill, 1), "fill": round(f_now, 3), "frame": [round(frame[0], 1), round(frame[1], 1)],
@@ -1355,7 +1355,12 @@ def find_object_box(img, roi: float = 0.9):
     crop = g.crop((x0, y0, w - x0, h - y0))
     hist = crop.histogram()
     thr = _otsu(hist)
-    if thr < 10:                       # nothing brighter than the background
+    lo_n, hi_n = sum(hist[:thr + 1]), sum(hist[thr + 1:])
+    if not lo_n or not hi_n:
+        return None
+    m_lo = sum(i * v for i, v in enumerate(hist[:thr + 1])) / lo_n
+    m_hi = sum(i * v for i, v in enumerate(hist[thr + 1:], thr + 1)) / hi_n
+    if m_hi - m_lo < 30:               # nothing stands out from the background
         return None
     mask = crop.point(lambda v: 255 if v > thr else 0)
     bb = mask.getbbox()
