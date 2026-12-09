@@ -28,7 +28,8 @@ Start here:
 - [assembly](docs/assembly.md);
 - [BOM](docs/bom.md);
 - [firmware](docs/firmware.md): build, flash and the first-boot checklist;
-- [capture guide](docs/capture-guide.md) and [processing guide](docs/processing-guide.md).
+- [capture guide](docs/capture-guide.md) and [processing guide](docs/processing-guide.md);
+- [processing on this PC](docs/processing.md): COLMAP + OpenMVS on the CPU, `tools/process.py`, the report;
 - [automated scan from the PC](docs/pc-scan.md) (spare Pixel 8a over wireless ADB, `tools/scan.py`).
 
 Try the web UI without hardware: `python tools/sim_ui.py`, then open the
@@ -47,7 +48,7 @@ CAD: `python tools/cad.py [module]` builds the parts. Then:
 | `cad/`      | FreeCAD 1.1 parametric CAD. `params.csv` is the master; `scripts/` generate every part; `out/` holds STEP + STL |
 | `firmware/` | PlatformIO (Arduino) firmware: motion, BLE shutter, web UI, OTA      |
 | `docs/`     | BOM, wiring, assembly, print guide, capture guide                    |
-| `tools/`    | CAD build/check launcher, Bambu slicing, web UI simulator            |
+| `tools/`    | CAD build/check launcher, Bambu slicing, web UI simulator, PC scan (`scan.py`), processing (`process.py`) |
 
 ## Licence
 

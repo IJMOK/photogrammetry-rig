@@ -2,6 +2,9 @@
 
 From photos to a printable mirrored wing on the Bambu P1S. Windows only.
 
+> On this PC (Quadro K4000, too old for the GPU tools) the route is COLMAP + OpenMVS on the CPU, scripted by
+> `tools/process.py`: see [processing.md](processing.md). The Blender, calipers and printing sections below still apply.
+
 Facts checked December 2026. Software menus change between versions; names below may differ slightly in yours.
 
 ---
