@@ -75,7 +75,7 @@ APPS = {
 }
 PHOTO_EXT = (".jpg", ".jpeg", ".dng")
 
-MIN_FW = "0.2.0"                 # yaw homing + all_homed in the status
+MIN_FW = "0.3.0"                 # yaw homing, all_homed, ring_steps, release, level_here
 SHUTTER_PRESS_MS = 120           # rigcore kShutterPressMs: fixed time per shot for the key press
 MAX_RINGS = 12                   # rigcore kMaxRings
 PROFILE_DEFAULTS = {             # rigcore Profile defaults (the built-in "standard")
@@ -378,12 +378,22 @@ def make_phone(a, required=True):
 
 
 # ------------------------------------------------------------------ profiles and timing (same as rigcore)
+def ring_step(p: dict, r: int) -> float:
+    """Yaw step of ring r: ring_steps[r] if set and non-zero (fw 0.3.0+), else yaw_step."""
+    rs = p.get("ring_steps") or []
+    return float(rs[r]) if r < len(rs) and rs[r] else float(p["yaw_step"])
+
+
+def stops_in_ring(p: dict, r: int) -> int:
+    return max(1, round(360 / ring_step(p, r)))
+
+
 def plan_stops(p: dict) -> list[tuple[float, float, int, int]]:
-    n = max(1, round(360 / p["yaw_step"]))
-    step = 360 / n
     out, yaw = [], 0.0
     serp = p.get("serpentine", True)
     for r, pitch in enumerate(p["rings"]):
+        n = stops_in_ring(p, r)
+        step = 360 / n
         back = serp and r % 2 == 1
         if r > 0 and not serp:
             yaw += step
@@ -395,7 +405,7 @@ def plan_stops(p: dict) -> list[tuple[float, float, int, int]]:
 
 
 def total_shots(p: dict) -> int:
-    return len(p["rings"]) * max(1, round(360 / p["yaw_step"])) * int(p.get("shots", 1))
+    return sum(stops_in_ring(p, r) for r in range(len(p["rings"]))) * int(p.get("shots", 1))
 
 
 def move_time_s(dist: float, vmax: float, accel: float) -> float:
@@ -436,6 +446,11 @@ def validate_profile(p: dict, limits=PITCH_LIMITS) -> list[str]:
         err.append(f"ring pitch outside the soft limits {limits[0]:g}..{limits[1]:g}")
     if not 1.0 <= float(p.get("yaw_step", 0)) <= 360.0:
         err.append("yaw step must be 1-360 deg")
+    rs = p.get("ring_steps") or []
+    if len(rs) > len(rings):
+        err.append("ring_steps has more entries than rings")
+    if any(not isinstance(x, (int, float)) or (x != 0 and not 1.0 <= x <= 360.0) for x in rs):
+        err.append("ring_steps must be 0 (use yaw_step) or 1-360 deg")
     if not (0 <= p.get("settle_ms", 0) <= 60000 and 0 <= p.get("post_shot_ms", 0) <= 60000):
         err.append("settle and post-shot must be 0-60000 ms")
     if not 1 <= int(p.get("shots", 1)) <= 10:
@@ -914,7 +929,7 @@ def depth_of_field(distance, focal, f_number, coc) -> tuple[float, float]:
 
 def plan_scan(size, cam: dict, overlap=0.75, fill=0.7, distance=None, pitch_range=(-30.0, 60.0),
               limits=PITCH_LIMITS, rail=RAIL, window=48.0, coc_px=2.0, top=False, base=None,
-              name=None) -> dict:
+              name=None, per_ring_steps=True) -> dict:
     """Everything `plan` prints, as a dict. size = (length, width, height) mm.
 
     Overlap model: each surface point should show in 1/(1-overlap) consecutive
@@ -989,10 +1004,12 @@ def plan_scan(size, cam: dict, overlap=0.75, fill=0.7, distance=None, pitch_rang
         per_ring.append({"pitch": p, "yaw_step": round(360 / math.ceil(360 / step - 1e-9), 2),
                          "stops": math.ceil(360 / step - 1e-9)})
     ideal = sum(x["stops"] for x in per_ring) * prof["shots"]
+    if per_ring_steps:              # fw 0.3.0+: each ring gets its own step (older firmware ignores it)
+        prof["ring_steps"] = [x["yaw_step"] for x in per_ring]
     shots = total_shots(prof)
     if ideal < shots * 0.9:
-        warn.append(f"the firmware has one yaw step for every ring: {shots} photos where {ideal} would do "
-                    "(rings away from 0 deg could use bigger steps)")
+        warn.append(f"one yaw step for every ring: {shots} photos where {ideal} would do "
+                    "(drop --same-step to give each ring its own step; needs firmware 0.3.0)")
 
     dof = None
     if cam.get("focal_mm") and cam.get("f_number") and cam.get("sensor_diag_mm"):
@@ -1242,7 +1259,7 @@ def grade_rig(s: dict | None, err: str | None = None, adb_shutter: bool = True) 
         c.append(Check("rig Wi-Fi", WARN, "in its own access point mode", "it didn't join the home Wi-Fi: check secrets.h"))
     fw = s.get("fw")
     c.append(Check("firmware", PASS if fw and _ver(fw) >= _ver(MIN_FW) else WARN, fw or "unknown",
-                   "" if fw and _ver(fw) >= _ver(MIN_FW) else f"flash firmware {MIN_FW}+ (yaw homing, all_homed)"))
+                   "" if fw and _ver(fw) >= _ver(MIN_FW) else f"flash firmware {MIN_FW}+ (yaw homing, per-ring steps, release, level_here)"))
     drv = s.get("drivers") or []
     bad, warn_ = [], []
     for d in drv:
@@ -1513,7 +1530,9 @@ def cal_sensors(rig, phone, a):
         print("  (live watch skipped: run without --yes to watch the sensors while you trigger them)")
         return
     print(f"  watching for {a.watch:g} s: press the switch or bring the magnet up to each sensor. "
-          "To turn an axis by hand, press the E-stop first (drivers off), and clear it after.")
+          + ("To turn an axis by hand: `release` (drivers off), then home again after."
+             if int(s.get("api", 0)) >= 3 else
+             "To turn an axis by hand, press the E-stop first (drivers off), and clear it after."))
     last = (s.get("home_switch"), s.get("yaw_home_switch"))
     t0 = time.time()
     while time.time() - t0 < a.watch:
@@ -1572,7 +1591,16 @@ def cal_level(rig, phone, a):
         if not done:
             print("  level not set (give --pitch-offset DEG to apply a measured offset without questions)")
             return
-        offset = float(rig.status().get("pitch", 0))
+        st = rig.status()
+        if int(st.get("api", 0)) >= 3:                 # fw 0.3.0: level here, no re-home
+            try:
+                r = rig.cmd(cmd="level_here")
+                print(f"  {r.get('msg', r)}")
+                print("  done: check the zero mark once more")
+                return
+            except RuntimeError as e:
+                print(f"  {e}: falling back to pitch_home_deg + re-home")
+        offset = float(st.get("pitch", 0))
     if abs(offset) < 0.05:
         print("  pitch 0 is level already")
         return
@@ -1958,6 +1986,8 @@ def build_parser() -> argparse.ArgumentParser:
     pl.add_argument("--close-focus", type=float, help="closest sharp distance, mm")
     pl.add_argument("--coc-px", type=float, default=2.0, help="acceptable blur for the DoF, pixels (default 2)")
     pl.add_argument("--window", type=float, default=48.0, help=argparse.SUPPRESS)
+    pl.add_argument("--same-step", action="store_true",
+                    help="one yaw step for every ring (no ring_steps: firmware older than 0.3.0)")
     pl.add_argument("--name", help="profile name (letters, digits, space, - _; max 24)")
     pl.add_argument("--settle-ms", type=int)
     pl.add_argument("--post-shot-ms", type=int)
@@ -2034,7 +2064,8 @@ def main(argv=None, rig: Rig | None = None, phone=None):
             base["post_shot_ms"] = a.post_shot_ms
         try:
             res = plan_scan(parse_size(a), cam, a.overlap, a.fill, a.distance, (a.pitch_lo, a.pitch_hi), limits,
-                            read_rail(), a.window, a.coc_px, a.top, base, a.name)
+                            read_rail(), a.window, a.coc_px, a.top, base, a.name,
+                            per_ring_steps=not a.same_step)
         except ValueError as e:
             raise SystemExit(str(e))
         if a.json:

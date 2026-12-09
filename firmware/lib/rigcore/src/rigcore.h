@@ -48,6 +48,9 @@ struct Profile {
   std::string name = "standard";
   std::vector<float> rings{-30.0f, 0.0f, 30.0f, 60.0f};  // pitch, deg
   float yawStepDeg = 10.0f;
+  // optional per-ring yaw step (deg), parallel to rings; missing or 0 = yawStepDeg.
+  // Rings far from 0 deg see the object foreshortened and need fewer stops.
+  std::vector<float> ringSteps;
   uint32_t settleMs = 500;
   uint32_t postShotMs = 1500;
   uint8_t shotsPerStop = 1;
@@ -81,6 +84,9 @@ struct Stop {
 
 // Number of yaw stops per ring: round(360 / step), at least 1.
 int stopsPerRing(float yawStepDeg);
+// Yaw step and stop count for ring r (ringSteps[r] if set, else yawStepDeg).
+float ringStepDeg(const Profile& p, size_t r);
+int stopsInRing(const Profile& p, size_t r);
 
 // Ordered stop list. Ring by ring, yaw stepping evenly round 360 deg.
 // Serpentine: odd rings run backwards, starting where the last ring ended,

@@ -18,6 +18,8 @@ const char kHelp[] =
     "  jog y|p <deg>             jog yaw or pitch by <deg>\n"
     "  goto <yaw> <pitch>        move to angles ('-' leaves an axis alone)\n"
     "  zero                      call the current yaw 0\n"
+    "  release [yaw|pitch]       drivers off (not latched) to turn by hand\n"
+    "  level                     the platter is level now: pitch 0 here\n"
     "  scan start [profile] [dry] start a scan (dry = no shutter)\n"
     "  pause | resume | abort    scan control\n"
     "  stop                      E-STOP: drivers off now\n"
@@ -78,6 +80,11 @@ void execute(const String& line) {
     if (isNum(t[2])) req["pitch"] = t[2].toFloat();
   } else if (c == "zero") {
     req["cmd"] = "zero";
+  } else if (c == "release") {
+    req["cmd"] = "release";
+    if (n >= 2) req["axis"] = t[1];
+  } else if (c == "level") {
+    req["cmd"] = "level_here";
   } else if (c == "scan" && n >= 2 && t[1] == "start") {
     req["cmd"] = "scan_start";
     for (int i = 2; i < n; ++i) {

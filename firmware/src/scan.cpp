@@ -268,9 +268,9 @@ void toJson(JsonObject o) {
   o["reason"] = g_reason;
   o["profile"] = g_prof.name;
   o["dry"] = g_dry;
-  int perRing = rig::stopsPerRing(g_prof.yawStepDeg);
   size_t idx = g_idx < g_stops.size() ? g_idx : (g_stops.empty() ? 0 : g_stops.size() - 1);
   bool haveStops = !g_stops.empty() && g_state != State::Idle;
+  int perRing = rig::stopsInRing(g_prof, haveStops ? (size_t)g_stops[idx].ring : 0);
   o["ring"] = haveStops ? g_stops[idx].ring + 1 : 0;
   o["rings"] = g_prof.rings.size();
   o["stop"] = haveStops ? g_stops[idx].index + 1 : 0;

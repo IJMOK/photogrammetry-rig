@@ -77,6 +77,16 @@ bool validateProfile(const Profile& p, const Limits& l, std::string& err) {
     err = "yaw step must be 1-360 deg";
     return false;
   }
+  if (p.ringSteps.size() > p.rings.size()) {
+    err = "ring_steps has more entries than rings";
+    return false;
+  }
+  for (float st : p.ringSteps) {
+    if (!finite_(st) || (st != 0.0f && (st < 1.0f || st > 360.0f))) {
+      err = "ring_steps must be 0 (use yaw_step) or 1-360 deg";
+      return false;
+    }
+  }
   if (p.settleMs > 60000 || p.postShotMs > 60000) {
     err = "settle and post-shot must be 0-60000 ms";
     return false;
@@ -141,6 +151,21 @@ bool profileFromJson(JsonVariantConst v, Profile& out, std::string& err) {
       if (p.rings.size() > kMaxRings) break;
     }
   }
+  JsonVariantConst rs = v["ring_steps"];
+  if (!rs.isNull()) {
+    if (!rs.is<JsonArrayConst>()) {
+      err = "ring_steps must be an array";
+      return false;
+    }
+    for (JsonVariantConst r : rs.as<JsonArrayConst>()) {
+      if (!r.is<double>()) {
+        err = "ring_steps must hold numbers";
+        return false;
+      }
+      p.ringSteps.push_back(r.as<float>());
+      if (p.ringSteps.size() > kMaxRings) break;
+    }
+  }
   double shots = p.shotsPerStop;
   if (!getNum(v, "yaw_step", p.yawStepDeg, err) || !getNum(v, "settle_ms", p.settleMs, err) ||
       !getNum(v, "post_shot_ms", p.postShotMs, err) || !getNum(v, "shots", shots, err) ||
@@ -167,6 +192,10 @@ void profileToJson(const Profile& p, JsonObject o) {
   JsonArray r = o["rings"].to<JsonArray>();
   for (float f : p.rings) r.add(f);
   o["yaw_step"] = p.yawStepDeg;
+  if (!p.ringSteps.empty()) {
+    JsonArray rs = o["ring_steps"].to<JsonArray>();
+    for (float f : p.ringSteps) rs.add(f);
+  }
   o["settle_ms"] = p.settleMs;
   o["post_shot_ms"] = p.postShotMs;
   o["shots"] = p.shotsPerStop;
@@ -185,13 +214,20 @@ int stopsPerRing(float yawStepDeg) {
   return n < 1 ? 1 : (int)n;
 }
 
+float ringStepDeg(const Profile& p, size_t r) {
+  if (r < p.ringSteps.size() && p.ringSteps[r] > 0) return p.ringSteps[r];
+  return p.yawStepDeg;
+}
+
+int stopsInRing(const Profile& p, size_t r) { return stopsPerRing(ringStepDeg(p, r)); }
+
 std::vector<Stop> planStops(const Profile& p, float startYaw) {
   std::vector<Stop> out;
-  const int n = stopsPerRing(p.yawStepDeg);
-  const double step = 360.0 / n;  // spread evenly even if 360/step isn't whole
-  out.reserve(p.rings.size() * n);
+  out.reserve(totalShots(p) / (p.shotsPerStop ? p.shotsPerStop : 1));
   double yaw = startYaw;
   for (size_t r = 0; r < p.rings.size(); ++r) {
+    const int n = stopsInRing(p, r);
+    const double step = 360.0 / n;  // spread evenly even if 360/step isn't whole
     const bool backwards = p.serpentine && (r % 2 == 1);
     if (r > 0 && !p.serpentine) yaw += step;  // carry on forwards
     for (int i = 0; i < n; ++i) {
@@ -203,7 +239,9 @@ std::vector<Stop> planStops(const Profile& p, float startYaw) {
 }
 
 int totalShots(const Profile& p) {
-  return (int)p.rings.size() * stopsPerRing(p.yawStepDeg) * p.shotsPerStop;
+  int stops = 0;
+  for (size_t r = 0; r < p.rings.size(); ++r) stops += stopsInRing(p, r);
+  return stops * p.shotsPerStop;
 }
 
 double moveTimeS(double dist, double vmax, double accel) {

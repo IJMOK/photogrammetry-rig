@@ -251,6 +251,44 @@ static void test_json_rejects() {
   TEST_ASSERT_TRUE(validateProfile(p, l, err));
 }
 
+void test_ring_steps() {
+  Profile p;
+  p.rings = {-30.0f, 0.0f, 60.0f};
+  p.yawStepDeg = 12.0f;
+  p.ringSteps = {15.0f, 0.0f, 24.0f};  // 0 = use yaw_step
+  TEST_ASSERT_EQUAL(24, stopsInRing(p, 0));
+  TEST_ASSERT_EQUAL(30, stopsInRing(p, 1));
+  TEST_ASSERT_EQUAL(15, stopsInRing(p, 2));
+  TEST_ASSERT_EQUAL(69, totalShots(p));
+  auto s = planStops(p);
+  TEST_ASSERT_EQUAL(69, (int)s.size());
+  // serpentine: ring 1 starts where ring 0 ended and steps back by 12
+  TEST_ASSERT_FLOAT_WITHIN(1e-3, 345.0f, s[23].yaw);
+  TEST_ASSERT_FLOAT_WITHIN(1e-3, 345.0f, s[24].yaw);
+  TEST_ASSERT_FLOAT_WITHIN(1e-3, 333.0f, s[25].yaw);
+  TEST_ASSERT_EQUAL(2, s[68].ring);
+  Limits l;
+  std::string err;
+  TEST_ASSERT_TRUE(validateProfile(p, l, err));
+  p.ringSteps = {15.0f, 0.5f};
+  TEST_ASSERT_FALSE(validateProfile(p, l, err));
+  p.ringSteps = {15.0f, 0.0f, 24.0f, 10.0f};
+  TEST_ASSERT_FALSE(validateProfile(p, l, err));
+  // JSON round trip keeps ring_steps; absent stays empty
+  p.ringSteps = {15.0f, 0.0f, 24.0f};
+  JsonDocument doc;
+  profileToJson(p, doc.to<JsonObject>());
+  Profile q;
+  TEST_ASSERT_TRUE(profileFromJson(doc.as<JsonVariantConst>(), q, err));
+  TEST_ASSERT_EQUAL(3, (int)q.ringSteps.size());
+  TEST_ASSERT_FLOAT_WITHIN(1e-6, 24.0f, q.ringSteps[2]);
+  Profile r;
+  r.rings = {0.0f};
+  JsonDocument d2;
+  profileToJson(r, d2.to<JsonObject>());
+  TEST_ASSERT_TRUE(d2["ring_steps"].isNull());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_steps_per_deg);
@@ -266,5 +304,6 @@ int main(int, char**) {
   RUN_TEST(test_invalid_profiles);
   RUN_TEST(test_json_round_trip);
   RUN_TEST(test_json_rejects);
+  RUN_TEST(test_ring_steps);
   return UNITY_END();
 }

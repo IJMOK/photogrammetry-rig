@@ -74,7 +74,9 @@ takes a photo on a volume key. The UI shows whether a phone is connected,
 and has a test button.
 
 **Scans.** A profile is a list of pitch rings, a yaw step, settle time,
-post-shot time, shots per stop and speeds. The scan goes ring by ring. At
+post-shot time, shots per stop and speeds; since 0.3.0 an optional
+`ring_steps` list gives each ring its own yaw step (0 = use `yaw_step`), so
+rings far from 0° need fewer stops (`scan.py plan` fills it in). The scan goes ring by ring. At
 each stop it moves, waits `settle_ms`, presses the shutter, waits
 `post_shot_ms` (so the phone can save), and repeats for each shot. With
 "reverse yaw each ring" on, odd rings run backwards, so the turntable never
@@ -287,7 +289,9 @@ before raising the current.
 
 `help`, `status`, `home [pitch|yaw]` (no argument: pitch, then yaw if
 fitted), `jog y|p <deg>`, `goto <yaw> <pitch>` (`-` to skip
-an axis), `zero`, `scan start [profile] [dry]`, `pause`, `resume`, `abort`,
+an axis), `zero`, `release [pitch|yaw]` (drivers off, not latched:
+turn an axis by hand, then home again), `level` (the platter is level now:
+pitch 0 here, saves `pitch_home_deg`, no re-home), `scan start [profile] [dry]`, `pause`, `resume`, `abort`,
 `stop` (E-stop), `clear` (clear the E-stop), `halt` (gentle stop), `shutter`,
 `set` (list), `set <key> <value>`, `profiles`, `profile default|delete
 <name>`, `profile restore`, `drivers`, `reboot`.
@@ -297,7 +301,15 @@ an axis), `zero`, `scan start [profile] [dry]`, `pause`, `resume`, `abort`,
 All replies are JSON. `POST /api/cmd` takes the same commands as the
 WebSocket, for example `{"cmd":"jog","axis":"y","deg":10}` or
 `{"cmd":"scan_start","profile":"quick","dry":true}`. `home` takes an
-optional `"axis"`: `"all"` (default), `"pitch"` or `"yaw"`.
+optional `"axis"`: `"all"` (default), `"pitch"` or `"yaw"`. Since 0.3.0:
+`{"cmd":"release","axis":"yaw"}` (drivers off without the E-stop latch; clears
+homed for that axis) and `{"cmd":"level_here"}` (pitch homed and within 10° of
+0: the current position becomes pitch 0 and `pitch_home_deg` is corrected and
+saved). Changing `pitch_home_deg` by hand now clears `homed`.
+
+The status also carries `api` (JSON API level: 2 = yaw homing, 3 = the 0.3.0
+additions) and `drivers_ok` (both TMC2209s answer, are configured, and show no
+over-temperature or short).
 
 Homing fields in the status:
 

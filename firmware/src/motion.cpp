@@ -496,6 +496,50 @@ bool zeroYaw(String& msg) {
   return true;
 }
 
+bool release(String& msg, bool pitch, bool yaw) {
+  if (g_hp != HP::None || st[YAW]->isRunning() || st[PITCH]->isRunning()) {
+    msg = "stop first: still moving";
+    return false;
+  }
+  if (yaw) {
+    g_holdYaw = false;
+    st[YAW]->disableOutputs();
+    g_yawHomed = false;  // it may be turned by hand now
+  }
+  if (pitch) {
+    st[PITCH]->disableOutputs();
+    g_homed = false;     // the cradle may drop or be turned by hand
+  }
+  msg = String(pitch && yaw ? "both drivers" : pitch ? "pitch driver" : "yaw driver") +
+        " off (not an E-stop): turn by hand, then home again";
+  return true;
+}
+
+bool levelPitchHere(String& msg) {
+  if (!g_homed) {
+    msg = "home pitch first";
+    return false;
+  }
+  if (g_hp != HP::None || st[PITCH]->isRunning()) {
+    msg = "pitch is moving";
+    return false;
+  }
+  double p = pitchDeg();
+  if (fabs(p) > 10.0) {
+    msg = "more than 10 deg from 0: jog near level first";
+    return false;
+  }
+  float newHome = cfg.pitchHomeDeg - (float)p;
+  JsonDocument d;
+  d.set(newHome);
+  if (!settings::setJson("pitch_home_deg", d.as<JsonVariantConst>(), msg)) return false;  // clears homed
+  st[PITCH]->setCurrentPosition(toSteps(PITCH, 0.0));
+  g_homed = true;
+  msg = "pitch is level here: pitch_home_deg " + String(newHome, 2) + " (was " +
+        String(newHome + (float)p, 2) + ")";
+  return true;
+}
+
 void stop() {
   if (g_hp != HP::None) {
     g_hp = HP::None;
@@ -557,6 +601,14 @@ void normaliseYaw() {
 const DriverHealth& driver(Axis a) { return health[a]; }
 bool driverReady(Axis a) { return health[a].configured; }
 
+bool driversOk() {
+  for (int a = 0; a < 2; ++a) {
+    const DriverHealth& h = health[a];
+    if (!h.comm || !h.configured || h.ot || h.s2g) return false;
+  }
+  return true;
+}
+
 void driversJson(JsonArray arr) {
   for (int a = 0; a < 2; ++a) {
     const DriverHealth& h = health[a];
@@ -597,6 +649,10 @@ void settingsChanged(const String& key) {
   }
   if (key == "yaw_invert" || key == "yaw_home_deg" || key == "yaw_home_dir" || key == "yaw_home" || key == "*")
     g_yawHomed = false;
+  if (key == "pitch_home_deg" && g_homed && g_hp == HP::None) {
+    g_homed = false;  // the reported pitch is wrong until the next homing
+    g_lastError = "pitch_home_deg changed: home again";
+  }
   if (gearing || key == "pitch_invert" || key == "*") {
     axisCfg[PITCH] = newPitch;
     if (g_homed) {

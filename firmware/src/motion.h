@@ -53,6 +53,9 @@ bool gotoAngles(bool hasYaw, float yaw, bool hasPitch, float pitch, String& msg)
 bool moveTo(float yaw, float pitch, const Speeds& s, String& msg);
 bool startHoming(String& msg, bool pitch = true, bool yaw = true);  // pitch first, then yaw (if fitted)
 bool zeroYaw(String& msg);
+bool release(String& msg, bool pitch, bool yaw);  // drivers off (not latched), homed cleared
+bool levelPitchHere(String& msg);  // the platter is level now: pitch = 0, saves pitch_home_deg
+bool driversOk();                   // both drivers configured, no fault flags
 void stop();  // controlled stop with deceleration (also cancels homing)
 void estop(const String& reason);
 bool clearEstop(String& msg);

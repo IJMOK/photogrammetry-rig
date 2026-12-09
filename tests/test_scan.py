@@ -14,7 +14,7 @@ import scan  # noqa: E402
 PIL = pytest.importorskip("PIL")
 from PIL import Image, ImageFilter, TiffImagePlugin  # noqa: E402
 
-PROFILE_KEYS = {"name", "rings", "yaw_step", "settle_ms", "post_shot_ms", "shots", "serpentine",
+PROFILE_KEYS = {"name", "rings", "yaw_step", "ring_steps", "settle_ms", "post_shot_ms", "shots", "serpentine",
                 "yaw_speed", "yaw_accel", "pitch_speed", "pitch_accel"}  # rigcore profileToJson
 
 
@@ -33,7 +33,7 @@ class FakeFirmware:
         self.cmds = []
 
     def status(self):
-        s = {"fw": "0.1.0" if self.old_fw else "0.2.0", "state": "idle", "homed": self.homed, "estop": self.estop,
+        s = {"fw": "0.1.0" if self.old_fw else "0.3.0", "state": "idle", "homed": self.homed, "estop": self.estop,
              "estop_reason": "", "error": "", "homing": "", "moving": False, "yaw": self.yaw, "pitch": self.pitch,
              "yaw_target": self.yaw, "pitch_target": self.pitch, "home_switch": False, "estop_button": False,
              "pitch_min": -45, "pitch_max": 90, "ble": {"connected": False, "peer": ""},
@@ -142,8 +142,7 @@ def test_plan_wing_shape_and_firmware_rules():
     assert p["rings"][0] == -30 and p["rings"][-1] == 60 and len(p["rings"]) <= scan.MAX_RINGS
     gaps = [b - a for a, b in zip(p["rings"], p["rings"][1:])]
     assert max(gaps) <= 12.05
-    assert res["shots"] == scan.total_shots(p) == len(p["rings"]) * n
-    assert res["ideal_shots"] < res["shots"]                  # per-ring steps would save photos
+    assert res["shots"] == scan.total_shots(p) == res["ideal_shots"] < len(p["rings"]) * n   # per-ring steps
     assert 150 <= res["distance"] <= 400
     assert res["eta_s"] == round(scan.estimate_seconds(p))
     json.dumps(res)                                           # all serialisable
@@ -555,7 +554,7 @@ def test_run_scan_writes_manifest(tmp_path, monkeypatch, capsys):
         assert set(s) == {"file", "yaw", "pitch", "t"} and 0 <= s["yaw"] < 360 and (d / s["file"]).exists()
     assert m["shots"][18]["pitch"] == 30.0
     assert m["phone"]["profile"] == "pixel_8a_bare" and m["phone"]["model"] == "fake"
-    assert m["rig"]["camera_distance_mm"] == 180 and m["rig"]["fw"] == "0.2.0"
+    assert m["rig"]["camera_distance_mm"] == 180 and m["rig"]["fw"] == "0.3.0"
     assert m["profile"]["name"] == "quick" and fw.homed
     assert fw.cmds[-1] == {"cmd": "goto", "yaw": 0, "pitch": 0}             # parked
     assert (d / "poses.csv").exists()
@@ -579,3 +578,25 @@ def test_manifest_command(tmp_path):
         {"index": 1, "phone_file": "a.jpg", "ring": 0, "stop": 0, "shot": 0, "yaw": 10, "pitch": 5, "time": "10:00:01"}]}))
     assert scan.main(["manifest", str(d)]) == 0
     assert json.loads((d / "manifest.json").read_text())["shots"][0]["yaw"] == 10
+
+
+def test_plan_per_ring_steps_match_firmware():
+    res = scan.plan_scan((76, 31, 5), cam(), overlap=0.75, fill=0.7, rail=(150, 400))
+    p = res["profile"] if "profile" in res else res["prof"]
+    rs = p["ring_steps"]
+    assert len(rs) == len(p["rings"]) and all(1 <= x <= 360 for x in rs)
+    # same rule as rigcore: stops per ring = round(360 / step), summed
+    want = sum(max(1, round(360 / x)) for x in rs) * p["shots"]
+    assert scan.total_shots(p) == want == res["shots"]
+    assert len(scan.plan_stops(p)) == want // p["shots"]
+    assert not scan.validate_profile(p, scan.PITCH_LIMITS)
+    same = scan.plan_scan((76, 31, 5), cam(), overlap=0.75, fill=0.7, rail=(150, 400), per_ring_steps=False)
+    ps = same["profile"] if "profile" in same else same["prof"]
+    assert "ring_steps" not in ps and same["shots"] >= res["shots"]
+
+
+def test_validate_ring_steps():
+    good = {**scan.PROFILE_DEFAULTS, "rings": [0.0, 30.0], "ring_steps": [10, 0]}
+    assert not scan.validate_profile(good, scan.PITCH_LIMITS)
+    assert scan.validate_profile({**good, "ring_steps": [10, 0.5]}, scan.PITCH_LIMITS)
+    assert scan.validate_profile({**good, "ring_steps": [10, 0, 20]}, scan.PITCH_LIMITS)

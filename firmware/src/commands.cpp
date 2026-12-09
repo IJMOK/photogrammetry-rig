@@ -99,6 +99,18 @@ bool run(JsonVariantConst req, JsonObject resp) {
     ok = motion::gotoAngles(hy, req["yaw"] | 0.0f, hp, req["pitch"] | 0.0f, msg);
     return reply(resp, ok, ok && msg.isEmpty() ? String("moving") : msg);
   }
+  if (cmd == "release") {
+    if (scan::active()) return reply(resp, false, "not while a scan is running");
+    String ax = req["axis"] | "all";
+    bool p = ax != "yaw" && ax != "y", y = ax != "pitch" && ax != "p";
+    ok = motion::release(msg, p, y);
+    return reply(resp, ok, msg);
+  }
+  if (cmd == "level_here") {
+    if (scan::active()) return reply(resp, false, "not while a scan is running");
+    ok = motion::levelPitchHere(msg);
+    return reply(resp, ok, msg);
+  }
   if (cmd == "zero") {
     if (scan::active()) return reply(resp, false, "not while a scan is running");
     ok = motion::zeroYaw(msg);
@@ -246,6 +258,8 @@ void statusJson(JsonObject o) {
   o["uptime_s"] = millis() / 1000;
   o["heap"] = ESP.getFreeHeap();
   o["fw"] = FW_VERSION;
+  o["api"] = API_VERSION;
+  o["drivers_ok"] = motion::driversOk();
 }
 
 }  // namespace commands
