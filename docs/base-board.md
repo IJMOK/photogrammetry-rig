@@ -20,7 +20,7 @@ CAD or a constant at the top of `tools/gen_base.py` and re-run; never edit the
   - **Locating pockets** 2 mm deep, with 0.3 mm clearance, for both uprights, the camera rail, both light feet and the electronics box. The printed feet have R3 corners to match the 5 mm bit. Where a foot still has a sharp outside corner, the pocket gets a small round relief there instead.
   - **Cable drops**, one beside each upright and one by the electronics box.
   - **Hand holds** in both long sides.
-  - **Lightening holes** in the open areas, with 30 mm ribs between them.
+  - **Two wall keyholes** near the camera end, 400 mm apart (UK stud centres): hang the rig on two pan-head screws (head 9-11 mm, shank 4-5 mm), heavy end down. The heads sit on the board's face.
   - **Two 6 mm flip dowel holes** on the board's centre line.
 - **Side B, the underside:** **cable channels** 10 wide × 6 deep from each upright's drop to the box's drop. The motor and home-switch cables run in them, so nothing trails across the scan area.
 
@@ -45,12 +45,12 @@ pitch axis. At that height the circle swept by the tilting parts only reaches
 |---|---|---|---|
 | 1 | `A1_dowels_cable_drops.nc` | 6 mm dowel holes (helical) and the cable drops | dowel holes go into the sacrificial sheet: **leave that sheet clamped until side B is done** |
 | 2 | `A2_pockets.nc` | locating pockets, 2 mm, cleared from the middle out | |
-| 3 | `A3_handholds_lightening.nc` | through cuts with 2.5 mm tabs | |
+| 3 | `A3_handholds_keyholes.nc` | hand holds (2.5 mm tabs) and the two wall keyholes | |
 | 4 | `A4_outline.nc` | outside profile, 6 tabs | |
 | 5 | **flip** | cut the tabs (a flush-cut saw or a knife), turn the board over left-to-right about its long centre line, drop it onto the two dowels, clamp at the edges | **don't re-zero X or Y**. Re-touch Z on top of the flipped board |
 | 6 | `B1_underside_channels.nc` | cable channels | |
 
-Cutting times are in [checks.md](../cad/out/base/checks.md), about 50 min in all.
+Cutting times are in [checks.md](../cad/out/base/checks.md), about 37 min in all.
 
 ## Feeds (constants at the top of `tools/gen_base.py`)
 

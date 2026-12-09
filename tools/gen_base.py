@@ -60,7 +60,8 @@ CABLE_HOLE = (14.0, 24.0) # cable drop slot beside each upright and the electron
 CHANNEL_W, CHANNEL_D = 10.0, 6.0
 DOWEL_D = 6.0             # 6 mm dowels (or drill shanks) in the sacrificial sheet
 HANDLE = (110.0, 32.0)    # hand-hold slots
-LIGHTEN = True
+LIGHTEN = False           # Rob 9 Dec: no lightening holes, just hand holds + wall keyholes
+KEYHOLE = dict(head_d=12.0, slot_w=6.0, slot_l=15.0, pitch=400.0, from_edge=45.0)   # hangs on 2 pan-head screws (400 = UK stud centres)
 LIGHT_KEEP = 30.0         # lightening holes stay this far from everything
 LIGHT_RIB = 30.0          # ribs between lightening holes
 LIGHT_GRID = 150.0
@@ -192,6 +193,15 @@ def layout(parts):
             else:
                 continue
             break
+
+    # wall keyholes near the +Y (camera) end: hung from there the heavy end is down.
+    # Head hole, then a slot towards the top edge; the screw heads sit on the board's face
+    k = KEYHOLE
+    for sx in (-1, 1):
+        cx, cy = sx * k["pitch"] / 2, oy1 - k["from_edge"]
+        kp = unary_union([Point(cx, cy).buffer(k["head_d"] / 2, quad_segs=24),
+                          slot(cx, cy + k["slot_l"] / 2, k["slot_l"] + k["slot_w"], k["slot_w"], 90)])
+        through.append({"name": "wall keyhole", "poly": kp, "tabs": 0})
 
     # lightening: what's left, in a grid of ribs
     if LIGHTEN:
@@ -425,12 +435,12 @@ def jobs(L):
         g.z = Z_SAFE
     files["A2_pockets.nc"] = g
 
-    g = G("BASE BOARD - A3 HAND HOLDS + LIGHTENING", setup + [f"THROUGH CUTS WITH {TAB_H:g} MM TABS: CUT THE TABS AFTER SIDE B"])
-    for t in order([t for t in L["through"] if t["name"] in ("hand hold", "lightening")],
+    g = G("BASE BOARD - A3 HAND HOLDS + WALL KEYHOLES", setup + [f"THROUGH CUTS WITH {TAB_H:g} MM TABS: CUT THE TABS AFTER SIDE B"])
+    for t in order([t for t in L["through"] if t["name"] in ("hand hold", "lightening", "wall keyhole")],
                    key=lambda t: (t["poly"].centroid.x - x0, t["poly"].centroid.y - y0)):
         for ring in rings(to_machine_a(t["poly"], x0, y0).buffer(-R)):
             profile(g, ring, THROUGH, t["tabs"])
-    files["A3_handholds_lightening.nc"] = g
+    files["A3_handholds_keyholes.nc"] = g
 
     g = G("BASE BOARD - A4 OUTLINE", setup + ["OUTSIDE PROFILE WITH 6 TABS. DON'T UNCLAMP: SEE THE SETUP SHEET FOR THE FLIP"])
     for ring in rings(to_machine_a(L["outline"], x0, y0).buffer(R, quad_segs=16)):
@@ -479,7 +489,7 @@ def checks(L, parts):
             worst = min(worst, cuts[i][1].distance(cuts[j][1]))
     row(f"cuts at least {MIN_WEB:g} mm apart", worst >= MIN_WEB - 1e-6, f"closest {worst:.1f} mm")
     for t in L["through"]:
-        if t["name"] in ("hand hold", "lightening") or t["name"].startswith("cable"):
+        if t["name"] in ("hand hold", "lightening", "wall keyhole") or t["name"].startswith("cable"):
             room = t["poly"].buffer(-R)
             row(f"{t['name']}: tool fits", not room.is_empty, "")
     row(f"channels leave {PLY_T - CHANNEL_D:g} mm of ply", PLY_T - CHANNEL_D >= 5.0, "")

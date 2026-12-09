@@ -32,30 +32,78 @@ fixed = {
     "kw11_home": vit["kw11_home"],
     "base_board": Part.makeBox(800, 800, 20, V(-400, -400, pt.base_z(P) - 20)),
 }
-# everything else standing on the board: electronics box, camera rail, light feet
-for mod, names in (("electronics", list(el.PARTS)), ("camera", ["camera_rail"]), ("lights", ["light_foot"])):
-    m = {"electronics": el, "camera": cam, "lights": lt}[mod]
-    for n in names:
-        shp = m.PARTS[n][0](P)
-        for inst, pl in rig.placements(P, mod, n, 0.0):
-            s = shp.copy()
-            s.Placement = pl.multiply(s.Placement)
-            fixed[inst] = s
+# everything else around the cradle: electronics box, the whole camera post +
+# cradle + phone, lights (with their bought parts), as placed in the rig
+from parts import cradle as cr
+import copy
+MODS = {"electronics": el, "camera": cam, "cradle": cr, "lights": lt}
+SKIP = {"knob_m4"}                    # drawn loose at the origin, not in its working place
+
+
+def module_shapes(P, mods):
+    out = {}
+    for mod in mods:
+        m = MODS[mod]
+        items = [(n, e[0]) for n, e in m.PARTS.items() if n not in SKIP]
+        vits = m.vitamins(P) if hasattr(m, "vitamins") else {}
+        items += [("vit_" + n, (lambda s: (lambda P: s))(s)) for n, s in vits.items()]
+        for n, fn in items:
+            base = n[4:] if n.startswith("vit_") else n
+            pls = rig.placements(P, mod, base, 0.0)
+            if not pls:
+                continue
+            shp = fn(P)
+            for inst, pl in pls:
+                s = shp.copy()
+                s.Placement = pl.multiply(s.Placement)
+                out[f"{mod}:{'vit_' if n.startswith('vit_') else ''}{inst}"] = s
+    return out
+
+
+fixed.update(module_shapes(P, ["electronics", "camera", "cradle", "lights"]))
+
+
+def sweep(moving, fixed, angles):
+    res = {}
+    for a in angles:
+        hits = []
+        for mn, m in moving.items():
+            s = m.copy()
+            s.rotate(V(0, 0, az), V(1, 0, 0), -a)
+            for fn, f in fixed.items():
+                if not s.BoundBox.intersect(f.BoundBox):
+                    continue
+                v = s.common(f).Volume
+                if v > 0.01:
+                    hits.append((mn, fn, v))
+        res[a] = hits
+    return res
+
 
 print(f"pitch axis z {az:.1f}, base board top z {pt.base_z(P):.1f}, swing r {pt.swing_r(P):.1f}")
+angles = list(range(int(P.pitch_min), int(P.pitch_max) + 1, 5))
+res = sweep(moving, fixed, angles)
 bad = 0
-for a in range(int(P.pitch_min), int(P.pitch_max) + 1, 5):
-    hits = []
-    for mn, m in moving.items():
-        s = m.copy()
-        s.rotate(V(0, 0, az), V(1, 0, 0), -a)
-        for fn, f in fixed.items():
-            if not s.BoundBox.intersect(f.BoundBox):
-                continue
-            v = s.common(f).Volume
-            if v > 0.01:
-                hits.append(f"{mn} x {fn}: {v:.1f}")
-    if hits:
-        bad += 1
-    print(f"pitch {a:4d}: " + ("clear" if not hits else "; ".join(hits)))
+for a in angles:
+    hits = res[a]
+    bad += bool(hits)
+    print(f"pitch {a:4d}: " + ("clear" if not hits else "; ".join(f"{m} x {f}: {v:.1f}" for m, f, v in hits)))
 print("sweep clear" if not bad else f"{bad} angles with clashes")
+
+# camera side vs the 250 disc: if they meet, how far back must the carriage go?
+cam_hit = sorted({a for a in angles for m, f, v in res[a] if f.split(":")[0] in ("camera", "cradle")})
+if cam_hit:
+    rail_max = P.rail_y0 + P.rail_len - 40.0
+    print(f"camera/cradle meets the swing at {cam_hit}: cam_dist {P.cam_dist:g} too close")
+    d = P.cam_dist
+    while d < rail_max:
+        d += 10.0
+        q = copy.copy(P)
+        q.cam_dist = d
+        fx = module_shapes(q, ["camera", "cradle"])
+        r2 = sweep(moving, fx, cam_hit)
+        if not any(r2.values()):
+            print(f"  clear from cam_dist ~{d:g} (rail allows up to ~{rail_max:g})")
+            break
+    else:
+        print(f"  still meets it at the end of the rail (~{rail_max:g})")

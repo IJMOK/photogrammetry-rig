@@ -368,8 +368,8 @@ ALT = [k for k in PARTS if k.endswith("_cased")]
 
 
 def vitamins(P):
-    """The cased phone, close enough to judge clearances: rounded case, camera
-    bar with the two lenses and flash, buttons."""
+    """The phone (P.phone: the bare 8a by default), close enough to judge
+    clearances: rounded body, camera bar with the two lenses and flash, buttons."""
     yt, zc, zs, zp, yb, ph = _frame(P)
     L, W, T = ph["L"], ph["W"], ph["T"]
     body = Part.makeBox(L, T, W, V(-L / 2.0, yb, zp))
@@ -385,20 +385,21 @@ def vitamins(P):
     except Exception:
         pass
     xl, zl = _lens(P)
+    sgn = -1.0 if ph["buttons_up"] else 1.0                # ultrawide + flash are further from the lens edge
     for dz, d in ((0.0, 10.0), (ph["uw_offset"], 9.0), (ph["flash_offset"], 4.0)):
-        bar = bar.cut(_ycyl(d, yb - ph["proud"] - 1, yb - ph["proud"] + 0.6, xl, zl + dz))
+        bar = bar.cut(_ycyl(d, yb - ph["proud"] - 1, yb - ph["proud"] + 0.6, xl, zl + sgn * dz))
     out = body.fuse(bar)
     if ph["btn_from"] is not None:
         zb = zp + W if ph["buttons_up"] else zp - 0.8
         out = out.fuse(Part.makeBox(ph["btn_to"] - ph["btn_from"], min(6.0, T - 2), 0.8,
                                     V(L / 2.0 - ph["btn_to"], yt - min(6.0, T - 2) / 2.0, zb)))
-    return {"phone_cased": out}
+    return {"phone": out}
 
 
 # the clip grips the phone by design; ring and retainer are pressed together
 # the *_cased parts are alternatives for the other phone: not checked against this one
-CLASH_SKIP = [("pol_ring", "pol_retainer"), ("pol_clip", "vit_phone_cased")] + \
-    [(a, b) for a in ALT for b in list(PARTS) + ["vit_phone_cased"] if a != b]
+CLASH_SKIP = [("pol_ring", "pol_retainer"), ("pol_clip", "vit_phone")] + \
+    [(a, b) for a in ALT for b in list(PARTS) + ["vit_phone"] if a != b]
 
 
 # edge finishing (lib/soften.py): lighter rounds on the sliding and dovetail parts;
