@@ -53,6 +53,19 @@ Ground rules:
 - **Centre it:** put the centring gauge in first, note where its point is, then
   get the object's middle to that height. The point marks the tilt axis, so a
   centred object stays in frame at every pitch.
+- **Centring gauge / level plug** (`holders.py`: `centring_gauge`, `level_plug`;
+  both on the standard bayonet, print plug down, no supports):
+  - the gauge's 1 mm-flat point is exactly on the tilt axis: 70 mm above the
+    platter (72 above the plug bottom; computed from `pitch.axis_z`). A 20 mm ring
+    with a cross sits round the point, and a groove on the ring marks the axis
+    height. Edge-on at pitch 0 the groove is a line through the axis; from above,
+    the point is in the middle of the cross. Centre the phone preview on it.
+  - the level plug is a 60 × 30 plate parallel to the platter, with a 1 mm channel
+    for a mini spirit level (up to 20 mm wide). The channel's back wall runs along
+    X (the pitch axis) when locked at yaw home, and its arrows point at the camera.
+    A level in the channel reads the pitch axis (is the base level?). Yaw 90° to read
+    pitch 0, or lay a phone with a level app on it. The 3 equal lugs lock in three
+    positions 120° apart: if the arrows don't face the camera, yaw 120°/240°.
 - Software: **`scan.py aim`** moves the rig to pitch 0, yaw 0, starts scrcpy, and
   reminds you to turn on Open Camera's crosshair.
 
@@ -69,6 +82,20 @@ Ground rules:
   - the bare 8a in landscape is simply at the bottom stop.
 - **Tilt:** **zero mark on the tilt joint**: phone level.
 - **Polariser on the phone:** see step 4.
+- **Setting aids (drawn, `cad/scripts/parts/camera.py`):**
+  - *Rail* (top, +X side, numbers every 20): read the tick at the carriage's
+    front face (groove + arrow). It is the distance from the lens to the object
+    centre along the line of sight, for the bare 8a with its cradle centred in
+    the clamp. Cased 8a: subtract 3.7. The lens sits 65.7 mm to the side of the
+    object, so the straight-line distance is √(reading² + 65.7²).
+  - *Column* (-X face): read at the sleeve top (arrow on the sleeve), eye level
+    with it. It gives the lens height above the pitch axis (0 = level with the
+    object centre). The bare 8a at the bottom stop reads about +4. Cased 8a:
+    subtract 41.7. Portrait is not drawn, so calibrate it.
+  - *Tilt*: line the clamp ear's index up with the long zero line on the head
+    ear's rim (front, -Y). The ticks are at 5/10/15/30°, but the serrations
+    lock only every 15°, so the 5° and 10° ticks only show how far off you are.
+  - Every scale follows the cradle and phone profile, so it updates on a rebuild.
 
 ## 4. Lights and cross-polarisation
 
@@ -144,26 +171,37 @@ alignment of a small, plain object far more reliable.
   needs the GPU.
 - A newer GPU would make all of them work.
 
-- **`tools/process.py`** (new) runs the whole thing from the scan folder:
-  1. **masks** (optional): background removal per photo;
-  2. **align**: COLMAP with the pose priors from `poses.csv`, so the turntable
-     background can't confuse it;
-  3. **scale**: from the coded targets or the 50 mm crosshairs, or from the
-     rig's known geometry: the camera distance is known, so the model can be
-     scaled from the camera positions alone;
-  4. **dense, mesh, texture**: OpenMVS;
-  5. **export**: OBJ and STL in mm, plus a report.
+- `tools/process.py` (exists, 9 Dec; see [processing.md](processing.md) for
+  install, run times and the report) runs the whole thing from the scan folder:
+  1. **checks** the photos: count, size, EXIF focal, duplicates, blur, exposure;
+  2. **masks** (optional, experimental): drop the still, dark background;
+  3. **align**: COLMAP on the CPU. The poses from `poses.csv` pick the match
+     pairs on big scans and check the result (model angles against rig angles).
+     **Feeding them to the mapper as priors is still to do;**
+  4. **scale**:
+     - now: the 50 mm crosshairs measured in MeshLab, then `process.py scale`;
+     - now, as a rough check: the rig's geometry (the camera distance from the
+       rail scale, as the cameras sit on a sphere);
+     - **from the coded targets: detection exists, the scale hook is still to do;**
+  5. **dense, mesh, texture**: OpenMVS (CPU);
+  6. **export**: OBJ and PLY, plus OBJ, PLY and STL in mm once scaled, and a report.
 
 ## 10. Is the model valid?
 
-`process.py` writes `scans/<name>/report.md` with pass or fail on:
-- cameras aligned: at least 95 %;
-- reprojection error: under about 1 px;
-- scale check: the crosshairs or targets measure 50.0 ± 0.2 mm;
-- mesh: watertight (or holes only where the holder was), with a small enough
-  edge length;
-- size: the bounding box against the calipered size you entered
-  (`--expect 76x31`).
+`process.py` writes `scans/<name>/process/report.md` (and `report.json`) with pass, warn or fail on
+(thresholds and fixes in [processing.md](processing.md#4-reading-the-report)):
+- the photos: count, one size, constant focal length, sharpness, exposure;
+- cameras aligned: at least 95 %, in **one** model (two or more = fail);
+- reprojection error: under about 1 px; 3D points and track length;
+- model angles against the rig's angles (a check only the rig can give);
+- mesh: face count, watertight (or holes only where the holder was);
+- scale applied, and whether the crosshairs and the camera distance agree.
+
+Still to do:
+- **an automatic crosshair or target check (50.0 ± 0.2 mm), needing the coded
+  targets;**
+- **an edge-length limit;**
+- **a size check against the calipered size you entered (`--expect 76x31`).**
 
 A fail says which step to redo (more photos, more light, better masks).
 Then continue in Blender, as in the processing guide (mirror for the lost wing).
@@ -179,7 +217,8 @@ Park at 0,0 (the scan does this), power off, lift by the hand holds, and hang it
 1. Homing, both options on both axes:
    - KW11-3Z and A3144 carriers;
    - magnet pockets;
-   - a second home connector on the PCB, plus yaw homing in the firmware.
+   - a second home connector on the PCB, plus yaw homing in the firmware
+     (done 9 Dec: J7 on IO21, firmware 0.2.0).
 2. Cradle arms redrawn to print lying down. Inserts move into the arms, and the
    housing gets clearance holes.
 3. Electronics box: panel DC jack, rocker switch, E-stop on the lid.
