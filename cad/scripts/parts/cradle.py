@@ -317,6 +317,14 @@ def pol_clip(P):
     s = s.cut(_ycyl(RING_OD + P.tol_slide, y_out - 1, y_in + 1, xl, zl))
     # room for the retainer flange behind the arm (lens near the edge: it reaches the bridge + pad)
     s = s.cut(_ycyl(RING_OD + 3.0 + 1.0, y_in - 0.01, pad_y0 + 1.0, xl, zl))
+    # angle index: a finger just outside the ring's flange at the top, pointing at its scale
+    r0 = (RING_OD + 6.0) / 2.0 + 0.5
+    yf0 = y_out - RING_FL + 0.2
+    fin = Part.makeBox(2.0, y_out - yf0 + 0.5, 2.5, V(xl - 1.0, yf0, zl + r0 + 0.8))
+    tip = Part.makePolygon([V(xl - 1.0, yf0, zl + r0 + 0.8), V(xl + 1.0, yf0, zl + r0 + 0.8),
+                            V(xl, yf0, zl + r0), V(xl - 1.0, yf0, zl + r0 + 0.8)])
+    tip = Part.Face(tip).extrude(V(0, y_out - yf0 + 0.5, 0))
+    s = s.fuse(fin.fuse(tip))
     return s.removeSplitter()
 
 
@@ -337,7 +345,17 @@ def pol_ring(P):
         s = s.cut(_ycyl(2.4, y_out - RING_FL - 1, y_out + 0.01, xl + r * math.cos(a), zl + r * math.sin(a)))
     s = s.cut(_ycyl(APERTURE, y_out - RING_FL - 1, y_in + 1, xl, zl))
     s = s.cut(_ycyl(FILM_D + 0.4, y_out - RING_FL + 1.2, y_in + 1, xl, zl))      # film seat + retainer bore
-    s = s.cut(Part.makeBox(1.0, 0.6, 3.0, V(xl - 0.5, y_out - RING_FL - 0.01, zl + APERTURE / 2.0 + 1.0)))  # tick
+    # angle scale on the flange's front face (prints on the bed): 10 deg ticks, longer every 30,
+    # longest at 0 / 180 (the film's axis); read against the clip's index finger at the top
+    yfr = y_out - RING_FL - 0.01
+    for i in range(36):
+        a = math.radians(90 + 10 * i)
+        r1 = 8.5 if i % 18 == 0 else (10.0 if i % 3 == 0 else 11.2)
+        r2 = 13.2
+        t = Part.makeBox(r2 - r1, 0.41, 0.8, V(r1, yfr, -0.4))
+        t.rotate(V(0, 0, 0), V(0, -1, 0), math.degrees(a))
+        t.translate(V(xl, 0, zl))
+        s = s.cut(t)
     return s.removeSplitter()
 
 
