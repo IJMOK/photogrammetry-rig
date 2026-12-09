@@ -66,10 +66,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:4px 6px;b
       <div><div class="lbl">Pitch (tilt)</div><div class="big"><span id="pitch">-</span>&deg;</div></div>
     </div>
     <div class="row mut" style="font-size:13px">
-      <span>Home switch: <b id="sw">-</b></span>&nbsp;·&nbsp;<span id="homing"></span><span id="err" class="err"></span>
+      <span>Pitch home: <b id="sw">-</b></span>&nbsp;·&nbsp;<span id="yswWrap" style="display:none">Yaw home: <b id="ysw">-</b>&nbsp;·&nbsp;</span><span id="homing"></span><span id="err" class="err"></span>
     </div>
     <div class="row">
-      <button class="pri" data-cmd="home">Home pitch</button>
+      <button class="pri" data-cmd="home" id="homeAll">Home pitch</button>
+      <button data-cmd="home" data-axis="yaw" id="homeYaw" style="display:none">Home yaw</button>
       <button data-cmd="zero">Zero yaw here</button>
       <button data-cmd="stop">Halt</button>
     </div>
@@ -197,15 +198,18 @@ function render(){
   const s=st,sc=s.scan||{};
   const stCls={idle:"",homing:"acc",running:"ok",paused:"warn",aborted:"bad",done:"ok"}[s.state]||"";
   pill("pState",s.estop?"bad":stCls,s.estop?"E-STOP":s.state);
-  pill("pHome",s.homed?"ok":"warn",s.homed?"homed":"not homed");
+  const yh=!!s.yaw_home,allH=yh?s.all_homed:s.homed;
+  pill("pHome",allH?"ok":"warn",allH?"homed":(yh&&(s.homed||s.yaw_homed)?(s.homed?"yaw":"pitch")+" not homed":"not homed"));
   const b=s.ble||{};pill("pBle",b.connected?"ok":(b.linked?"warn":""),b.connected?"BLE phone":(b.linked?"BLE pairing":"BLE waiting"));
   const w=s.wifi||{};pill("pWifi",w.mode==="sta"?"ok":(w.mode==="ap"?"warn":""),w.mode==="sta"?("Wi-Fi "+(w.rssi||"")+" dBm"):(w.mode==="ap"?"AP mode":"Wi-Fi…"));
   $("yaw").textContent=Number(s.yaw).toFixed(1);$("pitch").textContent=Number(s.pitch).toFixed(1);
   $("sw").textContent=s.home_switch?"TRIGGERED":"clear";
+  $("yswWrap").style.display=yh?"":"none";$("ysw").textContent=s.yaw_home_switch?"TRIGGERED":"clear";
+  $("homeAll").textContent=yh?"Home both":"Home pitch";$("homeYaw").style.display=yh?"":"none";
   $("homing").textContent=s.homing?("homing: "+s.homing+" "):"";
   $("err").textContent=s.error||"";
   const ban=$("banner");
-  if(s.estop){ban.style.display="block";ban.textContent="E-STOP: "+(s.estop_reason||"")+". Drivers are off. Clear the E-stop, then home before moving pitch.";}
+  if(s.estop){ban.style.display="block";ban.textContent="E-STOP: "+(s.estop_reason||"")+". Drivers are off. Clear the E-stop, then home again before moving pitch"+(yh?" or scanning":"")+".";}
   else ban.style.display="none";
   $("clear").style.display=s.estop?"block":"none";
   const pct=sc.total_shots?100*sc.shots/sc.total_shots:0;$("prog").style.width=pct+"%";
@@ -228,7 +232,7 @@ function render(){
   $("sys").textContent="fw "+s.fw+" · up "+fmtT(s.uptime_s)+" · heap "+Math.round((s.heap||0)/1024)+" kB · "+(w.ssid||"")+" "+(w.ip||"")+" · "+(w.host||"")+" · *open load can show at standstill";
 }
 // --- controls ---
-document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>send({cmd:b.dataset.cmd}));
+document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>{const o={cmd:b.dataset.cmd};if(b.dataset.axis)o.axis=b.dataset.axis;send(o);});
 $("steps").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("steps").querySelectorAll("button").forEach(x=>x.classList.remove("on"));b.classList.add("on");stepDeg=parseFloat(b.textContent);});
 document.querySelectorAll("[data-jog]").forEach(b=>b.onclick=()=>{const[a,sg]=b.dataset.jog.split(",");send({cmd:"jog",axis:a,deg:stepDeg*Number(sg)});});
 $("goto").onclick=()=>{const o={cmd:"goto"},y=$("gYaw").value,p=$("gPitch").value;if(y!=="")o.yaw=Number(y);if(p!=="")o.pitch=Number(p);send(o);};

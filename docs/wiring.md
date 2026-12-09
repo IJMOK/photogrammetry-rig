@@ -12,7 +12,8 @@ flowchart LR
         J1 --> C2["C2 100µF"] --> UP["Pitch TMC2209<br/>addr 1"]
         J1 --> BUCK["Mini560<br/>12V to 5V"]
         BUCK -->|"5V"| ESP["ESP32-DevKitC-32U"]
-        BUCK -->|"5V"| J4["J4 home"]
+        BUCK -->|"5V"| J4["J4 pitch home"]
+        BUCK -->|"5V"| J7["J7 yaw home"]
         ESP -->|"3V3"| UY
         ESP -->|"3V3"| UP
         ESP -->|"STEP 25, DIR 26, EN 4"| UY
@@ -20,12 +21,14 @@ flowchart LR
         ESP <-->|"UART: TX 17 via 1k, RX 16"| UY
         ESP <-->|"UART"| UP
         ESP -->|"IO19"| J4
+        ESP -->|"IO21 via W4 wire link"| J7
         ESP -->|"IO18"| J5["J5 E-stop"]
         ESP -->|"IO23 via 1k"| J6["J6 LED"]
     end
     UY -->|"MY 4-way"| MYAW["Yaw motor<br/>NEMA17"]
     UP -->|"MP 4-way"| MPIT["Pitch motor<br/>NEMA17"]
-    J4 --> HOME["Home: KW11-3Z switch COM+NC<br/>or A3144 hall"]
+    J4 --> HOME["Pitch home: KW11-3Z switch COM+NC<br/>or A3144 hall"]
+    J7 -.->|"optional"| YHOME["Yaw home: KW11-3Z switch COM+NC<br/>or A3144 hall"]
     J5 --> ESTOP["E-stop button, NC"]
     J6 --> LED["Panel LED"]
 ```
@@ -39,14 +42,17 @@ All on the PCB. Pin 1 is the first one named.
 | J1 | Left edge, between the drivers | **+12V** (top), **GND** (bottom) | 2-core from the PSU, 0.5mm² or more. 3A blade fuse in the + lead, near the PSU (off the board) |
 | MY | Left edge, by the yaw driver | 1B, 1A, 2A, 2B (top to bottom) | Yaw motor |
 | MP | Left edge, by the pitch driver | 1B, 1A, 2A, 2B (top to bottom) | Pitch motor |
-| J4 | Top right | GND, IO19, 5V (left to right) | Home switch or hall sensor |
+| J4 | Top right | GND, IO19, 5V (left to right) | Pitch home: switch or hall sensor |
+| J7 | Top right, above J4 | GND, IO21, 5V (left to right, same as J4) | Yaw home (optional): switch or hall sensor |
 | J5 | Top, middle | IO18, GND | E-stop button (NC) |
 | J6 | Top, left of middle | LED +, LED − | Panel LED (R4 1k is on the board) |
 | USB | ESP32, right edge | micro-USB | Flashing and log |
 
 **Motors.** The motors' cables are likely a 6-pin PH2.0 at the motor and a 4-pin XH (or Dupont) at the far end. MY and MP take a plain 4-way 2.54 header, or a JST-XH 4-way header (2.50 pitch fits the 2.54 holes) for a locking plug. Find the coil pairs with a meter: two pins with about 2–3Ω between them are one coil. One coil goes on 1A/1B, the other on 2A/2B. If a motor turns the wrong way, swap the two wires of one coil (or flip it in the firmware).
 
-**Home.** J4 has 5V, not 3V3, because the A3144 needs 4.5V or more. It's still safe for the ESP32: the A3144's output is open collector, so it only ever pulls IO19 down, and IO19 is pulled up to 3V3 inside the ESP32. Wire it 5V → VCC, GND → GND, IO19 → OUT. The hall reads LOW with the magnet there, so set `home_high_trig` to 0 in the firmware settings for a hall. The KW11-3Z microswitch goes COM and NC to IO19 and GND (the 5V pin unused): open (HIGH) = triggered, which is the firmware default.
+**Home.** J4 (pitch, IO19) and J7 (yaw, IO21) are wired the same way. They have 5V, not 3V3, because the A3144 needs 4.5V or more. It's still safe for the ESP32: the A3144's output is open collector, so it only ever pulls the pin down, and the pin is pulled up to 3V3 inside the ESP32. Wire it 5V → VCC, GND → GND, IO → OUT. The hall reads LOW with the magnet there (south pole facing its branded side), so set `home_high_trig` (pitch) or `yaw_home_high` (yaw) to 0 for a hall. The KW11-3Z microswitch goes COM and NC to IO and GND (the 5V pin unused): open (HIGH) = triggered, which is the firmware default.
+
+**Yaw home (optional).** Leave J7 empty if there's no yaw sensor (`yaw_home` 0, the default). IO21 reaches J7 through **W4**, an insulated wire link (about 30mm) on the component side, from the pad beside the ESP32's IO21 pin to the pad above J7; route it clear of the J5 plug. Then `set yaw_home 1` in the firmware ([firmware.md](firmware.md)).
 
 **E-stop.** An NC button between IO18 and GND. Pressed, or a broken wire, reads HIGH = stop.
 

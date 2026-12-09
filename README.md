@@ -20,7 +20,7 @@ the lost one can be mirrored and printed.
 | Pixel 8a cradle + rotating polariser disc | CAD done; lens position still estimated |
 | Holders (hex key, cup, collets, clamp) on a 3-lug bayonet | CAD done; bayonet v2 test strip to print |
 | Light stands + polariser frames for 2× Ulanzi VL49 | CAD done |
-| Firmware (ESP32, TMC2209 UART, BLE shutter, web UI) | builds, 13 native tests pass, PC simulator |
+| Firmware (ESP32, TMC2209 UART, BLE shutter, web UI, pitch + optional yaw homing) | 0.2.0 builds, 13 native tests pass, PC simulator |
 | Controller PCB (milled on the PrintNC) + box | G-code ready (V-bit, 2mm, 1mm drill + fixture pocket), 52 checks pass; box drawn |
 
 Start here:

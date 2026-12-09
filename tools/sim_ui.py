@@ -11,7 +11,8 @@ only (includes a minimal WebSocket server).
 Extra commands understood only by the simulator (from the browser devtools
 console: send({cmd:"sim_ble"})):
     sim_ble       toggle the fake phone connection
-    sim_switch    toggle a stuck home switch
+    sim_switch    toggle a stuck home switch ({cmd:"sim_switch",axis:"yaw"} for yaw)
+    sim_slip      make the turntable slip 45 deg (trips the yaw lost-steps check)
 """
 import argparse
 import base64
@@ -53,6 +54,10 @@ SCHEMA = [  # mirrors firmware/src/settings.cpp
     ("home_travel", "float", 10, 400, "max homing travel, deg", 160),
     ("home_timeout_s", "float", 5, 600, "homing timeout, s", 90),
     ("home_high_trig", "bool", 0, 1, "home pin HIGH = triggered (NC switch)", True),
+    ("yaw_home", "bool", 0, 1, "yaw home sensor fitted (GPIO21)", False),
+    ("yaw_home_deg", "float", -360, 360, "yaw angle at the yaw home sensor", 0),
+    ("yaw_home_dir", "int", -1, 1, "yaw homing direction (1 or -1)", 1),
+    ("yaw_home_high", "bool", 0, 1, "yaw home pin HIGH = triggered (NC switch)", True),
     ("estop_button", "bool", 0, 1, "physical E-stop on GPIO18 fitted", False),
     ("yaw_speed", "float", 1, 360, "jog/goto yaw speed, deg/s", 30),
     ("yaw_accel", "float", 1, 720, "jog/goto yaw accel, deg/s^2", 60),
@@ -86,6 +91,10 @@ def plan_stops(p, start_yaw=0.0):
                 yaw += -step if back else step
             out.append((pitch, yaw, r, i))
     return out
+
+
+def wrap180(d):
+    return (d + 180) % 360 - 180
 
 
 def move_time(d, v, a):
@@ -166,12 +175,16 @@ class Rig:
         self.profiles = builtin_profiles()
         self.yaw, self.pitch = Axis(), Axis()
         self.pitch.pos = self.pitch.target = 37.0  # wherever it was left
-        self.homed = False
+        self.homed = False      # pitch
+        self.yaw_homed = False  # yaw, only with a yaw home sensor
         self.homing = ""
+        self.home_axis, self.home_queue = "pitch", []
         self.home_t0 = 0
+        self.yaw_slip = 0.0  # platter angle minus what the steps say (sim_slip)
+        self.yaw_sw_prev = False
         self.estop, self.estop_reason, self.error = False, "", ""
         self.ble, self.presses = True, 0
-        self.stuck_switch = False
+        self.stuck_switch = self.stuck_yaw_switch = False
         self.scan = dict(state="idle", reason="", profile="standard", dry=False)
         self.stops, self.idx, self.sub, self.t_sub = [], 0, "", 0
         self.shots, self.shots_here, self.total = 0, 0, 0
@@ -187,13 +200,29 @@ class Rig:
     def switch(self):
         return self.stuck_switch or self.pitch.pos >= self.s["pitch_home_deg"] - 0.05
 
+    def yaw_switch(self):
+        """Yaw sensor: a ~10 deg zone starting at yaw_home_deg, on the side homing comes from."""
+        if not self.s["yaw_home"]:
+            return False
+        d = wrap180(self.yaw.pos + self.yaw_slip - self.s["yaw_home_deg"]) * self.home_dir("yaw")
+        return self.stuck_yaw_switch or -0.05 <= d < 10
+
+    def home_dir(self, axis):
+        return (1 if self.s["yaw_home_dir"] >= 0 else -1) if axis == "yaw" else 1
+
+    def trig(self, axis):
+        return self.yaw_switch() if axis == "yaw" else self.switch()
+
+    def all_homed(self):
+        return self.homed and (not self.s["yaw_home"] or self.yaw_homed)
+
     def active(self):
         return self.scan["state"] in ("homing", "running", "paused")
 
     def do_estop(self, why):
         self.yaw.target, self.yaw.v = self.yaw.pos, 0
         self.pitch.target, self.pitch.v = self.pitch.pos, 0
-        self.homing, self.homed = "", False
+        self.homing, self.homed, self.yaw_homed, self.home_queue = "", False, False, []
         self.estop, self.estop_reason = True, why
         if self.active():
             self.abort("E-stop: " + why)
@@ -204,13 +233,86 @@ class Rig:
         self.scan.update(state="aborted", reason=why)
         self.t_end = self.now()
 
-    def start_homing(self):
+    def start_homing(self, pitch=True, yaw=True):
+        """Same rules and replies as motion::startHoming: pitch first, then yaw (if fitted)."""
         if self.estop:
             return False, "E-stop active: clear it first"
-        self.homed, self.error = False, ""
-        self.homing, self.home_t0 = "seeking", self.now()
-        self.pitch.move_to(self.pitch.pos + self.s["home_travel"], self.s["home_fast"], self.s["home_fast"] * 4)
-        return True, "homing"
+        if self.homing:
+            return False, "already homing"
+        yaw = yaw and self.s["yaw_home"]
+        if not pitch and not yaw:
+            return False, "nothing to home" if self.s["yaw_home"] else "no yaw home sensor fitted (set yaw_home 1)"
+        if self.yaw.running() or self.pitch.running():
+            return False, "wait for motion to stop"
+        self.error = ""
+        self.home_queue = ["yaw"] if pitch and yaw else []
+        self.begin_axis("pitch" if pitch else "yaw")
+        return True, "homing pitch, then yaw" if pitch and yaw else ("homing pitch" if pitch else "homing yaw")
+
+    def begin_axis(self, axis):
+        s, ax, d = self.s, getattr(self, axis), self.home_dir(axis)
+        if axis == "yaw":
+            self.yaw_homed = False
+        else:
+            self.homed = False
+        self.home_axis, self.homing, self.home_t0 = axis, "seeking", self.now()
+        travel = 400 if axis == "yaw" else s["home_travel"]
+        if self.trig(axis):  # already on the sensor: move away first
+            ax.move_to(ax.pos - d * s["home_backoff"] * 3, s["home_fast"], s["home_fast"] * 4)
+            self.homing = "clearing switch"
+        else:
+            ax.move_to(ax.pos + d * travel, s["home_fast"], s["home_fast"] * 4)
+
+    def homing_fail(self, why):
+        getattr(self, self.home_axis).stop()
+        self.homing, self.home_queue = "", []
+        self.error = "%s homing failed: %s" % (self.home_axis, why)
+
+    def homing_tick(self):
+        s, a = self.s, self.home_axis
+        ax, d, on = getattr(self, a), self.home_dir(a), self.trig(a)
+        home = s["yaw_home_deg"] if a == "yaw" else s["pitch_home_deg"]
+        if self.now() - self.home_t0 > s["home_timeout_s"] / self.fast:
+            self.homing_fail("timeout")
+        elif self.homing == "clearing switch":
+            if not on:
+                ax.target, ax.v = ax.pos, 0
+                ax.move_to(ax.pos - d * s["home_backoff"], s["home_fast"], s["home_fast"] * 4)
+                self.homing = "backing off"
+            elif not ax.running():
+                self.homing_fail("sensor still triggered after moving away (wire broken? NC switch? polarity setting?)")
+        elif self.homing == "seeking" and on:
+            ax.pos = ax.target = home
+            ax.v = 0
+            if a == "yaw":
+                self.yaw_slip = 0.0  # the step count now matches the platter
+            ax.move_to(ax.pos - d * s["home_backoff"], s["home_fast"], s["home_fast"] * 4)
+            self.homing = "backing off"
+        elif self.homing == "seeking" and not ax.running():
+            self.homing_fail("sensor not found within %.0f deg" % (400 if a == "yaw" else s["home_travel"]))
+        elif self.homing == "backing off" and not ax.running():
+            if on:
+                self.homing_fail("sensor did not release after back-off")
+            else:
+                ax.move_to(ax.pos + d * (2 * s["home_backoff"] + 2), s["home_slow"], s["home_slow"] * 10)
+                self.homing = "re-approaching"
+        elif self.homing == "re-approaching" and on:
+            ax.pos = ax.target = home
+            ax.v = 0
+            if a == "yaw":
+                self.yaw_homed, self.yaw_slip = True, 0.0
+                ax.move_to(0, s["yaw_speed"], s["yaw_accel"])  # yaw 0 faces the camera
+            else:
+                self.homed = True
+                ax.move_to(s["pitch_park_deg"], s["pitch_speed"], s["pitch_accel"])
+            self.error = ""
+            self.homing = "parking"
+        elif self.homing == "re-approaching" and not ax.running():
+            self.homing_fail("sensor not found on slow re-approach")
+        elif self.homing == "parking" and not ax.running():
+            self.homing = ""
+            if self.home_queue:
+                self.begin_axis(self.home_queue.pop(0))
 
     def begin_running(self):
         y = self.yaw.pos
@@ -231,32 +333,17 @@ class Rig:
             self.pitch.step(sdt)
             s = self.s
             if self.homing:
-                if self.now() - self.home_t0 > s["home_timeout_s"] / self.fast:
-                    self.homing, self.error = "", "homing failed: timeout"
-                elif self.homing == "seeking" and self.switch():
-                    self.pitch.pos = self.pitch.target = s["pitch_home_deg"]
-                    self.pitch.v = 0
-                    self.pitch.move_to(self.pitch.pos - s["home_backoff"], s["home_fast"], s["home_fast"] * 4)
-                    self.homing = "backing off"
-                elif self.homing == "seeking" and not self.pitch.running():
-                    self.homing, self.error = "", "homing failed: switch not found"
-                elif self.homing == "backing off" and not self.pitch.running():
-                    if self.stuck_switch:
-                        self.homing, self.error = "", "homing failed: switch did not release after back-off"
-                    else:
-                        self.pitch.move_to(self.pitch.pos + 2 * s["home_backoff"] + 2, s["home_slow"], s["home_slow"] * 10)
-                        self.homing = "re-approaching"
-                elif self.homing == "re-approaching" and self.switch():
-                    self.pitch.pos = self.pitch.target = s["pitch_home_deg"]
-                    self.pitch.v = 0
-                    self.homed = True
-                    self.pitch.move_to(s["pitch_park_deg"], s["pitch_speed"], s["pitch_accel"])
-                    self.homing = "parking"
-                elif self.homing == "parking" and not self.pitch.running():
-                    self.homing = ""
+                self.homing_tick()
+            # yaw lost-steps check (motion.cpp safetyLoop): sensor seen far from yaw_home_deg
+            ysw = self.yaw_switch()
+            if ysw and not self.yaw_sw_prev and self.yaw_homed and not self.homing and \
+                    abs(wrap180(self.yaw.pos - s["yaw_home_deg"])) > 30:
+                self.yaw_homed = False
+                self.error = "yaw home seen at yaw %.1f deg: yaw lost steps, home again" % self.yaw.pos
+            self.yaw_sw_prev = ysw
             st = self.scan["state"]
             if st == "homing" and not self.homing:
-                if self.homed:
+                if self.all_homed():
                     self.begin_running()
                 else:
                     self.abort(self.error or "homing failed")
@@ -321,14 +408,15 @@ class Rig:
             if self.active():
                 self.abort("stopped")
             if self.homing:
-                self.homing, self.error = "", "homing cancelled"
+                self.homing, self.home_queue, self.error = "", [], "homing cancelled"
             self.yaw.stop()
             self.pitch.stop()
             return True, "stopping", {}
         if c in ("home", "jog", "goto", "zero") and self.active():
             return False, "not while a scan is running", {}
         if c == "home":
-            ok, m = self.start_homing()
+            ax = str(r.get("axis") or "all")
+            ok, m = self.start_homing(ax not in ("yaw", "y"), ax not in ("pitch", "p"))
             return ok, m, {}
         if c in ("jog", "goto"):
             if self.estop:
@@ -356,6 +444,7 @@ class Rig:
             return True, msg, {}
         if c == "zero":
             self.yaw.pos = self.yaw.target = 0
+            self.yaw_homed = False  # a hand-set zero, not the sensor's
             return True, "yaw zeroed", {}
         if c == "scan_start":
             if self.active():
@@ -374,8 +463,10 @@ class Rig:
             self.shots, self.total = 0, len(plan_stops(p)) * p["shots"]
             self.t_start, self.t_end = self.now(), 0
             self.stops = []
-            if not self.homed:
-                self.start_homing()
+            if not self.all_homed():
+                ok, m = self.start_homing()
+                if not ok:
+                    return False, m, {}
                 self.scan.update(state="homing", reason="homing first")
                 self.eta = estimate(p, plan_stops(p), 0, self.pitch.pos, 0) / self.fast
                 self.eta_stamp = self.now()
@@ -394,6 +485,8 @@ class Rig:
                 return False, "not paused", {}
             if not self.scan["dry"] and not self.ble:
                 return False, "phone still not connected", {}
+            if self.estop or not self.all_homed():
+                return False, "can't resume: E-stop or not homed", {}
             self.scan.update(state="running", reason="")
             self.sub = "move"
             self.update_eta()
@@ -440,9 +533,12 @@ class Rig:
                         errs.append("%s must be %g..%g" % (k, d[2], d[3]))
                         continue
                     s[k] = int(v) if d[1] == "int" else v
+                if k in ("yaw_invert", "yaw_home", "yaw_home_deg", "yaw_home_dir"):
+                    self.yaw_homed = False
             return not errs, "; ".join(errs) or "settings saved", {"settings": dict(s)}
         if c == "settings_reset":
             self.s = {k: d for (k, _, _, _, _, d) in SCHEMA}
+            self.yaw_homed = False
             return True, "settings reset to defaults", {}
         if c == "get_profiles":
             return True, "ok", profs()
@@ -496,8 +592,14 @@ class Rig:
             self.ble = not self.ble
             return True, "fake phone %s" % ("connected" if self.ble else "disconnected"), {}
         if c == "sim_switch":
+            if str(r.get("axis", "")).startswith("y"):
+                self.stuck_yaw_switch = not self.stuck_yaw_switch
+                return True, "yaw home sensor stuck: %s" % self.stuck_yaw_switch, {}
             self.stuck_switch = not self.stuck_switch
             return True, "home switch stuck: %s" % self.stuck_switch, {}
+        if c == "sim_slip":
+            self.yaw_slip += 45
+            return True, "platter slipped 45 deg", {}
         return False, "unknown command '%s'" % c, {}
 
     def status(self):
@@ -522,10 +624,11 @@ class Rig:
                                               resets=0, enabled=on)
             return {
                 "state": state, "estop": self.estop, "estop_reason": self.estop_reason, "error": self.error,
-                "homed": self.homed, "homing": self.homing, "moving": self.yaw.running() or self.pitch.running(),
+                "homed": self.homed, "yaw_homed": self.yaw_homed, "all_homed": self.all_homed(),
+                "yaw_home": self.s["yaw_home"], "homing": self.homing, "moving": self.yaw.running() or self.pitch.running(),
                 "yaw": round(self.yaw.pos, 2), "pitch": round(self.pitch.pos, 2),
                 "yaw_target": round(self.yaw.target, 2), "pitch_target": round(self.pitch.target, 2),
-                "home_switch": self.switch(), "estop_button": False,
+                "home_switch": self.switch(), "yaw_home_switch": self.yaw_switch(), "estop_button": False,
                 "pitch_min": self.s["pitch_min"], "pitch_max": self.s["pitch_max"],
                 "ble": {"connected": self.ble, "linked": self.ble, "peer": "aa:bb:cc:dd:ee:ff" if self.ble else "",
                         "shots": self.presses},

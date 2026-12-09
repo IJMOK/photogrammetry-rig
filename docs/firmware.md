@@ -1,7 +1,8 @@
 # Firmware
 
 PlatformIO (Arduino) firmware for the ESP32-DevKitC-32U. It drives the two
-steppers, homes the tilt axis, runs scans and presses the phone's shutter
+steppers, homes the tilt axis (and the turntable, if a yaw home sensor is
+fitted), runs scans and presses the phone's shutter
 over Bluetooth. You control it from a web page on your phone or PC, or over
 USB serial.
 
@@ -22,15 +23,47 @@ IOIN, GCONF, IFCNT and DRV_STATUS every second and shows them in the UI.
 A driver that does not answer over UART is not allowed to move: the
 microstep pins would give the wrong step size.
 
-**Homing.** One switch on pitch, at `pitch_home_deg` (default 90°). Homing
-moves towards it at `home_fast`, backs off `home_backoff`, then re-approaches
-at `home_slow`. Then it parks at `pitch_park_deg` (default 0°). If the switch
-is already open at the start, it moves away first. It gives up after
-`home_travel` degrees or `home_timeout_s`.
+**Homing.** Pitch has a home sensor at `pitch_home_deg` (default 90°). Yaw
+can have one too (optional, `yaw_home`). `home` homes pitch, then yaw if a
+yaw sensor is fitted; `home pitch` or `home yaw` does one axis. Each axis:
 
-Yaw has no switch. Yaw 0 is wherever it was at power-up, or wherever you
-press "Zero yaw here". You can jog yaw before homing. Pitch will not move,
-except to home, until it is homed.
+1. moves towards its sensor at `home_fast` (if the sensor is already
+   triggered, it moves away first);
+2. backs off `home_backoff`, then re-approaches at `home_slow`, and takes
+   that point as the home angle;
+3. parks: pitch at `pitch_park_deg` (default 0°), yaw at yaw 0.
+
+Pitch approaches from the side of its nearer soft limit and gives up after
+`home_travel` degrees. Yaw turns freely, so it searches in `yaw_home_dir`
+for up to 400° (just over a turn). Each axis also gives up after
+`home_timeout_s`. A failed pitch home cancels the queued yaw home.
+
+**Yaw home (optional).** Off by default (`yaw_home` 0). Then yaw 0 is
+wherever it was at power-up, or wherever you press "Zero yaw here". With a
+sensor on J7 (GPIO21) and `yaw_home` set to 1, homing sets yaw from the
+sensor. Two options, either one:
+
+- **A3144 hall**, face up in a pocket in the yaw housing deck; a 6×3 magnet
+  in the platter gear web (r30, at 300°) passes about 1.9 mm above it. Set
+  `yaw_home_high` 0.
+- **KW11-3Z roller microswitch** on the printed `yaw_switch_mount`, outside
+  the housing's −X wall (radial slots to adjust); a fin with a ramped lobe
+  on the platter gear (at 245°) trips it. Wire it NC and leave
+  `yaw_home_high` at 1.
+
+| Setting | Default | What |
+|---|---|---|
+| `yaw_home` | 0 | 1 = a yaw home sensor is fitted |
+| `yaw_home_deg` | 0 | yaw angle at the trigger point (−360…360). Set it so yaw 0 faces the camera |
+| `yaw_home_dir` | 1 | search direction, 1 or −1 |
+| `yaw_home_high` | 1 | 1 = input reads HIGH when triggered (KW11-3Z NC); 0 for the A3144 |
+
+"Zero yaw here", an E-stop, or changing `yaw_invert`, `yaw_home`,
+`yaw_home_deg` or `yaw_home_dir` clears "yaw homed".
+
+You can jog yaw before homing. Pitch will not move, except to home, until
+it is homed. A scan needs everything homed: pitch, plus yaw if a yaw sensor
+is fitted.
 
 **Soft limits.** Pitch targets are clamped to `pitch_min`…`pitch_max`
 (−45…+90°). Profiles with rings outside the limits are rejected.
@@ -46,8 +79,8 @@ each stop it moves, waits `settle_ms`, presses the shutter, waits
 `post_shot_ms` (so the phone can save), and repeats for each shot. With
 "reverse yaw each ring" on, odd rings run backwards, so the turntable never
 spins a full turn between rings. States: idle, homing, running, paused,
-aborted, done. The UI shows ring, stop, shots and an ETA. If pitch is not
-homed, Start homes first. If the phone disconnects, the scan pauses and will
+aborted, done. The UI shows ring, stop, shots and an ETA. If anything is
+not homed (pitch, or yaw with a yaw sensor), Start homes both first. If the phone disconnects, the scan pauses and will
 not resume until the phone is back. A **dry run** moves without taking
 photos.
 
@@ -66,10 +99,16 @@ built-ins" puts the three back.
 
 - E-stop (UI button, Esc key in the UI, serial `stop`, or the optional
   button on GPIO18) turns both drivers off at once and aborts any scan. It
-  latches: press "Clear E-stop", then home again (pitch may have dropped).
+  latches: press "Clear E-stop", then home again (pitch may have dropped;
+  yaw needs homing again too if it has a sensor).
 - A driver reporting over-temperature or a short triggers the E-stop.
-- If the home switch opens more than 3° away from the home angle (a broken
-  wire or lost steps), that is an E-stop too.
+- If the pitch home switch opens more than 3° away from the home angle (a
+  broken wire or lost steps), that is an E-stop too.
+- **Yaw lost-steps check.** Yaw passes its sensor once a turn. Outside
+  homing, if the sensor triggers more than 30° from `yaw_home_deg`, the
+  turntable has slipped or lost steps: "yaw homed" clears and the error
+  says to home again. It isn't an E-stop (nothing can fall). A running scan
+  carries on, but it won't resume after a pause until yaw is homed.
 - An OTA upload E-stops first.
 - Nothing blocks: the main loop runs about every millisecond.
 
@@ -93,14 +132,16 @@ them in the UI, over serial (`set <key> <value>`), or by REST.
 | TMC UART RX | 16 | straight to the same wire |
 | Yaw STEP / DIR / EN | 25 / 26 / 4 | EN active low, 10 kΩ pull-up |
 | Pitch STEP / DIR / EN | 32 / 33 / 13 | EN active low, 10 kΩ pull-up |
-| Home switch | 19 | INPUT_PULLUP, NC switch to GND. Open = triggered |
+| Pitch home | 19 | INPUT_PULLUP, J4. KW11-3Z NC to GND (HIGH = triggered), or A3144 (LOW = triggered, `home_high_trig` 0) |
+| Yaw home (optional) | 21 | INPUT_PULLUP, J7. The same two choices, polarity set by `yaw_home_high`. Ignored unless `yaw_home` is 1 |
 | E-stop button (optional) | 18 | INPUT_PULLUP, NC to GND. Open = stop. Set `estop_button` to 1 once fitted |
 | Status LED | 23 | fast blink = E-stop, medium = scanning, solid = phone connected, slow = waiting |
 
 Driver addresses: yaw = 0 (MS1 = MS2 = GND), pitch = 1 (MS1 = VIO,
 MS2 = GND).
 
-Because the switch is normally closed, a broken wire reads as "triggered".
+With an NC switch, a broken wire reads as "triggered". With an A3144 it
+reads as "clear", so homing fails with "sensor not found".
 The E-stop input is ignored unless `estop_button` is 1: with nothing fitted
 the pull-up would read as "stop".
 
@@ -133,8 +174,8 @@ The web page lives in `firmware/web/index.html`. Each build runs
 `firmware/tools/gen_web.py`, which gzips it into
 `firmware/include/web_index.h` (commit both).
 
-Last build (7 Dec 2026): RAM 19.6 % (64 KB of 320 KB), flash 63.3 %
-(1.24 MB of 1.9 MB OTA slot). 13 unit tests pass.
+Last build (9 Dec 2026, 0.2.0): RAM 19.6 % (64 KB of 320 KB), flash 63.4 %
+(1.25 MB of 1.9 MB OTA slot). 13 unit tests pass.
 
 ## Flashing
 
@@ -172,14 +213,16 @@ python tools/sim_ui.py --fast 20    # scans run 20x faster
 
 It serves the same page and fakes the rig (homing, scans, profiles,
 settings). From the browser console, `send({cmd:"sim_ble"})` toggles the fake
-phone, to test the auto-pause.
+phone, to test the auto-pause. With `yaw_home` set, it homes yaw too;
+`send({cmd:"sim_slip"})` slips the platter 45° to trip the yaw lost-steps
+check, and `send({cmd:"sim_switch",axis:"yaw"})` sticks the yaw sensor.
 
 ## First-boot checklist
 
 Do these with the motors free to turn and nothing on the platter.
 
 1. **Serial.** Open the monitor at 115200. You should see
-   `ScanRig 0.1.0 starting` and the Wi-Fi result. Type `help`.
+   `ScanRig 0.2.0 starting` and the Wi-Fi result. Type `help`.
 2. **Drivers over UART.** With 12 V on, type `drivers`. Both should show
    `"comm": true`, `"configured": true`, version 33 (0x21). If not: check
    12 V, the 1 kΩ resistor, the MS1/MS2 address straps and the RX wire.
@@ -191,19 +234,27 @@ Do these with the motors free to turn and nothing on the platter.
    anticlockwise seen from above (the convention the UI assumes). If it
    goes the other way, `set yaw_invert 1`. If it turns the wrong amount,
    check `yaw_ratio` and `microsteps`.
-5. **Pitch homing.** Keep a hand near the E-stop. `home`. The tilt should
+5. **Pitch homing.** Keep a hand near the E-stop. `home pitch`. The tilt should
    move towards +90° (up) and stop at the switch. If it moves away from the
    switch, type `stop`, then `clear`, `set pitch_invert 1` and home again.
 6. **Pitch jog.** `jog p -30`. Check the angle against a protractor or
    phone level. Fix `pitch_ratio` or `pitch_home_deg` if it's off.
-7. **Web UI.** Open <http://scanrig.local/> on the phone. Check that the
+7. **Yaw home (if fitted).** `set yaw_home 1`, and `set yaw_home_high 0`
+   for an A3144. Turn the platter slowly by hand (yaw driver off):
+   `yaw_home_switch` in `status` should be `true` only as the magnet or fin
+   passes. Then `home yaw`: it turns in `yaw_home_dir`, finds the sensor and
+   parks at yaw 0. Jog until the platter arrow faces the camera and read
+   the yaw (say +12°); take that off `yaw_home_deg` (from 0:
+   `set yaw_home_deg -12`) and `home yaw` again. The arrow should now face
+   the camera.
+8. **Web UI.** Open <http://scanrig.local/> on the phone. Check that the
    angles move when you jog, and that E-STOP turns the drivers off (the
    motors go limp).
-8. **Bluetooth.** On the Pixel: Settings → Connected devices → Pair new
+9. **Bluetooth.** On the Pixel: Settings → Connected devices → Pair new
    device → **ScanRig**. Then in Pixel Camera: Settings → Gestures →
    Volume key action → **Shutter**. Press "Test shutter" in the UI: the
    camera should take a photo. The BLE pill turns green when connected.
-9. **Dry run.** Start the "quick" profile with "Dry run" ticked. Watch one
+10. **Dry run.** Start the "quick" profile with "Dry run" ticked. Watch one
    full ring. Then a real quick scan with the phone in place.
 
 ## Tuning currents
@@ -234,7 +285,8 @@ before raising the current.
 
 ## Serial commands
 
-`help`, `status`, `home`, `jog y|p <deg>`, `goto <yaw> <pitch>` (`-` to skip
+`help`, `status`, `home [pitch|yaw]` (no argument: pitch, then yaw if
+fitted), `jog y|p <deg>`, `goto <yaw> <pitch>` (`-` to skip
 an axis), `zero`, `scan start [profile] [dry]`, `pause`, `resume`, `abort`,
 `stop` (E-stop), `clear` (clear the E-stop), `halt` (gentle stop), `shutter`,
 `set` (list), `set <key> <value>`, `profiles`, `profile default|delete
@@ -244,7 +296,20 @@ an axis), `zero`, `scan start [profile] [dry]`, `pause`, `resume`, `abort`,
 
 All replies are JSON. `POST /api/cmd` takes the same commands as the
 WebSocket, for example `{"cmd":"jog","axis":"y","deg":10}` or
-`{"cmd":"scan_start","profile":"quick","dry":true}`.
+`{"cmd":"scan_start","profile":"quick","dry":true}`. `home` takes an
+optional `"axis"`: `"all"` (default), `"pitch"` or `"yaw"`.
+
+Homing fields in the status:
+
+| Field | Meaning |
+|---|---|
+| `homed` | pitch is homed |
+| `yaw_homed` | yaw is homed on its sensor |
+| `all_homed` | ready to scan: pitch, plus yaw if `yaw_home` is 1 |
+| `yaw_home` | the `yaw_home` setting (a yaw sensor is fitted) |
+| `homing` | homing phase ("seeking", "backing off", …), empty when idle |
+| `home_switch`, `yaw_home_switch` | live sensor states, `true` = triggered |
+| `error` | last homing or safety message, e.g. a yaw lost-steps warning |
 
 | Method | Path | What |
 |---|---|---|
