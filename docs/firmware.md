@@ -117,6 +117,12 @@ built-ins" puts the three back.
 **Web UI.** Open <http://scanrig.local/> (or the IP shown on serial). One
 page, works on a phone. Big E-STOP bar always at the bottom. Status is
 pushed over a WebSocket at 5 Hz and on every change.
+The Position card has **Release (drivers off)** (both, yaw or pitch; not an
+E-stop, home again afterwards) and **Level here** (asks first; pitch homed and
+within 10° of 0 makes the current pitch 0 and saves `pitch_home_deg`). The
+profile editor has an optional **Yaw step per ring** list (blank = default
+step) and its shot count and ETA use it. The system line shows `drivers ok`
+or `FAULT` (`drivers_ok`).
 
 **Network.** Joins your Wi-Fi from `secrets.h`. If that fails within 15 s
 (or there is no `secrets.h`), it starts its own access point
@@ -218,6 +224,12 @@ settings). From the browser console, `send({cmd:"sim_ble"})` toggles the fake
 phone, to test the auto-pause. With `yaw_home` set, it homes yaw too;
 `send({cmd:"sim_slip"})` slips the platter 45° to trip the yaw lost-steps
 check, and `send({cmd:"sim_switch",axis:"yaw"})` sticks the yaw sensor.
+
+The simulator follows API 3: `ring_steps` (validation, stops, totals, ETA, and
+the per-ring `stops` in scan status), `release`, `level_here` (10° rule,
+updates `pitch_home_deg`), a `pitch_home_deg` change clearing homed, and status
+`api: 3` and `drivers_ok` (always true). It reports `fw` as `0.3.0-sim`, which
+`tools/scan.py doctor` reads as 0.3.0 (passes the MIN_FW check).
 
 ## First-boot checklist
 

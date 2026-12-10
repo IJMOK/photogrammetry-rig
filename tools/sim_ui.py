@@ -78,11 +78,21 @@ def builtin_profiles():
     ]
 
 
+def ring_step(p, r):
+    """Yaw step of ring r: ring_steps[r] if set and non-zero, else yaw_step (rigcore ringStepDeg)."""
+    rs = p.get("ring_steps") or []
+    return rs[r] if r < len(rs) and rs[r] > 0 else p["yaw_step"]
+
+
+def stops_in_ring(p, r):
+    return max(1, round(360 / ring_step(p, r)))
+
+
 def plan_stops(p, start_yaw=0.0):
-    n = max(1, round(360 / p["yaw_step"]))
-    step = 360 / n
     out, yaw = [], start_yaw
     for r, pitch in enumerate(p["rings"]):
+        n = stops_in_ring(p, r)
+        step = 360 / n
         back = p["serpentine"] and r % 2 == 1
         if r > 0 and not p["serpentine"]:
             yaw += step
@@ -125,6 +135,11 @@ def validate(p, s):
         return "ring pitch outside the soft limits"
     if not 1 <= p.get("yaw_step", 0) <= 360:
         return "yaw step must be 1-360 deg"
+    rs = p.get("ring_steps") or []
+    if not isinstance(rs, list) or len(rs) > len(rings):
+        return "ring_steps has more entries than rings"
+    if any(isinstance(x, bool) or not isinstance(x, (int, float)) or not (x == 0 or 1 <= x <= 360) for x in rs):
+        return "ring_steps must be 0 (use yaw_step) or 1-360 deg"
     if not 1 <= p.get("shots", 0) <= 10:
         return "shots per stop must be 1-10"
     return None
@@ -314,6 +329,32 @@ class Rig:
             if self.home_queue:
                 self.begin_axis(self.home_queue.pop(0))
 
+    def release(self, pitch, yaw):
+        """motion::release: drivers off without the E-stop latch; the axis must be homed again."""
+        if self.homing or self.yaw.running() or self.pitch.running():
+            return False, "stop first: still moving"
+        if yaw:
+            self.yaw_homed = False
+        if pitch:
+            self.homed = False
+        return True, "%s off (not an E-stop): turn by hand, then home again" % (
+            "both drivers" if pitch and yaw else "pitch driver" if pitch else "yaw driver")
+
+    def level_here(self):
+        """motion::levelPitchHere: the platter is level now, so pitch = 0 and pitch_home_deg follows."""
+        if not self.homed:
+            return False, "home pitch first"
+        if self.homing or self.pitch.running():
+            return False, "pitch is moving"
+        p = self.pitch.pos
+        if abs(p) > 10:
+            return False, "more than 10 deg from 0: jog near level first"
+        new = self.s["pitch_home_deg"] - p
+        self.s["pitch_home_deg"] = new
+        self.pitch.pos = self.pitch.target = 0.0
+        self.homed = True
+        return True, "pitch is level here: pitch_home_deg %.2f (was %.2f)" % (new, new + p)
+
     def begin_running(self):
         y = self.yaw.pos
         self.stops = plan_stops(self.prof, round(y / 360) * 360)
@@ -412,7 +453,7 @@ class Rig:
             self.yaw.stop()
             self.pitch.stop()
             return True, "stopping", {}
-        if c in ("home", "jog", "goto", "zero") and self.active():
+        if c in ("home", "jog", "goto", "zero", "release", "level_here") and self.active():
             return False, "not while a scan is running", {}
         if c == "home":
             ax = str(r.get("axis") or "all")
@@ -442,6 +483,11 @@ class Rig:
             if "yaw" in r:
                 self.yaw.move_to(r["yaw"], s["yaw_speed"], s["yaw_accel"])
             return True, msg, {}
+        if c == "release":
+            ax = str(r.get("axis") or "all")
+            return (*self.release(ax not in ("yaw", "y"), ax not in ("pitch", "p")), {})
+        if c == "level_here":
+            return (*self.level_here(), {})
         if c == "zero":
             self.yaw.pos = self.yaw.target = 0
             self.yaw_homed = False  # a hand-set zero, not the sensor's
@@ -533,6 +579,9 @@ class Rig:
                         errs.append("%s must be %g..%g" % (k, d[2], d[3]))
                         continue
                     s[k] = int(v) if d[1] == "int" else v
+                if k == "pitch_home_deg" and self.homed and not self.homing:
+                    self.homed = False  # the reported pitch is wrong until the next homing
+                    self.error = "pitch_home_deg changed: home again"
                 if k in ("yaw_invert", "yaw_home", "yaw_home_deg", "yaw_home_dir"):
                     self.yaw_homed = False
             return not errs, "; ".join(errs) or "settings saved", {"settings": dict(s)}
@@ -605,9 +654,9 @@ class Rig:
     def status(self):
         with self.lock:
             sc, now = self.scan, self.now()
-            per_ring = max(1, round(360 / self.prof["yaw_step"])) if self.prof else 0
             have = bool(self.stops) and sc["state"] != "idle"
             i = min(self.idx, len(self.stops) - 1) if self.stops else 0
+            per_ring = stops_in_ring(self.prof, self.stops[i][2] if have else 0) if self.prof else 0
             eta = 0
             if sc["state"] in ("running", "homing"):
                 eta = max(0, self.eta - (now - self.eta_stamp))
@@ -643,7 +692,7 @@ class Rig:
                          "shots": self.shots, "total_shots": self.total,
                          "elapsed_s": int(end - self.t_start) if self.t_start and sc["state"] != "idle" else 0,
                          "eta_s": round(eta)},
-                "uptime_s": int(now - self.t0), "heap": 123456, "fw": "sim",
+                "uptime_s": int(now - self.t0), "heap": 123456, "fw": "0.3.0-sim", "api": 3, "drivers_ok": True,
             }
 
 
