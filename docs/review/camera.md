@@ -342,3 +342,22 @@ Verdict: minor
 - Nut thickness 3.2 assumed for the M4x14/16 argument; a thicker nylon-insert nut (4.0-4.5) would not fit the 3.6 channel at all.
 - Roll/nod frequencies and 0.5 s decay are estimates (E 1.5 GPa, G 0.6 GPa, 3 % damping), to be checked with a phone video of the shutter tail.
 - Cradle's +X jaw base underside height (zc+10 assumed from `zs`) not checked against the STL for the 1 mm knob clearance.
+
+
+## Wave 3 (fixes)
+
+Decision 2 applied: tilt joint dropped. Only `cad/scripts/parts/camera.py` changed (no params.csv rows changed).
+
+**Structure:** the Arca clamp body is now part of `head_block` (one printed piece, `arca_clamp` removed from PARTS). Seat (`clamp_top_z`, `tilt_axis`) uses the same formulas as before, so the seat, lens_point and the scales are unchanged by construction (cradle code untouched). Ear, serrations, tilt knob, tilt nut, tilt scale/index and the 2 mm gap are gone. `serrations()` and `_serr_keep(P, y, z)` stay for lights.py (the unused `tilted` argument was dropped).
+
+- **head_block:** clamp body 64 x 52 x 14 runs back to the sleeve front; full-width 45 deg wedge under it down to the sleeve bottom (support-free; the review shows the wedge and the dovetail lip red only because both are exactly 45 deg). Clamp nut slot now x 0..3.6 (2.4 mm wall to the groove at x 6), bolt bore from x -10 (teardrop). Height lock: nut is a top-drop slot with a 2.5 mm outer wall, boss 7 -> 9.5 mm, 45 deg gusset under it, teardrop bolt hole. Inside chamfers: c_in 4 on the sleeve/wedge corners and the boss root; the 45 deg wedge is the main stiffener. The old tilt-nut hex pocket no longer exists (the thin-air pocket bug is gone); the lock nut slot goes through `cut_checked`.
+- **arca_jaw:** tongue end x 31 -> 36 (knob clears the body end by 4 mm), bore teardrop. Tongue underside overhang left as is (end face is the bolt head's bearing face; slow-bridge or iron it).
+- **camera_carriage:** ceiling corbel (14 wide at the top, 22 at the rail, 4 mm high, 45 deg sides, ~4 mm flat strips remain); boss-root chamfer 5 mm sides/back, 3 mm front; side M3 holes teardrop.
+- **camera_column:** cavity is an octagon with 5 mm inner chamfers (roof bridge 19.2 -> 9.2); insert holes teardrop + cut_checked.
+- **camera_rail:** screw counterbore 8.0 -> 8.4.
+- **arca_plate_test:** unchanged (seat unchanged). **knob_m4:** unchanged drive; note updated.
+- **Not done:** knob hex-head drive (would change the bolt type in cradle/lights too: needs Rob); BOSS_H 20 -> 14 lens reach (moves lens_point z by 6 mm, conflicts with "lens maths must not move"); rail_min/rail_max left (tools/scan.py reads them); camera_rail scale/legibility items.
+
+**Docs / other modules:** M4x16 -> M4x14 for the carriage lock and the Arca jaw bolt; rail wood screws 4x20 -> 4x16; height lock bolt stays M4x20 (or x16). Knob count 8 -> 7 (3 camera post: carriage, height, Arca jaw; 2 cradle; 2 lights). `cad/parts.csv` P23/P24, `docs/print-guide.md` camera_post plate (4 knobs -> 3, arca_clamp gone), assembly.md (no tilt step) need updating. Remaining sharp inside edges: rail channel/slot/counterbores, nut slots, dovetail seat and jaw faces, sleeve bore and column pocket (all mating).
+
+**Final output lines:** `python tools/cad.py camera`: all 7 parts OK, no warnings. clash camera: "no clashes". review camera: "149 sharp inside edges, 0 flat-topped holes, 15 overhang faces", no LOW/FLOATING. sweep: "sweep clear" (up to pitch 90).

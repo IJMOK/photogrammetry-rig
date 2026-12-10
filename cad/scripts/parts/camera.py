@@ -1,5 +1,6 @@
-"""Camera side: rail, carriage, column, sliding head block with a serrated
-tilt joint, Arca-Swiss clamp, knobs and a test Arca plate.
+"""Camera side: rail, carriage, column, sliding head block with the Arca-Swiss
+clamp built straight onto it (tilt joint dropped, Decision 2 of 10 Dec), knobs
+and a test Arca plate.
 
 Same frame as the turntable (yaw axis Z, deck top z=0, table at
 z = -housing_depth). The rail runs along +Y towards the camera; the
@@ -7,19 +8,18 @@ camera looks back along -Y at the object.
 
 Every adjuster is an M4 socket cap with a printed knob on its head, screwed
 into a captive nut: carriage lock (nut slides in the rail's T-channel),
-head-block height lock, tilt joint, Arca jaw.
+head-block height lock, Arca jaw.
 
 Setting aids (debossed 0.5 mm, see "setting aids" below):
   rail top (+X side)   lens-to-object distance, read at the carriage's front face
   column (-X face)     lens height above the pitch axis, read at the sleeve top
-  tilt joint rim       zero line + 5/10/15/30 deg ticks on the head-block ear,
-                       index line on the clamp ear
 """
 import math
 
 import FreeCAD as App
 import Part
 
+from lib import body as B
 from lib.body import cyl, hex_prism, text_solid
 
 V = App.Vector
@@ -76,8 +76,6 @@ RAIL_NUM_X = 6.85            # number centre line (x); numbers every 20 mm
 COL_TICKS = (4.0, 10.0)      # column -X face: tick band (y - column centre)
 COL_SHORT = 3.5
 COL_NUM_Y = 3.0              # numbers start here (y - column centre), running to -Y
-TILT_TICKS = ((0, 1.0, 6.1), (5, TICK_W, 2.3), (10, TICK_W, 2.3),
-              (15, TICK_W, 4.3), (30, TICK_W, 4.3))   # (deg, width, length along X), +- each
 
 
 def lens_point(P):
@@ -244,37 +242,6 @@ def sleeve_index(P):
     return Part.Face(Part.makePolygon(tri)).extrude(V(MARK_D + 0.5, 0, 0))
 
 
-def _rim_tick(P, x0, x1, w, deg):
-    """Mark across the tilt ear rim, at the front (-Y) turned by deg the way
-    the clamp turns for +deg of tilt."""
-    yt, zt = tilt_axis(P)
-    b = Part.makeBox(x1 - x0, 1.0 + MARK_D, w, V(x0, yt - P.ear_d / 2.0 - 1.0, zt - w / 2.0))
-    if deg:
-        b.rotate(V(0, yt, zt), V(1, 0, 0), -deg)
-    return b
-
-
-def tilt_scale(P):
-    """Head-block ear rim: zero line + 5/10/15/30 deg ticks, from the joint face."""
-    x1 = -P.serr_depth / 2.0 - 0.7
-    tools = []
-    for deg, w, ln in TILT_TICKS:
-        for sg in ((1,) if deg == 0 else (1, -1)):
-            tools.append(_rim_tick(P, x1 - ln, x1, w, sg * deg))
-    return Part.makeCompound(tools)
-
-
-def tilt_index(P):
-    """Clamp ear rim: index line, lined up with the zero line at tilt 0."""
-    x0 = P.serr_depth / 2.0 + 0.7
-    return _rim_tick(P, x0, P.ear_t - 0.7, 1.0, 0)
-
-
-def _ear_front_keep(P, x0, x1, dz):
-    yt, zt = tilt_axis(P)
-    r = P.ear_d / 2.0
-    return Part.makeBox(x1 - x0, 5.5, 2 * dz, V(x0, yt - r - 1.5, zt - dz))
-
 
 # ---------------------------------------------------------------- rail
 def camera_rail(P):
@@ -287,15 +254,19 @@ def camera_rail(P):
     top = zt + P.rail_h
     s = s.cut(Part.makeBox(slot_w, P.rail_len + 2, skin + 1, V(-slot_w / 2.0, y0 - 1, top - skin)))
     s = s.cut(Part.makeBox(ch_w, P.rail_len + 2, ch_h, V(-ch_w / 2.0, y0 - 1, top - skin - ch_h)))
-    for y in (y0 + 8.0, y0 + P.rail_len - 8.0):   # 4x20 wood screws into the base board, beside the slot
+    for y in (y0 + 8.0, y0 + P.rail_len - 8.0):   # 4x16 wood screws into the base board, beside the slot
         for sx in (-1, 1):
             s = s.cut(cyl(4.5, P.rail_h + 2, sx * 9.5, y, zt - 1))
-            s = s.cut(cyl(8.0, P.rail_h - 6.0 + 1, sx * 9.5, y, zt + 6.0))   # 1.5 mm walls each side
+            s = s.cut(cyl(8.4, P.rail_h - 6.0 + 1, sx * 9.5, y, zt + 6.0))   # 8.4: pan/csk heads run 7.5-8.2; walls 1.3 / 1.5
     s = s.cut(rail_scale(P))
     return s.removeSplitter()
 
 
 # ---------------------------------------------------------------- carriage + column
+BOSS_C_BACK, BOSS_C_SIDE, BOSS_C_FRONT = 5.0, 5.0, 3.0     # 45 deg-ish chamfer round the boss root (front: knob is 4 mm away)
+CORBEL_TOP, CORBEL_H = 14.0, 4.0     # ceiling corbel: 14 wide at the top (bridge), 22 at the rail, 45 deg sides
+
+
 def camera_carriage(P):
     z0 = _rail_top(P)
     yc = P.cam_dist
@@ -305,13 +276,29 @@ def camera_carriage(P):
     for sx in (-1, 1):
         x0 = inner if sx > 0 else -CAR_W / 2.0
         s = s.fuse(Part.makeBox(CAR_W / 2.0 - inner, CAR_L, SKIRT, V(x0, yc - CAR_L / 2.0, z0 - SKIRT)))
+    # ceiling corbel: raise the middle of the 30 mm underside so the bridge is 14 mm, 45 deg sides,
+    # ~4 mm flat strips stay on the rail top each side
+    hb = CORBEL_TOP / 2.0 + CORBEL_H
+    cor = _xprism([(-hb, z0 - 0.01), (hb, z0 - 0.01), (CORBEL_TOP / 2.0, z0 + CORBEL_H), (-CORBEL_TOP / 2.0, z0 + CORBEL_H)],
+                  yc - CAR_L / 2.0 - 1.0, yc + CAR_L / 2.0 + 1.0)
+    s = s.cut(cor)
     zb = z0 + CAR_T
     s = s.fuse(Part.makeBox(BOSS_W, BOSS_W, BOSS_H, V(-BOSS_W / 2.0, ycol - BOSS_W / 2.0, zb)))
+    # boss root chamfer (the camera moment goes through it, across the layers)
+    hw = BOSS_W / 2.0
+    ch = BOSS_C_SIDE
+    def ring(z, g):
+        return Part.makePolygon([V(-hw - ch * g, ycol - hw - BOSS_C_FRONT * g, z), V(hw + ch * g, ycol - hw - BOSS_C_FRONT * g, z),
+                                 V(hw + ch * g, ycol + hw + BOSS_C_BACK * g, z), V(-hw - ch * g, ycol + hw + BOSS_C_BACK * g, z),
+                                 V(-hw - ch * g, ycol - hw - BOSS_C_FRONT * g, z)])
+    s = s.fuse(Part.makeLoft([ring(zb - 0.01, 1.0), ring(zb + 5.0, 0.0)], True, True))
     sq = P.col_w + P.tol_fit
     s = s.cut(Part.makeBox(sq, sq, BOSS_H + 1, V(-sq / 2.0, ycol - sq / 2.0, zb)))
     s = s.cut(cyl(P.m4_clear, CAR_T + 2, 0, yc + LOCK_OFF, z0 - 1))
+    up = B.up_for(PARTS["camera_carriage"][3])
     for sx in (-1, 1):                      # 2x M3 into inserts in the column foot
-        s = s.cut(Part.makeCylinder(P.m3_clear / 2.0, BOSS_W / 2.0, V(sx * (BOSS_W / 2.0 + 0.01), ycol, zb + 10.0), V(-sx, 0, 0)))
+        s = B.cut_checked(s, B.teardrop(P.m3_clear, (BOSS_W - sq) / 2.0 + 1.0, V(sx * (BOSS_W / 2.0 + 0.01), ycol, zb + 10.0), V(-sx, 0, 0), up),
+                          "camera_carriage M3 side hole")
     s = s.cut(carriage_index(P))
     return s.removeSplitter()
 
@@ -322,17 +309,25 @@ def camera_column(P):
     w, t = P.col_w, P.col_wall
     s = Part.makeBox(w, w, P.col_len, V(-w / 2.0, ycol - w / 2.0, zb))
     foot = 30.0                              # solid foot takes the inserts
-    s = s.cut(Part.makeBox(w - 2 * t, w - 2 * t, P.col_len - foot - t, V(-w / 2.0 + t, ycol - w / 2.0 + t, zb + foot)))
+    # hollow with 5 mm 45 deg inner corners (octagon): roof bridge 19.2 -> 9.2, stiffer wall under the lock bolt
+    h, c = w / 2.0 - t, 5.0
+    z0, z1 = zb + foot, zb + P.col_len - t
+    pts = [(-h + c, -h), (h - c, -h), (h, -h + c), (h, h - c), (h - c, h), (-h + c, h), (-h, h - c), (-h, -h + c)]
+    poly = Part.makePolygon([V(x, ycol + y, z0) for x, y in pts] + [V(pts[0][0], ycol + pts[0][1], z0)])
+    s = B.cut_checked(s, Part.Face(poly).extrude(V(0, 0, z1 - z0)), "camera_column cavity")
+    up = B.up_for(PARTS["camera_column"][3])
     for sx in (-1, 1):
-        s = s.cut(Part.makeCylinder(P.insert_d / 2.0, P.insert_l, V(sx * (w / 2.0 + 0.01), ycol, zb + 10.0), V(-sx, 0, 0)))
+        s = B.cut_checked(s, B.teardrop(P.insert_d, P.insert_l, V(sx * (w / 2.0 + 0.01), ycol, zb + 10.0), V(-sx, 0, 0), up),
+                          "camera_column insert hole")
     s = s.cut(column_scale(P))
     return s.removeSplitter()
 
 
-# ---------------------------------------------------------------- tilt joint
+# ---------------------------------------------------------------- tilt-joint serrations (lights.py still uses these)
 def serrations(P, x_face, direction, phase_deg, y, z):
     """V teeth on a face in the YZ plane, pointing along +X (direction=1) or
-    -X (-1). Valleys at x_face - direction*d/2, ridges at x_face + direction*d/2."""
+    -X (-1). Valleys at x_face - direction*d/2, ridges at x_face + direction*d/2.
+    The camera head no longer has a tilt joint (Decision 2, 10 Dec); lights.py does."""
     n, d = P.serr_n, P.serr_depth
     r1, r2 = 6.0, P.ear_d / 2.0
     half = math.pi / n
@@ -351,74 +346,68 @@ def serrations(P, x_face, direction, phase_deg, y, z):
     return Part.makeCompound(teeth)
 
 
-def head_block(P):
-    _, yc = _col_xy(P)
-    yt, zt = tilt_axis(P)
-    so = _sleeve_o(P)
-    si = P.col_w + P.tol_slide
-    s = Part.makeBox(so, so, SLEEVE_H, V(-so / 2.0, yc - so / 2.0, zt - SLEEVE_H / 2.0))
-    s = s.cut(Part.makeBox(si, si, SLEEVE_H + 2, V(-si / 2.0, yc - si / 2.0, zt - SLEEVE_H / 2.0 - 1)))
-    # height lock: boss on the back with a captive nut, bolt presses the column
-    by = yc + so / 2.0
-    s = s.fuse(Part.makeBox(14.0, 7.0, 14.0, V(-7.0, by - 0.01, zt - 7.0)))
-    # ear: valleys at x = -d/2, body back to -ear_t, joined to the sleeve by a web
-    d = P.serr_depth
-    ear = Part.makeCylinder(P.ear_d / 2.0, P.ear_t - d / 2.0, V(-P.ear_t, yt, zt), V(1, 0, 0))
-    web = Part.makeBox(P.ear_t - d / 2.0, (yc - so / 2.0) - yt + 0.5, 28.0, V(-P.ear_t, yt, zt - 14.0))
-    s = s.fuse(ear).fuse(web).fuse(serrations(P, 0.0, +1, 0.0, yt, zt))
-    s = s.cut(Part.makeCylinder(P.m4_clear / 2.0, 40.0, V(-20.0, yt, zt), V(1, 0, 0)))
-    # tilt nut pocket on the outside of the ear, height-lock nut pocket + bolt hole
-    nut = hex_prism(P.m4_nut_af + 0.3, 3.4, 0, 0, 0, 30)
-    nut.rotate(V(0, 0, 0), V(0, 1, 0), -90)
-    nut.translate(V(-P.ear_t - 0.01, yt, zt))
-    s = s.cut(nut)
-    nut2 = hex_prism(P.m4_nut_af + 0.3, 3.4, 0, 0, 0, 30)
-    nut2.rotate(V(0, 0, 0), V(1, 0, 0), 90)
-    nut2.translate(V(0, by + 7.0 + 0.01, zt))
-    s = s.cut(nut2)
-    s = s.cut(Part.makeCylinder(P.m4_clear / 2.0, 20.0, V(0, by + 8.0, zt), V(0, -1, 0)))
-    s = s.cut(sleeve_index(P)).cut(tilt_scale(P))
-    return s.removeSplitter()
-
-
-def _tilted(P, shape):
-    yt, zt = tilt_axis(P)
-    if P.tilt_deg:
-        shape.rotate(V(0, yt, zt), V(1, 0, 0), -P.tilt_deg)
-    return shape
+# ---------------------------------------------------------------- head block + Arca clamp (one part)
+BOSS_Y = 9.5            # height-lock boss depth (7 -> 9.5: 2.5 mm wall outside the nut)
+JAW_TIP = 4.0           # tongue end of the moving jaw past the clamp body end (x 32 -> 36)
+WEDGE_Z0 = 0.0          # wedge bottom flush with the sleeve bottom (on the bed, rests on the carriage boss like the sleeve)
 
 
 def clamp_top_z(P):
+    # seat height: unchanged from the tilted design (tilt axis + ear radius + 2 + body thickness)
     return tilt_axis(P)[1] + P.ear_d / 2.0 + 2.0 + CLAMP_T
 
 
-def arca_clamp(P):
-    """Clamp body with the fixed jaw, the guide groove for the moving jaw,
-    the jaw-screw nut pocket and the mating tilt ear."""
+def _face_y(P):
+    """Front (-Y) face of the sleeve."""
+    return _col_xy(P)[1] - _sleeve_o(P) / 2.0
+
+
+def head_block(P):
+    """Sleeve on the column + the Arca clamp body built straight onto its front: seat at
+    clamp_top_z, fixed dovetail jaw on -X, groove for the moving jaw, nut slot, bolt bore.
+    A 45 deg wedge under the body (down to the sleeve bottom) keeps it support-free."""
+    _, yc = _col_xy(P)
     yt, zt = tilt_axis(P)
     zc = clamp_top_z(P)
+    so = _sleeve_o(P)
+    si = P.col_w + P.tol_slide
+    face = _face_y(P)
+    up = B.up_for(PARTS["head_block"][3])
+    s = Part.makeBox(so, so, SLEEVE_H, V(-so / 2.0, yc - so / 2.0, zt - SLEEVE_H / 2.0))
+    # clamp body, running back to the sleeve front face
+    y0, y1 = yt - CLAMP_L / 2.0, face + 0.5
+    s = s.fuse(Part.makeBox(CLAMP_W, y1 - y0, CLAMP_T, V(-CLAMP_W / 2.0, y0, zc - CLAMP_T)))
     c, bev = 0.15, P.arca_bev
     hw = P.arca_w / 2.0
-    s = Part.makeBox(CLAMP_W, CLAMP_L, CLAMP_T, V(-CLAMP_W / 2.0, yt - CLAMP_L / 2.0, zc - CLAMP_T))
     jaw = [(-CLAMP_W / 2.0, 0), (-hw - c, 0), (-hw - c + bev, bev), (-hw - c + bev, bev + JAW_EXTRA),
            (-CLAMP_W / 2.0, bev + JAW_EXTRA)]
-    s = s.fuse(_xprism([(x, zc + z) for x, z in jaw], yt - CLAMP_L / 2.0, yt + CLAMP_L / 2.0))
-    d = P.serr_depth
-    ear = Part.makeCylinder(P.ear_d / 2.0, P.ear_t - d / 2.0, V(d / 2.0, yt, zt), V(1, 0, 0))
-    web = Part.makeBox(P.ear_t - d / 2.0, 28.0, zc - CLAMP_T - zt + 0.5, V(d / 2.0, yt - 14.0, zt))
-    s = s.fuse(ear).fuse(web).fuse(serrations(P, 0.0, -1, 180.0 / P.serr_n, yt, zt))
-    s = s.cut(Part.makeCylinder(P.m4_clear / 2.0, 40.0, V(-20.0, yt, zt), V(1, 0, 0)))
-    # moving-jaw groove (open at +X), nut pocket dropped in from the top, blind bolt hole
+    s = s.fuse(_xprism([(x, zc + z) for x, z in jaw], y0, y1))
+    # wedge under the body, 50 deg from the bed (a 45 deg face this wide is borderline): body front edge down to the sleeve bottom
+    zb = zc - CLAMP_T
+    zw = zt - SLEEVE_H / 2.0 + WEDGE_Z0
+    yw = y0 + (zb - zw) * 0.8391          # tan(40 deg)
+    wv = [V(-CLAMP_W / 2.0, y0, zb), V(-CLAMP_W / 2.0, yw, zw), V(-CLAMP_W / 2.0, y1, zw), V(-CLAMP_W / 2.0, y1, zb), V(-CLAMP_W / 2.0, y0, zb)]
+    s = s.fuse(Part.Face(Part.makePolygon(wv)).extrude(V(CLAMP_W, 0, 0)))
+    # height lock: boss on the back with a captive nut slot (2.5 mm wall outside), bolt presses the column
+    by = yc + so / 2.0
+    s = s.fuse(Part.makeBox(14.0, BOSS_Y, 14.0, V(-7.0, by - 0.01, zt - 7.0)))
+    gus = [V(-7.0, by + BOSS_Y, zt - 7.0), V(-7.0, by - 0.01, zt - 7.0), V(-7.0, by - 0.01, zt - 7.0 - BOSS_Y), V(-7.0, by + BOSS_Y, zt - 7.0)]
+    s = s.fuse(Part.Face(Part.makePolygon(gus)).extrude(V(14.0, 0, 0)))
+    s = s.cut(Part.makeBox(si, si, SLEEVE_H + 2, V(-si / 2.0, yc - si / 2.0, zt - SLEEVE_H / 2.0 - 1)))
+    nw = P.m4_nut_af + 0.6
+    s = B.cut_checked(s, Part.makeBox(nw, 3.6, 7.0 + 4.4 + 0.01, V(-nw / 2.0, by + BOSS_Y - 2.5 - 3.6, zt - 4.4)), "head_block lock nut slot")
+    s = B.cut_checked(s, B.teardrop(P.m4_clear, BOSS_Y + 3.0 + 0.5, V(0, by + BOSS_Y + 0.01, zt), V(0, -1, 0), up), "head_block lock bolt hole")
+    # moving-jaw groove (open at +X), nut slot dropped in from the seat (x 0..3.6: 2.4 mm wall to the groove), bolt bore from x -10
     gw, gd = 10.3, 8.0
     s = s.cut(Part.makeBox(CLAMP_W / 2.0 - 6.0 + 1, gw, gd + 1, V(6.0, yt - gw / 2.0, zc - gd)))
-    s = s.cut(Part.makeBox(3.6, P.m4_nut_af + 0.6, 8.6, V(2.0, yt - (P.m4_nut_af + 0.6) / 2.0, zc - 8.3)))
-    s = s.cut(Part.makeCylinder(P.m4_clear / 2.0, 14.0, V(-6.0, yt, zc - 4.0), V(1, 0, 0)))
-    s = s.cut(tilt_index(P))
-    return _tilted(P, s.removeSplitter())
+    s = B.cut_checked(s, Part.makeBox(3.6, nw, 8.6, V(0.0, yt - nw / 2.0, zc - 8.3)), "head_block clamp nut slot")
+    s = B.cut_checked(s, B.teardrop(P.m4_clear, 16.5, V(-10.0, yt, zc - 4.0), V(1, 0, 0), up), "head_block clamp bolt bore")
+    s = s.cut(sleeve_index(P))
+    return s.removeSplitter()
 
 
 def arca_jaw(P):
-    """Moving jaw, shown in the clamped position."""
+    """Moving jaw, shown in the clamped position. Tongue ends 4 mm past the body end so the knob clears it."""
     yt, _ = tilt_axis(P)
     zc = clamp_top_z(P)
     c, bev = 0.15, P.arca_bev
@@ -426,9 +415,10 @@ def arca_jaw(P):
     jaw = [(CLAMP_W / 2.0, 0), (hw + c, 0), (hw + c - bev, bev), (hw + c - bev, bev + JAW_EXTRA),
            (CLAMP_W / 2.0, bev + JAW_EXTRA)]
     s = _xprism([(x, zc + z) for x, z in reversed(jaw)], yt - CLAMP_L / 2.0, yt + CLAMP_L / 2.0)
-    s = s.fuse(Part.makeBox(CLAMP_W / 2.0 - 1.0 - 9.0, 9.9, 7.6, V(9.0, yt - 4.95, zc - 7.6)))
-    s = s.cut(Part.makeCylinder(P.m4_clear / 2.0, 40.0, V(5.0, yt, zc - 4.0), V(1, 0, 0)))
-    return _tilted(P, s.removeSplitter())
+    s = s.fuse(Part.makeBox(CLAMP_W / 2.0 + JAW_TIP - 9.0, 9.9, 7.6, V(9.0, yt - 4.95, zc - 7.6)))
+    up = B.up_for(PARTS["arca_jaw"][3])
+    s = B.cut_checked(s, B.teardrop(P.m4_clear, 40.0, V(5.0, yt, zc - 4.0), V(1, 0, 0), up), "arca_jaw bolt bore")
+    return s.removeSplitter()
 
 
 def arca_plate_test(P):
@@ -444,7 +434,7 @@ def arca_plate_test(P):
     s = Part.makeLoft([lo, hi], True, True)
     s = s.fuse(Part.makeBox(2 * h2, 2 * h2, P.arca_t - bev, V(-h2, yt - h2, zc + bev)))
     s = s.cut(cyl(6.6, P.arca_t + 2, 0, yt, zc - 1))
-    return _tilted(P, s.removeSplitter())
+    return s.removeSplitter()
 
 
 # ---------------------------------------------------------------- knob
@@ -466,43 +456,53 @@ def knob_m4(P):
 
 PARTS = {
     "camera_rail": (camera_rail, "PETG", "flat, slot up, turned 45 deg to fit the bed diagonal", [(0, 0, 1, 45)]),
-    "camera_carriage": (camera_carriage, "PETG", "skirts down as modelled", None),
+    "camera_carriage": (camera_carriage, "PETG", "skirts down as modelled, flat on the bed", None),
     "camera_column": (camera_column, "PETG", "on its side", (0, 1, 0, 90)),
-    "head_block": (head_block, "PETG", "sleeve upright as modelled", None),
-    "arca_clamp": (arca_clamp, "PETG", "upside down (jaw on the bed, ear up)", (1, 0, 0, 180)),
+    "head_block": (head_block, "PETG", "sleeve upright as modelled (Arca seat up, 45 deg wedge under the clamp body: no supports)", None),
     "arca_jaw": (arca_jaw, "PETG", "upside down (tongue up)", (1, 0, 0, 180)),
     "arca_plate_test": (arca_plate_test, "PETG", "wide face down", None),
-    "knob_m4": (knob_m4, "PETG", "print 4 (+2 for the lights later); pocket up", (1, 0, 0, 180)),
+    "knob_m4": (knob_m4, "PETG", "3 on the camera post (carriage, height, Arca jaw) + 2 cradle + 2 lights = 7; pocket up", (1, 0, 0, 180)),
 }
 
 CLASH_SKIP = []
 
 
-def _serr_keep(P, y, z, tilted=False):
-    """Protected zone round a serrated tilt face (axis along X through y, z)."""
+def _serr_keep(P, y, z):
+    """Protected zone round a serrated tilt face (axis along X through y, z). lights.py uses it."""
     d = P.serr_depth
-    k = Part.makeCylinder(P.ear_d / 2.0 + 0.5, 2 * d + 1.0, V(-d - 0.5, y, z), V(1, 0, 0))
-    return [_tilted(P, k) if tilted else k]
+    return [Part.makeCylinder(P.ear_d / 2.0 + 0.5, 2 * d + 1.0, V(-d - 0.5, y, z), V(1, 0, 0))]
 
 
 # edge finishing (lib/soften.py)
 # scale marks are protected too: rounding text and tick edges would blur them
 def _head_keep(P):
     _, yc = _col_xy(P)
-    _, zt = tilt_axis(P)
+    yt, zt = tilt_axis(P)
+    zc = clamp_top_z(P)
     x = -_sleeve_o(P) / 2.0
-    return _serr_keep(P, *tilt_axis(P)) + [
-        Part.makeBox(2.0, 6.0, 6.0, V(x - 1.0, yc + sum(COL_TICKS) / 2.0 - 3.0, zt + SLEEVE_H / 2.0 - 6.5)),
-        _ear_front_keep(P, -P.ear_t + 0.4, -P.serr_depth / 2.0 - 0.4, 9.0)]
+    by = yc + _sleeve_o(P) / 2.0
+    return [
+        Part.makeBox(2.0, 6.0, 6.0, V(x - 1.0, yc + sum(COL_TICKS) / 2.0 - 3.0, zt + SLEEVE_H / 2.0 - 6.5)),   # sleeve index arrow
+        Part.makeBox(16.0, 20.0, 12.0, V(18.0, yt - 10.0, zc - 10.0)),                                          # moving-jaw groove mouth
+        Part.makeBox(8.6, 4.0, 14.0, V(-4.3, by + BOSS_Y - 6.4 - 0.2, zt - 5.0))]                                # lock nut slot
+
+
+def _head_zone(P):
+    """Where inside corners get the c_in chamfer: sleeve/wedge corners and the lock boss root."""
+    _, yc = _col_xy(P)
+    _, zt = tilt_axis(P)
+    zc = clamp_top_z(P)
+    face = _face_y(P)
+    by = yc + _sleeve_o(P) / 2.0
+    return [Part.makeBox(80.0, 2.0, (zc - CLAMP_T) - (zt - SLEEVE_H / 2.0) + 0.5, V(-40.0, face - 1.0, zt - SLEEVE_H / 2.0 + 0.4)),
+            Part.makeBox(18.0, BOSS_Y + 2.0, 16.0, V(-9.0, by - 1.0, zt - 8.5))]
 
 
 SOFTEN = {
     "camera_rail": {"r_foot": 3.0, "r_v": 4.0, "r_top": 2.0, "protect": _rail_keep},
     "camera_carriage": {"r_v": 5.0, "r_top": 2.0, "protect": _carriage_keep},
     "camera_column": {"protect": _column_keep},
-    "head_block": {"r_v": 4.0, "protect": _head_keep},
-    "arca_clamp": {"r_v": 1.0, "r_top": 0.0, "protect": lambda P: _serr_keep(P, *tilt_axis(P), tilted=True) + [
-        _tilted(P, _ear_front_keep(P, P.serr_depth / 2.0 + 0.4, P.ear_t - 0.4, 1.5))]},
+    "head_block": {"r_v": 4.0, "r_top": 0.0, "c_in": 4.0, "protect": _head_keep, "in_zone": _head_zone},
     "arca_jaw": {"r_v": 1.0, "r_top": 0.0},
     "arca_plate_test": {"r_v": 1.0, "r_top": 0.0},
 }
