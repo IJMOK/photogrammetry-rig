@@ -1,0 +1,29 @@
+{
+  "name": "Make Model (copy this file to cad/phones/<name>.json, fill in, set phone=<name> in cad/params.csv)",
+  "source": "where the sizes came from (spec sheet URL / measured with calipers, date)",
+  "bare": {"length": null, "width": null, "depth": null},
+  "cased": {"length": null, "width": null, "depth": null},
+  "use": "bare",
+  "buttons_edge": "down",
+  "_buttons_edge_note": "which long edge sits on the jaw ledges: 'down' = buttons edge down. Put the LENS edge down for the universal jaws (docs/measure-phone.md)",
+  "camera": {
+    "_note": "MEASURE viewed from the back, phone upright (top edge up), case as in 'use'",
+    "lens_from_top": null,
+    "lens_from_left": null,
+    "bar_top_from_top": null,
+    "bar_bottom_from_top": null,
+    "bar_proud_of_case_back": null,
+    "ultrawide_from_main": null,
+    "flash_from_main": null,
+    "hfov_deg": null,
+    "vfov_deg": null,
+    "f_number": null,
+    "focal_mm": null,
+    "sensor_diag_mm": null,
+    "image_px": null,
+    "close_focus_mm": null
+  },
+  "case": {"corner_radius": null},
+  "buttons": {"side": "right", "from_top": null, "to_top": null},
+  "usb_c": {"centre_from_left": null}
+}

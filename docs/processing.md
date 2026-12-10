@@ -137,10 +137,34 @@ use `--fresh` for that.
 Each dense level halves the image. For the 76 mm wing filling about 60 % of the
 frame, `medium` gives roughly 0.15 mm per depth pixel and `high` about 0.06 mm.
 
-### Expected run times on this PC (CPU, 4 cores / 8 threads, 24 GB)
+### Run times on this PC (CPU, Xeon E5-1620 v3, 4 cores / 8 threads, 24 GB)
 
-These are **rough estimates, not yet measured** on this PC. `process\log.txt` and the report's step table record the
-real times. Update this table after the first real runs.
+**Measured** on 10 Dec 2026 with the synthetic scan (`tools/make_synthetic_scan.py`:
+60 photos of 1200x900, textured ellipsoids on a platter, 3 rings x 20 yaws),
+`--quality low`, COLMAP 4.2.1 + OpenMVS 2.4.0. Whole run: **19m17s**.
+
+| Step | Measured, 60 photos at 1200x900 |
+|---|---|
+| Photo checks | 8 s |
+| Feature extraction (CPU SIFT) | 29 s |
+| Matching, exhaustive (1,770 pairs) | 2m15s |
+| Mapper | 1m52s |
+| Alignment analysis | 8 s |
+| Undistort | 9 s |
+| OpenMVS import | under 1 s |
+| Densify (level 2, depth maps 1196x897) | 13m24s |
+| Mesh (475,000 faces) | 1m26s |
+| Texture | 2m18s |
+| Export | under 1 s |
+
+Densify dominates. The depth maps were 1196x897, close to full size: OpenMVS's
+`--min-resolution` (default 640 px) and `--max-resolution` (2560) clamp what
+`--resolution-level 2` asks for, so a small photo is not shrunk by 4x. Real 4080 px
+photos undistorted to 2000 px (`low`) will give larger depth maps, so expect real
+photos to cost more per image than this table. Scale the densify time by the pixel count
+of the depth maps.
+
+**Still estimates** (not measured; 150-300 real phone photos):
 
 | Step | ~150 photos | ~300 photos |
 |---|---|---|
@@ -155,6 +179,29 @@ real times. Update this table after the first real runs.
 | Refine (high only) | 1-3 h | 2-5 h |
 | Texture | 5-15 min | 10-25 min |
 | **Total, medium / high** | **about 1-2.5 h / 4-8 h** | **about 2-5 h / 8-14 h (overnight)** |
+
+Matching 60 photos took 2m15s, and matching grows with the square of the photo
+count (1,770 pairs here, 11,175 for 150 photos), so the 150-photo exhaustive
+figure of 15-40 min looks about right.
+
+### Synthetic test scan
+
+`python tools/make_synthetic_scan.py` writes 60 JPEGs and a `manifest.json` into
+`scans/_synthetic` (about 45 s on 8 threads), then:
+```
+python tools/process.py run scans/_synthetic --quality low
+```
+Result on 10 Dec: **WARN**, with every alignment and mesh check PASS. Registration
+60/60, reprojection error 0.30 px, 17,921 points, track length 9.5, angles
+vs the rig 0.01 deg, focal estimated 942.1 px (true 941.8), 475,746 faces, scale
+from the camera distance 123.7 x 127.9 x 114.9 mm for a 120 mm platter plus the
+object. The two WARNs are expected for this scene:
+- **Exposure**: the photo's mean brightness moves more than 25 % between rings,
+  because the platter fills more of the frame at 45 deg than at -15 deg and the
+  background is dark. Real scans may do the same; check that the shutter and ISO
+  lines say "locked" before worrying.
+- **Watertight**: 68 open edges where the object floats above the platter and the
+  platter edge is cut.
 
 Tips:
 - Use pose pairs above about 200 photos.
