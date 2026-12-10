@@ -29,7 +29,7 @@ flowchart LR
     UP -->|"MP 4-way"| MPIT["Pitch motor<br/>NEMA17"]
     J4 --> HOME["Pitch home: KW11-3Z switch COM+NC<br/>or A3144 hall"]
     J7 -.->|"optional"| YHOME["Yaw home: KW11-3Z switch COM+NC<br/>or A3144 hall"]
-    J5 --> ESTOP["E-stop button, NC"]
+    J5 --> ESTOP["E-stop pole 2, NC<br/>(tells the firmware)"]
     J6 --> LED["Panel LED"]
 ```
 
@@ -54,7 +54,17 @@ All on the PCB. Pin 1 is the first one named.
 
 **Yaw home (optional).** Leave J7 empty if there's no yaw sensor (`yaw_home` 0, the default). IO21 reaches J7 through **W4**, an insulated wire link (about 30mm) on the component side, from the pad beside the ESP32's IO21 pin to the pad above J7; route it clear of the J5 plug. Then `set yaw_home 1` in the firmware ([firmware.md](firmware.md)).
 
-**E-stop.** An NC button between IO18 and GND. Pressed, or a broken wire, reads HIGH = stop.
+**E-stop (hardware).** Use a latching 2-pole mushroom button with two NC contact blocks:
+
+- **Pole 1 in the +12V lead** between the fuse and J1. Pressed, it cuts the power to everything: both
+  drivers stop whatever the ESP32 is doing, even if its firmware has hung. After releasing it the rig
+  boots again and must be homed before it moves (the firmware refuses motion until homed).
+- **Pole 2 between IO18 and GND (J5)**, as before. The firmware reads it and logs "E-stop button", which
+  is what the web UI shows if the 12V is cut while the board runs from USB on the bench. Leave J5
+  empty and `set estop_button 0` if you fit a single-pole button.
+
+The web UI's stop button only disables the drivers through the firmware: treat it as "pause", not as
+an emergency stop. (10 Dec review: the old wiring had IO18 only, so a hung ESP32 wouldn't stop.)
 
 ## Power
 

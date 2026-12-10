@@ -29,7 +29,7 @@ const Desc kTable[] = {
     {"yaw_invert", T::B, &cfg.yawInvert, 0, 1, "reverse yaw direction"},
     {"pitch_invert", T::B, &cfg.pitchInvert, 0, 1, "reverse pitch direction"},
     {"pitch_min", T::F, &cfg.pitchMin, -90, 0, "pitch soft limit low, deg"},
-    {"pitch_max", T::F, &cfg.pitchMax, 0, 120, "pitch soft limit high, deg"},
+    {"pitch_max", T::F, &cfg.pitchMax, 0, 92, "pitch soft limit high, deg (max 92: home overtravel is ~3.5 deg past 90)"},
     {"pitch_home_deg", T::F, &cfg.pitchHomeDeg, -90, 120, "pitch angle at the home switch"},
     {"pitch_park_deg", T::F, &cfg.pitchParkDeg, -90, 120, "pitch after homing"},
     {"home_fast", T::F, &cfg.homeFast, 0.5f, 60, "homing speed, deg/s"},

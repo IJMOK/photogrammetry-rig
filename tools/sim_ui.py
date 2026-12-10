@@ -45,7 +45,7 @@ SCHEMA = [  # mirrors firmware/src/settings.cpp
     ("yaw_invert", "bool", 0, 1, "reverse yaw direction", False),
     ("pitch_invert", "bool", 0, 1, "reverse pitch direction", False),
     ("pitch_min", "float", -90, 0, "pitch soft limit low, deg", -45),
-    ("pitch_max", "float", 0, 120, "pitch soft limit high, deg", 90),
+    ("pitch_max", "float", 0, 92, "pitch soft limit high, deg", 90),
     ("pitch_home_deg", "float", -90, 120, "pitch angle at the home switch", 90),
     ("pitch_park_deg", "float", -90, 120, "pitch after homing", 0),
     ("home_fast", "float", 0.5, 60, "homing speed, deg/s", 8),
@@ -69,7 +69,7 @@ SCHEMA = [  # mirrors firmware/src/settings.cpp
 
 
 def builtin_profiles():
-    base = dict(settle_ms=500, post_shot_ms=1500, shots=1, serpentine=True,
+    base = dict(settle_ms=1000, post_shot_ms=1500, shots=1, serpentine=True,
                 yaw_speed=30, yaw_accel=60, pitch_speed=15, pitch_accel=30)
     return [
         dict(base, name="quick", rings=[0, 30], yaw_step=20),

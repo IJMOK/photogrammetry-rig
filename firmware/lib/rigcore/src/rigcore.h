@@ -51,7 +51,7 @@ struct Profile {
   // optional per-ring yaw step (deg), parallel to rings; missing or 0 = yawStepDeg.
   // Rings far from 0 deg see the object foreshortened and need fewer stops.
   std::vector<float> ringSteps;
-  uint32_t settleMs = 500;
+  uint32_t settleMs = 1000;  // camera post rings ~0.5 s after a move (10 Dec review)
   uint32_t postShotMs = 1500;
   uint8_t shotsPerStop = 1;
   bool serpentine = true;   // reverse yaw direction on alternate rings

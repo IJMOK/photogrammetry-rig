@@ -7,7 +7,19 @@ cross-cutting items in `cross-cutting.md`. Evidence: `docs/print-review.md`
 (`python tools/cad.py review`), renders in `cad/out/review/` (`tools/render_part.py`), clash and
 sweep in `cad/out/review/clash.txt` (zero clashes, sweep clear: but see "what the checks miss").
 
-**Nothing has been changed yet.** Rob approves this plan first.
+**Approved by Rob 10 Dec, with my recommendations for section F** (decided below). Fixes in progress.
+
+## Decisions (10 Dec)
+
+1. E-stop: hardware stop. A second NC pole in the drivers' EN lines would need a new PCB, so the second
+   pole cuts the +12V lead instead (everything stops, re-home after); IO18 stays as the signal (wiring.md).
+2. Camera tilt joint: **dropped**. Pitch gives elevation; the clamp fixes straight to the sleeve
+   (stiffer, the scales stay true, fewer parts).
+3. Holder clamp: push-in (no tabs, lead-in tips).
+4. Bayonet rock: 3 deg wedge on the groove ceiling, tried on coupon_bay_test first.
+5. Yaw switch clearance: raise the hub 3 mm (HUB_H 29).
+6. Pitch motor margin: accepted for the wing on the 140 disc; documented as the limit for the 250 disc.
+7. Settle time default 500 -> 1000 ms; pitch_max capped at 92.
 
 ## Verdicts
 

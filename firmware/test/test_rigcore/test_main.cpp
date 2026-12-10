@@ -139,8 +139,8 @@ static void test_eta() {
   double waits = s.size() * (p.settleMs + kShutterPressMs + p.postShotMs) / 1000.0;
   TEST_ASSERT_TRUE(full > waits);
   TEST_ASSERT_TRUE(full < waits * 1.5);
-  // standard profile lands somewhere 5-8 minutes
-  TEST_ASSERT_TRUE(full > 300 && full < 480);
+  // standard profile lands somewhere 5-10 minutes
+  TEST_ASSERT_TRUE(full > 300 && full < 600);  // 1 s settle since 10 Dec
   // remaining time falls as the scan goes on
   double prev = full + 1;
   for (size_t i = 0; i <= s.size(); ++i) {

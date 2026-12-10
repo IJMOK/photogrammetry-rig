@@ -21,7 +21,7 @@ the lost one can be mirrored and printed.
 | Pixel 8a cradle (lens on the yaw axis) + any-phone sprung jaws, rotating 22 mm polariser disc / polariser arm | CAD done; Pixel lens position still estimated, portrait offset open |
 | Holders (hex key, cup, collets, clamp, centring gauge, level plug) on a 3-lug bayonet | CAD done; bayonet v2 test strip to print |
 | Light stands + polariser frames for 2× Ulanzi VL49 | CAD done |
-| Firmware (ESP32, TMC2209 UART, BLE shutter, web UI, pitch + yaw homing) | 0.3.0 builds, 14 native tests pass, PC simulator; not flashed |
+| Firmware (ESP32, TMC2209 UART, BLE shutter, web UI, pitch + yaw homing) | 0.3.1 builds (settle 1 s, pitch_max ≤ 92), 14 native tests pass, PC simulator; not flashed |
 | Processing (`tools/process.py`: COLMAP + OpenMVS on the CPU, pose priors, ArUco scale, report) | synthetic scan: 100 % aligned, 0.30 px, textured mesh in 19 min |
 | Controller PCB (milled on the PrintNC) + box | G-code ready (V-bit, 2mm, 1mm drill + fixture pocket), 52 checks pass; box drawn |
 

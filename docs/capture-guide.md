@@ -149,7 +149,7 @@ Ring = one pitch angle. Step = yaw angle between photos on that ring.
 - Yaw step no more than **15°**; 10° or less for glossy or thin objects.
 - Ring spacing no more than **20–25°** of pitch.
 - Thin edges need more photos, not fewer. The wing's edge is where it fails first.
-- Wait for the rig to settle after each move before firing (try 0.5–1 s).
+- Wait for the rig to settle after each move before firing (the default is 1 s: the camera post rings for about 0.5 s).
 
 ---
 

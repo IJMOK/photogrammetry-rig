@@ -26,6 +26,7 @@ project, cut with V-bits.
 | 0.1 µF ceramic | 2 | tree project (20): decoupling at each driver's VIO |
 | 5.08 mm 2-way screw terminals (KF2EDG) | 4 | tree project: 12 V in + 2 per motor, or use JST-XH |
 | 3 A ATO blade fuses | 1 | tree project (20), in an inline holder, or as Rob's PSU allows |
+| **E-stop: latching 2-pole mushroom button, 2× NC contacts (22 mm panel)** | 1 | **to buy** (10 Dec review): pole 1 cuts the +12 V lead, pole 2 to J5/IO18 ([wiring.md](wiring.md)). Rated ≥ 3 A DC |
 | 18 AWG silicone wire, 24 AWG jumpers | | tree project |
 | Single-sided FR4 copper clad (1.2 mm) | 1 blank, 150×200 assumed | the 2-up PCB panel needs at least 102×146 plus a margin; *check what size you have* (`BLANK_W/H` in tools/gen_pcb.py) |
 | 2 mm flat 2-flute carbide end mill | 1 | PCB: fixture pocket, clearing, 3.2 holes, cut-out (*check you have one*) |
