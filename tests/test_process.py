@@ -965,3 +965,60 @@ def test_draft_stops_after_alignment_then_resume_carries_on(tmp_path):
     fr2 = FakeRunner(shots)
     pipeline(scan, fr2, quality="medium", resume=True).run()
     assert "feature_extractor" not in fr2.subs() and "image_undistorter" in fr2.subs()
+
+
+# ====================================================================== 10 Dec answers
+def test_whole_mesh_expect_only_fails_when_too_small():
+    e = {"expected_mm": [76, 31], "measured_mm": [120.0, 60.0], "dev_pct": [57.9, 93.5], "max_dev_pct": 93.5,
+         "grade": "FAIL"}
+    assert pr.grade_expect({"expect": e})[0]["grade"] == "PASS"                  # holder + platter make it bigger
+    e2 = dict(e, measured_mm=[60.0, 25.0], dev_pct=[-21.0, -19.4])
+    assert pr.grade_expect({"expect": e2})[0]["grade"] == "FAIL"                 # smaller than the wing: scale wrong
+    assert pr.grade_expect({"expect": dict(e, cleaned=True)})[0]["grade"] == "FAIL"
+
+
+def test_edge_stats_and_grade():
+    verts = [(0, 0, 0), (0.4, 0, 0), (0, 0.4, 0), (0.4, 0.4, 0)]
+    faces = [[0, 1, 2], [1, 3, 2]]
+    e = pr.edge_stats(verts, faces)
+    assert e["median_mm"] == pytest.approx(0.4) and e["max_mm"] == pytest.approx(0.5657, abs=1e-3)
+    assert pr.grade_edges({"edges": e})[0]["grade"] == "PASS"
+    assert pr.grade_edges({"edges": pr.edge_stats(verts, faces, k=2.0)})[0]["grade"] == "WARN"
+    assert pr.grade_edges({"edges": pr.edge_stats(verts, faces, k=4.0)})[0]["grade"] == "WARN"      # run: warn only
+    assert pr.grade_edges({"edges": pr.edge_stats(verts, faces, k=4.0)}, final=True)[0]["grade"] == "FAIL"
+
+
+def test_measure_cleaned_stl(tmp_path):
+    # a 76 x 31 x 5 box, edges ~0.4 mm after subdividing the top face
+    verts, faces = [], []
+    nx, ny = 190, 78
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            verts.append((76.0 * i / nx, 31.0 * j / ny, 5.0))
+    for j in range(ny):
+        for i in range(nx):
+            a = j * (nx + 1) + i
+            faces += [[a, a + 1, a + nx + 1], [a + 1, a + nx + 2, a + nx + 1]]
+    base = len(verts)
+    verts += [(0, 0, 0), (76, 0, 0), (76, 31, 0), (0, 31, 0)]
+    faces += [[base, base + 2, base + 1], [base, base + 3, base + 2]]
+    p = tmp_path / "wing.stl"
+    pr.write_stl(p, verts, faces)
+    v2, f2 = pr.read_mesh(p)
+    assert len(f2) == len(faces) and len(v2) == len(verts)
+    lines = []
+    assert pr.measure(p, (76, 31), out=lines.append) == 0          # (bottom has 4 vertices, so height is trimmed away)
+    assert any("PASS  Size vs expected" in ln for ln in lines)
+    assert pr.measure(p, (90, 31), out=lines.append) == 2                    # 76 vs 90: -16 %
+
+
+def test_exposure_judged_on_exif_not_framing():
+    base = {"readable": 60, "sizes": {"4080x3072": 60}, "focal": {"6.1": 60}, "blur": {"available": False}}
+    framing = dict(base, exposure_time={"1/100": 60}, iso={"100": 60}, brightness={"outliers": ["a.jpg", "b.jpg"]})
+    ex = [c for c in pr.grade_images(framing) if c["key"] == "exposure"][0]
+    assert ex["grade"] == "PASS" and "framing" in ex["value"]
+    varied = dict(base, exposure_time={"1/100": 30, "1/60": 30}, iso={"100": 60})
+    assert [c for c in pr.grade_images(varied) if c["key"] == "exposure"][0]["grade"] == "WARN"
+    no_exif = dict(base, brightness={"outliers": ["a.jpg"]})
+    assert [c for c in pr.grade_images(no_exif) if c["key"] == "exposure"][0]["grade"] == "WARN"
+    assert [c for c in pr.grade_images(dict(base, readable=45)) if c["key"] == "photos"][0]["grade"] == "PASS"

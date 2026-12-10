@@ -23,6 +23,8 @@ Nothing gets installed by `process.py` itself. It looks for the tools in this or
 - the PATH;
 - the usual folders (`C:\Tools\COLMAP`, `C:\Tools\OpenMVS`, ...).
 
+On this PC the last one finds both, so nothing needs setting: `python tools/process.py doctor` works in any new terminal.
+
 ### Installed on this PC (10 Dec 2026)
 
 Both are the official Windows releases, unzipped into their own folders. No admin
@@ -257,11 +259,11 @@ runs again.
 
 | Check | PASS | WARN | FAIL | Usual fix |
 |---|---|---|---|---|
-| Photo count | ≥ 60 | 20-59, or some missing | < 20 | Bigger profile; `scan.py pull` again |
+| Photo count | ≥ 40 | 20-39, or some missing | < 20 | Bigger profile; `scan.py pull` again |
 | Image size | one size | | mixed | Same zoom, ratio and orientation for the whole scan |
 | EXIF focal length | constant | missing | changed | Lock zoom at 1x on the main lens |
 | Sharpness | ≤ 5 % soft | ≤ 25 % | more | Lock focus, longer settle, more light, `--skip-blurry` |
-| Exposure | locked | varied | | Manual ISO and shutter in Open Camera; check the panel batteries |
+| Exposure | EXIF shutter + ISO constant (brightness changes from framing are ignored) | shutter/ISO varied, or no EXIF and brightness varied | | Manual ISO and shutter in Open Camera; check the panel batteries |
 | Models | 1 | | 0 or 2+ | **2+ = fail**: the still background is fighting the turning object; plainer background, `--mask`, add a ring |
 | Photos registered | ≥ 95 % | 80-95 % | < 80 % | Add a ring or a smaller yaw step, more texture, check focus |
 | Mean reprojection error | < 1.0 px | 1-2 px | ≥ 2 px | Blur, a wobbly mount, focus drift; `--camera-model OPENCV` |
@@ -273,7 +275,8 @@ runs again.
 | Camera positions vs the rig | fit < 3 % | < 10 %, or the other sign convention fits better | more | Section 6b |
 | Scale applied | yes | no | | Section 6 |
 | Scale check (targets) | 50 mm measured to 0.2 mm | to 0.5 mm | worse | Section 6, D |
-| Size vs expected | within 3 % | within 10 % | worse | Section 6c |
+| Size vs expected (whole mesh) | not smaller than the object | | smaller by > 3 % (scale wrong) | Section 6c; the real check is `measure` on the cleaned mesh |
+| Mesh detail (edge length) | median < 0.5 mm | coarser | (only in `measure`) > 1.0 mm | `--quality high`, camera closer |
 
 The overall verdict is the worst row. Any FAIL in the photo checks or the
 alignment stops the run before the dense steps, unless you add `--force`. The
@@ -456,7 +459,12 @@ Full detail is in the [processing guide, section 5](processing-guide.md#5-blende
    - Overlays > Face Orientation should be all blue.
 6. **3D Print Toolbox > Check All**. Remesh (voxel 0.1-0.15 mm) if it won't go
    manifold. Copy the mounting peg or hole from the original.
-7. **Export** STL with *Selection only* ticked and scale 1.0, then slice it on the
+7. **Export** STL with *Selection only* ticked and scale 1.0.
+8. **Check it** before printing: `python tools/process.py measure wing.stl --expect 76x31`
+   (your calipered length x width, mm). PASS = within 3 % of the calipers and the
+   median edge under 0.5 mm (finer than a 0.4 nozzle can print). Measure the
+   *original* wing, not the mirrored copy, for the size check.
+9. Slice it on the
    P1S ([processing guide, section 7](processing-guide.md#7-printing-on-the-p1s)).
 
 ---

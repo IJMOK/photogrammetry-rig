@@ -64,7 +64,8 @@ THRESH = {
     "points": (5000, 1000),             # >= pass, >= warn
     "track_len": (3.0, 2.5),            # >= pass, >= warn
     "pose_deg": (1.5, 4.0),             # median |model - rig| relative angle: < pass, < warn
-    "photos": (60, 20),                 # >= pass, >= warn
+    "edge_mm": (0.5, 1.0),              # median mesh edge (mm): < pass, < warn (0.4 nozzle can't print finer)
+    "photos": (40, 20),                 # >= pass, >= warn (coverage is judged by registration + pose checks)
     "blurry_frac": (0.05, 0.25),        # <= pass, <= warn
     "faces": 50000,                     # fewer: warn
     "sphere_rms_pct": 2.0,              # camera-distance scale: fit worse than this: warn
@@ -1184,6 +1185,67 @@ def write_stl(path: Path, verts, faces):
             f.write(struct.pack("<12fH", *(x / ln for x in n), *pa, *pb, *pc, 0))
 
 
+def read_stl_mesh(path: Path):
+    """(vertices, faces) from a binary or ASCII STL; shared corners are merged (to 1 um)."""
+    data = path.read_bytes()
+    tris = []
+    n = struct.unpack("<I", data[80:84])[0] if len(data) >= 84 else -1
+    if len(data) == 84 + 50 * n:
+        for i in range(n):
+            v = struct.unpack("<9f", data[84 + 50 * i + 12:84 + 50 * i + 48])
+            tris.append((v[0:3], v[3:6], v[6:9]))
+    else:
+        pts = [tuple(float(x) for x in ln.split()[1:4]) for ln in data.decode("ascii", "replace").splitlines()
+               if ln.strip().startswith("vertex")]
+        tris = [tuple(pts[i:i + 3]) for i in range(0, len(pts) - 2, 3)]
+    idx, verts, faces = {}, [], []
+    for t in tris:
+        f = []
+        for p in t:
+            k = tuple(round(c, 3) for c in p)
+            if k not in idx:
+                idx[k] = len(verts)
+                verts.append(tuple(p))
+            f.append(idx[k])
+        faces.append(f)
+    return verts, faces
+
+
+def read_obj_mesh(path: Path):
+    verts, faces = [], []
+    for ln in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if ln.startswith("v "):
+            verts.append(tuple(float(x) for x in ln.split()[1:4]))
+        elif ln.startswith("f "):
+            faces.append([int(t.split("/")[0]) - 1 for t in ln.split()[1:]])
+    return verts, faces
+
+
+def read_mesh(path: Path):
+    """(vertices, faces) from .ply, .stl or .obj."""
+    ext = path.suffix.lower()
+    if ext == ".stl":
+        return read_stl_mesh(path)
+    if ext == ".obj":
+        return read_obj_mesh(path)
+    return read_ply_mesh(path)
+
+
+def edge_stats(verts, faces, k=1.0, max_faces=300000) -> dict:
+    """Median, 95th percentile and longest edge, in the mesh's units times k (mm after scaling)."""
+    step = max(1, len(faces) // max_faces)
+    ls = []
+    for fc in faces[::step]:
+        for j in range(len(fc)):
+            a, b = verts[fc[j]], verts[fc[(j + 1) % len(fc)]]
+            ls.append(k * math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2))
+    if not ls:
+        return {"median_mm": None}
+    ls.sort()
+    return {"median_mm": round(ls[len(ls) // 2], 4), "p95_mm": round(ls[int(0.95 * (len(ls) - 1))], 4),
+            "max_mm": round(ls[-1], 4), "edges": len(ls)}
+
+
 def mesh_stats(path: Path) -> dict:
     """Vertex/face counts, open (boundary) and non-manifold edges, bounding box."""
     try:
@@ -1238,10 +1300,20 @@ def detect_aruco(img_dir: Path, names: list[str], dict_name="DICT_4X4_50") -> di
         im = cv2.imread(str(img_dir / n), cv2.IMREAD_GRAYSCALE)
         if im is None:
             continue
-        corners, ids, _ = detect(im)
-        if ids is not None and len(ids):
-            per[n] = {int(i): c.reshape(-1, 2).round(2).tolist() for i, c in zip(ids.flatten(), corners)}
-            ids_count.update(int(i) for i in ids.flatten())
+        found = {}
+        # full size first, then 1/2 and 1/4 for markers still missing: the detector's threshold window is
+        # fixed in pixels, so out-of-focus markers (the Pixel's depth of field is about +-5 mm) only show up
+        # on a smaller copy. Corners from a copy are mapped back to full-size pixels.
+        for f in (1, 2, 4):
+            sm = im if f == 1 else cv2.resize(im, None, fx=1.0 / f, fy=1.0 / f, interpolation=cv2.INTER_AREA)
+            corners, ids, _ = detect(sm)
+            if ids is not None:
+                for i, c in zip(ids.flatten(), corners):
+                    if int(i) not in found:
+                        found[int(i)] = ((c.reshape(-1, 2) + 0.5) * f - 0.5).round(2).tolist()
+        if found:
+            per[n] = found
+            ids_count.update(found)
     return {"available": True, "dictionary": dict_name, "images_with_markers": len(per),
             "ids": {str(k): v for k, v in sorted(ids_count.items())}, "corners": per,
             "note": "marker corners saved for scale_from_markers()"}
@@ -1725,20 +1797,25 @@ def grade_images(s: dict) -> list[dict]:
                          "or leave them out with --skip-blurry"))
     else:
         out.append(_crit("blur", "Sharpness", "not checked", "", "SKIP"))
+    # exposure: judged on EXIF shutter/ISO. Mean brightness alone moves whenever the object fills the frame
+    # differently (dark background, different rings), so it only counts when there is no EXIF to go on.
+    has_exif = bool(s.get("exposure_time") or s.get("iso"))
     ev = len(s.get("exposure_time", {})) > 1 or len(s.get("iso", {})) > 1
     bo = (s.get("brightness") or {}).get("outliers", [])
-    if ev or bo:
-        detail = []
-        if ev:
-            detail.append(f"shutter {', '.join(s.get('exposure_time', {}))}, ISO {', '.join(map(str, s.get('iso', {})))}")
-        if bo:
-            detail.append(f"{len(bo)} photos >25% off the median brightness")
-        out.append(_crit("exposure", "Exposure", "; ".join(detail), "locked", "WARN",
+    if ev:
+        out.append(_crit("exposure", "Exposure",
+                         f"shutter {', '.join(s.get('exposure_time', {}))}, ISO {', '.join(map(str, s.get('iso', {})))}",
+                         "locked", "WARN",
                          "exposure varied: lock ISO and shutter in Open Camera; check the light panels' batteries"))
+    elif bo and not has_exif:
+        out.append(_crit("exposure", "Exposure", f"no EXIF; {len(bo)} photos >25% off the median brightness",
+                         "locked", "WARN", "brightness varied and there is no EXIF to tell why: lock ISO and shutter"))
+    elif has_exif:
+        out.append(_crit("exposure", "Exposure", "locked" + (f" ({len(bo)} photos differ in brightness: framing, "
+                                                             "not exposure)" if bo else ""), "locked", "PASS"))
     else:
-        out.append(_crit("exposure", "Exposure", "constant" if s.get("exposure_time") or s.get("brightness")
-                         else "not checked", "locked", "PASS" if s.get("exposure_time") or s.get("brightness")
-                         else "SKIP"))
+        out.append(_crit("exposure", "Exposure", "constant" if s.get("brightness") else "not checked", "locked",
+                         "PASS" if s.get("brightness") else "SKIP"))
     if s.get("duplicates"):
         out.append(_crit("duplicates", "Duplicate files", str(sum(len(g) - 1 for g in s["duplicates"])), "0", "WARN",
                          "identical files under different poses: the phone returned an old photo; "
@@ -1861,9 +1938,32 @@ def grade_expect(sc: dict | None) -> list[dict]:
         return [_crit("expect", "Size vs expected", e["error"], "within 3%", "SKIP")]
     m = " x ".join(f"{v:.1f}" for v in e["measured_mm"])
     x = " x ".join(f"{v:g}" for v in e["expected_mm"])
-    return [_crit("expect", "Size vs expected", f"{m} mm vs {x} mm (worst {e['max_dev_pct']:+.1f}%)", "within 3%",
-                  e["grade"], "the model's size is off: check the scale first (crosshairs / targets); the box also "
-                  "includes the holder and platter until you cut them away, so a too-big result may just be that")]
+    val = f"{m} mm vs {x} mm (worst {e['max_dev_pct']:+.1f}%)"
+    if e.get("cleaned"):
+        return [_crit("expect", "Size vs expected", val, "within 3%", e["grade"],
+                      "the cleaned model's size is off: check the scale (targets / crosshairs) and the calipered size")]
+    # the run's mesh still has the holder and platter in it, so it can only be checked one way:
+    # smaller than the object means the scale is wrong; bigger is expected until it is cleaned
+    small = min(e["dev_pct"]) < -3.0
+    return [_crit("expect", "Size vs expected (whole mesh)", val + ("" if small else "; includes holder/platter"),
+                  "not smaller than the object", "FAIL" if small else "PASS",
+                  "the whole mesh is smaller than the object alone: the scale is wrong; check the targets / crosshairs"
+                  if small else "")]
+
+
+def grade_edges(sc: dict | None, final=False) -> list[dict]:
+    """Median edge length. The run's mesh still has the platter in it, so there it only warns;
+    `measure` on the cleaned wing (final=True) can fail."""
+    e = (sc or {}).get("edges") or {}
+    if not e.get("median_mm"):
+        return []
+    lo, hi = THRESH["edge_mm"]
+    g = grade_lo(e["median_mm"], lo, hi)
+    if not final and g == "FAIL":
+        g = "WARN"
+    return [_crit("edges", "Mesh detail (edge length)", f"median {e['median_mm']:.2f} mm, 95% under {e['p95_mm']:.2f} mm",
+                  f"median < {lo} mm", g, "the mesh is coarser than the printer can show: run again with "
+                  "--quality high (or --resume --quality high), move the camera closer, or use more photos")]
 
 
 def grade_priors(sp: dict | None) -> list[dict]:
@@ -2636,6 +2736,7 @@ class Pipeline:
             scale_ply(self.export / "mesh.ply", out / "mesh_mm.ply", f)
             verts, faces = read_ply_mesh(out / "mesh_mm.ply")
             write_stl(out / "mesh_mm.stl", verts, faces)
+            sc["edges"] = edge_stats(verts, faces)
             for p in self.export.glob("scene_textured*"):
                 if p.suffix.lower() == ".obj":
                     scale_obj(p, out / p.name, f)
@@ -2689,7 +2790,7 @@ class Pipeline:
         if sp is not None:
             crit += grade_sparse(sp) + grade_priors(sp)
         crit += grade_mesh(mesh)
-        crit += grade_scale(sc) + grade_targets(sc) + grade_expect(sc)
+        crit += grade_scale(sc) + grade_targets(sc) + grade_expect(sc) + grade_edges(sc)
         failed = state.get("failed")
         rep = {"scan": self.scan.name, "generated": now(), "overall": overall(crit, failed),
                "quality": (state.get("options") or {}).get("quality"), "tools": state.get("tools"), "criteria": crit,
@@ -2821,6 +2922,24 @@ def resolve_scan(arg: str) -> Path:
     raise SystemExit(f"no scan folder {arg} (nor {SCANS / arg})")
 
 
+def measure(path: Path, expect=None, out=print) -> int:
+    """process.py measure: the final check on the cleaned wing (holder and platter cut away in Blender)."""
+    if not path.exists():
+        raise SystemExit(f"no such file: {path}")
+    verts, faces = read_mesh(path)
+    crit = []
+    if expect:
+        e = expect_check(verts, tuple(expect))
+        e["cleaned"] = True
+        crit += grade_expect({"expect": e})
+    crit += grade_edges({"edges": edge_stats(verts, faces)}, final=True)
+    out(f"{path.name}: {len(verts):,} vertices, {len(faces):,} faces; oriented size "
+        + " x ".join(f"{x:.1f}" for x in pca_extents(verts)) + " mm")
+    for c in crit:
+        out(f"  {c['grade']:4}  {c['label']}: {c['value']}" + (f"\n        {c['advice']}" if c["advice"] else ""))
+    return 2 if any(c["grade"] == "FAIL" for c in crit) else 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -2873,6 +2992,9 @@ def main(argv=None) -> int:
     s.add_argument("--camera-distance-mm", type=float, help="scale from the camera distance instead")
     s.add_argument("--expect", help="expected size in mm, LxW or LxWxH")
     s.add_argument("--targets", help="coded-target layout (default cad/targets.json)")
+    ms = sub.add_parser("measure", help="check a cleaned mesh (Blender export, mm): size vs --expect, edge lengths")
+    ms.add_argument("mesh", help=".stl, .ply or .obj in mm (holder and platter cut away)")
+    ms.add_argument("--expect", help="calipered size in mm, LxW or LxWxH (e.g. 76x31)")
     a = ap.parse_args(argv)
     try:
         sys.stdout.reconfigure(errors="replace")               # old Windows consoles and the degree sign
@@ -2881,6 +3003,12 @@ def main(argv=None) -> int:
 
     if a.action == "doctor":
         return doctor(a.colmap, a.openmvs_dir)
+    if a.action == "measure":
+        try:
+            expect = parse_expect(a.expect) if a.expect else None
+        except ValueError as e:
+            ap.error(str(e))
+        return measure(Path(a.mesh), expect)
     scan = resolve_scan(a.scan_dir)
     if a.action == "run":
         if a.scale_points or a.scale_model_dist:
