@@ -152,11 +152,11 @@ the M8 lengths. "Yaw switch" lines apply only if yaw homes on the KW11-3Z.
 
 | Item | Qty | Where |
 |---|---|---|
-| M3 heat-set inserts | 20 (+2 yaw switch, +8 electronics box) | cradle arms 4 (2 each), hub 3, hex holder 1, column 2, drive upright 4, idle upright 2, light feet 2, cradle portrait 2; yaw switch mount 2 |
+| M3 heat-set inserts | 18 (+2 yaw switch, +8 electronics box) | cradle arms 4 (2 each), hub 3, hex holder 1, column 2, drive upright 4, idle upright 2, light feet 2; yaw switch mount 2 |
 | M3×4 grub + M3 nut | 2 + 2 | yaw pinion, sun gear |
 | M3×8 socket cap | 4 (+8 box) | pitch motor 4 |
 | M3×8 countersunk | 2 (yaw switch) | `yaw_switch_mount` through the housing's −X wall |
-| M3×10 | 17 | yaw motor 4, disc 3, hex thumbscrew 1, column 2, carrier cap 3 (self-tapped), light thumbscrews 2, cradle portrait 2 |
+| M3×10 | 15 | yaw motor 4, disc 3, hex thumbscrew 1, column 2, carrier cap 3 (self-tapped), light thumbscrews 2 |
 | M3×14 | 4 | housing to the cradle arms (from inside the housing; ~5.6 mm into the insert, M3×16 would bottom out) |
 | M3×16 + M3 nut | 3 + 1 (+2 + 2 yaw switch) | collet collar 1 (+ nut), pitch home 2 (KW11-3Z or `hall_home_pitch`); yaw KW11-3Z 2 + 2 nuts |
 | Home sensing, per axis | 1 KW11-3Z, or 1 A3144 + 1 magnet 6×3 | pitch and yaw; see "Home sensors" above |

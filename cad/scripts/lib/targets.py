@@ -25,7 +25,9 @@ BITS = [
 ]
 
 # disc diameter -> (marker count, marker size incl. its black border, mm)
-SPEC = {140: (8, 13.5), 250: (14, 15.0)}
+# sizes from a blur test (10 Dec): with multi-scale detection 18 mm markers survive ~32 px of
+# defocus blur at 60 deg tilt vs ~24 px for 13.5 mm; 7 of them no longer fit the 140 disc
+SPEC = {140: (6, 18.0), 250: (12, 21.0)}
 NOZZLE_MIN = 1.5            # smallest printed cell, mm
 CROSS_KEEP = 6.5            # radius kept clear round a crosshair
 LABEL_KEEP = 10.0           # ... and round a "50 mm" label

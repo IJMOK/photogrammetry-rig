@@ -84,9 +84,8 @@ Cradle v2 (8 Dec): the phone drops in from the top and a printed spring holds it
    so the zigzag closes a little. Tighten the anchor knob.
 3. Use: pull the thumb tab on the spring jaw outwards, drop the phone into
    both U-channels, and let go.
-4. Portrait: 2 inserts in the spine's +X end, then `cradle_portrait` on with
-   2× M3×10. Clamp that plate instead and the cradle stands upright, with the
-   phone standing in the fixed jaw.
+4. Landscape only: there is no portrait plate (it put the lens ~60 mm off the
+   yaw axis). Turn the object on the holder instead.
 5. Polariser: cut a 22 mm film disc and drop it into `pol_ring`'s seat. Push the
    ring into `pol_clip`'s housing from the object side, then press
    `pol_retainer` in from the phone side; its flange keeps the ring in. Hook the

@@ -7,9 +7,8 @@ that hold the phone's short edges:
   cradle_jaw_spring  one PETG piece: jaw + zigzag flexure + anchor block. The anchor
                      is clamped once (M4 + knob); the flexure presses the jaw onto
                      the phone. Pull the thumb tab, drop the phone in, let go.
-  cradle_portrait    second dovetail plate on the spine's +X end (2x M3 into
-                     inserts): clamp that one instead and the cradle stands upright
-                     (portrait, fixed jaw at the bottom)
+  (portrait dropped 10 Dec: its dovetail put the lens ~60 mm off the yaw axis;
+   scan in landscape)
 
 The jaws are U-channels open at the top (landscape), so the phone drops in
 from above; the spring only takes up the slack and holds it. No bought spring.
@@ -188,35 +187,6 @@ def cradle_spine(P):
     for yy in (yt - SPINE_W / 2.0, yt + SPINE_W / 2.0):
         n = Part.makeBox(1.0, 1.2, SPINE_H - 1.0, V(xm - 0.5, yy - 0.6, zs + 0.5))
         s = s.cut(n)
-    for y in _portrait_screw_y(yt):                                 # portrait plate inserts in the +X end
-        s = s.cut(Part.makeCylinder(P.insert_d / 2.0, P.insert_l, V(x_hi + 0.01, y, zs + 4.0), V(-1, 0, 0)))
-    return s.removeSplitter()
-
-
-def _portrait_screw_y(yt):
-    return (yt - 6.5, yt + 6.5)
-
-
-def cradle_portrait(P):
-    """Second dovetail on the spine's +X end. Turn the cradle 90 deg (+X end
-    down) and clamp this: portrait, phone standing in the fixed jaw."""
-    yt, zc, zs, zp, yb, ph = _frame(P)
-    x_hi = _spine_x(P, ph)[1]
-    hw, bev, t = P.arca_w / 2.0, P.arca_bev, P.arca_t
-    L = 40.0
-    zm = zs + SPINE_H / 2.0                       # plate centred on the spine's height
-    # section in the XZ plane: width along Z, depth along +X, extruded along Y
-    h2 = hw - bev
-    sec = [(0, -hw), (0, hw), (bev, h2), (t, h2), (t, -h2), (bev, -h2)]
-    xb = x_hi + 4.0                               # 4 mm web, then the plate
-    vs = [V(xb + t - a, yt - L / 2.0, zm + b) for a, b in sec]
-    vs.append(vs[0])
-    s = Part.Face(Part.makePolygon(vs)).extrude(V(0, L, 0))
-    s = s.fuse(Part.makeBox(4.0 + 0.01, SPINE_W, SPINE_H, V(x_hi, yt - SPINE_W / 2.0, zs)))
-    for y in _portrait_screw_y(yt):
-        s = s.cut(Part.makeCylinder(P.m3_clear / 2.0, 4.0 + t + 2, V(x_hi - 1, y, zs + 4.0), V(1, 0, 0)))
-        s = s.cut(Part.makeCylinder(3.2, t + 1, V(xb + t + 0.01, y, zs + 4.0), V(-1, 0, 0)))   # head recess
-    s = s.cut(Part.makeCylinder(3.3, t + 2, V(xb - 1, yt, zm), V(1, 0, 0)))                  # 1/4"-20 clearance
     return s.removeSplitter()
 
 
@@ -509,7 +479,6 @@ PARTS = {
     "cradle_spine": (cradle_spine, "PETG", "on its side (slot sideways), dovetail bevels need no supports", (1, 0, 0, 90)),
     "cradle_jaw": (cradle_jaw, "PETG", "end wall down", (0, 1, 0, -90)),
     "cradle_jaw_spring": (cradle_jaw_spring, "PETG", "on its side (back lip down): flexure strips print as upright walls", (1, 0, 0, -90)),
-    "cradle_portrait": (cradle_portrait, "PETG", "plate face down", (0, 1, 0, 90)),
     "pol_clip": (pol_clip, "PETG (black)", "on its side: the C profile on the bed", (0, 1, 0, -90)),
     "pol_ring": (pol_ring, "PETG (black)", "flange down", (1, 0, 0, -90)),
     "pol_retainer": (pol_retainer, "PETG (black)", "flange down", (1, 0, 0, 90)),
@@ -578,7 +547,6 @@ def _leaf_keep(P, side):
 
 SOFTEN = {"cradle_spine": {"r_v": 1.0, "r_top": 2.0}, "cradle_jaw": {"r_v": 1.0},
           "cradle_jaw_spring": {"r_v": 1.0, "protect": _flex_keep},
-          "cradle_portrait": {"r_v": 1.0, "r_top": 0.0},
           "pol_ring": {"r_v": 1.0, "r_top": 0.6},          # knurls: big radii distort it
           "cradle_jaw_cased": {"r_v": 1.0},
           "cradle_jaw_spring_cased": {"r_v": 1.0, "protect": lambda P: _flex_keep(_alt(P))},

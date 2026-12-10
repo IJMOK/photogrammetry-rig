@@ -2,14 +2,37 @@
 
 Collected while working; answer when convenient. Each says what I assumed meanwhile.
 
-## 10 Dec 2026
+## Answered (10 Dec evening)
+
+Rob: "drop portrait", "fewer bigger markers? possibly need more help", and "help answer 2-8, if in doubt do what you deem best".
+
+- **Portrait:** dropped. `cradle_portrait` and its 2 inserts + 2 M3x10 are gone; scan in landscape.
+- **Markers (2):** tested, not guessed. A blur simulation at the Pixel's ~21 px/mm (150 mm away) showed the detector
+  gives up at ~20 px of defocus blur *whatever the marker size*, and the Pixel's +-5 mm depth of field gives ~22 px on
+  the near markers at 45 deg pitch. Two fixes: process.py now also looks on 1/2 and 1/4 size copies (doubles the blur
+  it survives), and the markers are bigger: **6 x 18 mm on the 140 disc** (7 don't fit), **12 x 21 mm on the 250**.
+  18 mm survives ~32 px of blur at 60 deg tilt vs ~24 px for 13.5 mm. Platters rebuilt and re-sliced.
+- **Size check (3):** the run's mesh still has the holder and platter, so there it only FAILs if the mesh is *smaller*
+  than the wing (that means a wrong scale). The real check is new: `python tools/process.py measure wing.stl --expect 76x31`
+  on the cleaned Blender export (within 3 % = PASS).
+- **Edge length (4):** median edge under **0.5 mm** = PASS (a 0.4 nozzle can't print finer), up to 1.0 mm WARN, over that
+  FAIL in `measure` (the run's report only warns, since the platter is in it).
+- **Camera distance (5):** yes: lens front to where the tilt and turn axes cross. The rail scale already reads exactly that,
+  and the centring gauge marks the point.
+- **Exposure (6):** judged on the EXIF shutter and ISO. Brightness changes from framing (dark background, rings) no longer
+  warn; brightness only counts when a photo has no EXIF.
+- **Photo count (7):** PASS from **40** (WARN 20-39). Coverage is judged by registration and the angle checks, which
+  is what really matters; the wing plan is ~230 photos anyway.
+- **Tool paths (8):** nothing to set: process.py already finds `C:\Tools\COLMAP` and `C:\Tools\OpenMVS` on its own
+  (doctor is green in a fresh terminal). No setx.
+- **Draft quality:** `--quality draft` stops after the alignment check.
+- **Yaw arrow:** disc screws keyed (90/198/330), so the disc fits one way and the arrow always matches home.
+
+## Still open (fine as assumed unless you say otherwise)
 
 ### Platter
-- Marker sizes: 13.5 mm (2.25 mm cells) on the 140 disc, 15 mm (2.5 mm cells) on the 250 disc, each in a 1-module white quiet zone. Is that big enough for the Pixel at your working distance, or do you want fewer, larger markers?
-- Yaw arrow: "yaw 0" is when the arrow on the platter points at +Y (camera). *Done meanwhile:* the disc screws are now keyed (90/198/330 degrees, not 120 apart), so the disc fits only one way and the arrow always matches the home position. Reprint the hub gear and disc together if either was printed before 10 Dec.
 - A V notch cut through the rim at +Y plus a white inlay arrow just inside it; say if you prefer a bigger or different mark.
 - Markers are placed by software away from the existing crosshairs, labels and the arrow, so the ring is not evenly spaced; ids ascend counter-clockwise from +X.
-
 
 ### Processing (scale/priors)
 
@@ -20,26 +43,14 @@ Assumed meanwhile (tools/process.py, 10 Dec):
   the camera): correct, pending the real motor direction (`pitch_invert`).* If not,
   the report's "Camera positions vs the rig" row goes WARN/FAIL and says to re-run with `--yaw-sign -1` (or
   `--pitch-sign -1`); the check tries the opposite convention itself.
-- **Camera distance.** Priors are in mm only if `rig.camera_distance_mm` is in manifest.json (or `--camera-distance-mm`).
-  Without it they are unit-scale and only help orientation; the scale then comes from the targets or the crosshairs.
-  Is the number you measure from the lens to the crossing of the two axes? The platter-top origin in targets.json
-  sits a little above that point; it doesn't matter for scale, only for absolute position.
 - **Prior accuracy.** Covariance written to the database is 3 % of the camera distance per axis (the lens's optical
   centre and the rail reading are only approximate). Tighter is possible once the rig is calibrated.
 - **Which distance is "50.0 ± 0.2 mm".** I take it as any pair of target points about 50 mm apart in cad/targets.json
   (`crosshair_mm`), measured with a scale from all the *other* point pairs (so it isn't circular). PASS up to 0.2 mm
   off, WARN to 0.5, FAIL above. If no pair is near 50 mm, the report uses the spread of the scale ratios instead.
-- **--expect and the holder.** The oriented box is measured on the whole mesh, so the holder and platter make it
-  too big until they are cut away. Should the check wait for a cleaned mesh (Blender export) instead?
-- **Edge-length limit.** Workflow-plan step 10 lists it as to-do without a number, so process.py doesn't check it. Give
-  me a limit (for example "no edge over 1 mm on the wing surface") and I'll add it.
 
 ### Cradle and camera post (Claude, 10 Dec)
 
-- **Portrait mode.** In portrait the cradle hangs from `cradle_portrait` on the spine's end, about 60 mm from the
-  main lens. So in portrait the lens is far off the yaw axis, the same fault landscape had until 9 Dec. Fixing it needs a
-  tall bracket that puts the portrait dovetail level with the lens. *Assumed meanwhile:* scan in landscape (the wing
-  doesn't need portrait), and I've left `cradle_portrait` as it is. Do you want portrait fixed, or drop that plate?
 - **Column shortened 200 → 135 mm.** Worst cases at the sleeve's bottom stop: the bare 8a lens is +3.9 mm above the axis; the
   cased 8a (lens edge down) needs raising ~38 mm; any phone with its lens 8 mm from the lower edge needs ~43 mm.
   135 still leaves ~75 mm of travel. *Rule for other phones:* mount them **lens edge down** (the jaws work either way
@@ -62,11 +73,3 @@ Assumed meanwhile (tools/process.py, 10 Dec):
   diagonal needed a radius of ~7.8 mm at the ring's front face: 13 mm would have darkened the photo corners (2× was fine).
   The universal arm holds the film further out (~10 mm), so **with the arm use 1.5× or more** (or check the corners in a
   test shot). *Cut the film discs at 22 mm.*
-
-### Processing
-
-Assumed meanwhile (install + synthetic run, 10 Dec):
-- **COLMAP 4.2.1 no-CUDA and OpenMVS 2.4.0 (CPU) in `C:\Tools\colmap` and `C:\Tools\openmvs`, no PATH or setx.** I set `COLMAP_EXE`/`OPENMVS_DIR` per terminal only. Do you want them set permanently (`setx`), or is passing the two options fine?
-- **Exposure WARN on brightness.** The check compares each photo's mean brightness with the median. On a dark background it fires whenever the object fills the frame differently between rings (it did on the synthetic scan with locked exposure). I left it as is. Should it only look at the object area, or only warn when the EXIF shutter/ISO also vary?
-- **Photo count.** The synthetic scan is exactly 60 photos (the PASS threshold). Is 60 right as the minimum for a plain 76 mm wing, or should a good three-ring scan at 18 deg steps be allowed to pass with fewer?
-- **Slow densify.** 13 min for 60 small photos on `low`. Real 4080 px photos will be slower. Do you want a `draft` quality that stops after the alignment, or is `low` fine for a first check? *Assumed yes: added `--quality draft` (alignment + report only; `--resume` with another quality carries on).*
