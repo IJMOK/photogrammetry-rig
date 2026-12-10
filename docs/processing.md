@@ -23,36 +23,57 @@ Nothing gets installed by `process.py` itself. It looks for the tools in this or
 - the PATH;
 - the usual folders (`C:\Tools\COLMAP`, `C:\Tools\OpenMVS`, ...).
 
-### COLMAP
+### Installed on this PC (10 Dec 2026)
+
+Both are the official Windows releases, unzipped into their own folders. No admin
+rights, no installer, nothing system-wide and no PATH change.
+
+| Tool | Version | Download | Folder |
+|---|---|---|---|
+| COLMAP | 4.2.1 (no GPU build) | <https://github.com/colmap/colmap/releases/download/4.2.1/colmap-x64-windows-nocuda.zip> (128 MB, SHA-256 `c493d88c...b3686ae`) | `C:\Tools\colmap` (`bin\colmap.exe`, `COLMAP.bat`) |
+| OpenMVS | 2.4.0 | <https://github.com/cdcseacave/openMVS/releases/download/v2.4.0/OpenMVS_Windows_x64.zip> (22 MB, SHA-256 `0c31660c...178b2167`) | `C:\Tools\openmvs` (binaries in `vc17\x64\Release`) |
+
+The downloads sit in `C:\Tools\dl` and can be deleted. The CUDA-free OpenMVS zip
+(`OpenMVS_Windows_x64.zip`) is the CPU build. The `_CUDA.7z` next to it is not
+needed.
+
+To use them without touching Windows settings, set the two variables for one
+terminal only:
+```
+$env:COLMAP_EXE  = "C:\Tools\colmap\bin\colmap.exe"
+$env:OPENMVS_DIR = "C:\Tools\openmvs"
+python tools/process.py doctor
+```
+or give `--colmap C:\Tools\colmap\bin\colmap.exe --openmvs-dir C:\Tools\openmvs`.
+`process.py` also looks in `C:\Tools\COLMAP` and `C:\Tools\OpenMVS` (Windows
+ignores the case, so the folders above are found with no settings at all).
+
+### COLMAP (to install again elsewhere)
 1. Open <https://github.com/colmap/colmap/releases> and download the **Windows
-   no-CUDA** zip. The name is something like `colmap-x64-windows-nocuda.zip`. The
-   CUDA build would also run on the CPU, but the no-CUDA one avoids CUDA DLL
-   trouble on the K4000.
-2. Unzip it to `C:\Tools\COLMAP`. You should then have `C:\Tools\COLMAP\COLMAP.bat` and `bin\colmap.exe`.
+   no-CUDA** zip (`colmap-x64-windows-nocuda.zip`). The CUDA build would also run
+   on the CPU, but the no-CUDA one avoids CUDA DLL trouble on the K4000.
+2. Unzip it into a fresh folder such as `C:\Tools\colmap`. You should then have
+   `COLMAP.bat` and `bin\colmap.exe`.
 3. Optional: double-click `COLMAP.bat` to check that the GUI opens. The GUI is
    handy later for looking at the sparse model (File > Import model >
    `process\sparse\0`).
-4. Tell `process.py` where it is (then open a new terminal):
-   ```
-   setx COLMAP_EXE C:\Tools\COLMAP\bin\colmap.exe
-   ```
-   `process.py` puts the zip's `lib` folder on the PATH, as `COLMAP.bat` does, so
-   the DLLs are found.
+4. `process.py` puts the zip's `lib` folder (if any) and `bin` on the PATH for
+   its own child processes only, so the DLLs are found.
 
-### OpenMVS
-1. Open <https://github.com/cdcseacave/openMVS/releases> and download the
-   **Windows x64** archive. It may be a `.7z` file: 7-Zip opens it. If the newest
-   release has no Windows build, take the most recent one that does.
-2. Unzip it to `C:\Tools\OpenMVS`. The binaries needed are `InterfaceCOLMAP`,
-   `DensifyPointCloud`, `ReconstructMesh`, `RefineMesh` and `TextureMesh` (`.exe`).
+### OpenMVS (to install again elsewhere)
+1. Open <https://github.com/cdcseacave/openMVS/releases> and download
+   `OpenMVS_Windows_x64.zip` (older releases are `.7z`: 7-Zip opens them).
+2. Unzip it into a fresh folder such as `C:\Tools\openmvs`. The binaries needed are
+   `InterfaceCOLMAP`, `DensifyPointCloud`, `ReconstructMesh`, `RefineMesh` and
+   `TextureMesh` (`.exe`), in `vc17\x64\Release`. `process.py` finds them there.
 3. If they complain about `VCRUNTIME140.dll` or `MSVCP140.dll`, install the
-   Microsoft Visual C++ Redistributable (x64).
-4. Then, in a new terminal:
-   ```
-   setx OPENMVS_DIR C:\Tools\OpenMVS
-   ```
-   If the build knows `--cuda-device`, `process.py` passes `--cuda-device -2`,
-   which means CPU.
+   Microsoft Visual C++ Redistributable (x64). Not needed on this PC.
+4. Quirk of the 2.4.0 Windows build: it prints nothing to the console. Its output
+   goes to a `<Tool>-<id>.log` file in the working folder. `process.py` reads those
+   for the version and the options; the logs of a real run stay in `process\mvs\`.
+   Its `--help` exits with code 1: that is normal.
+5. This is the CPU build, so there is no `--cuda-device` option and nothing to
+   switch off.
 
 ### Python extras
 - `numpy` and `Pillow` are already on this PC. They give the blur and exposure
@@ -97,6 +118,10 @@ python tools/process.py scale wing01 --mm 50 --model-dist 0.4213
 | `--camera-model` | `SIMPLE_RADIAL` (the default; phone JPEGs are already mostly undistorted) or `OPENCV`. |
 | `--refine` / `--no-refine` | RefineMesh. By default it runs at `high` only. |
 | `--scale-mm`, `--scale-model-dist`, `--scale-points`, `--camera-distance-mm` | Scale (section 6). |
+| `--priors auto/mapper/align/off` | Rig pose priors (section 6b). `auto` uses `pose_prior_mapper` if the installed COLMAP has it, else aligns afterwards. |
+| `--yaw-sign`, `--pitch-sign` (1 or -1) | Flip the sign convention of the priors if the report says the rig fits better the other way. |
+| `--targets FILE` | Coded-target layout (default `cad/targets.json`). |
+| `--expect 76x31` | Expected size in mm (LxW or LxWxH). The report compares it with the scaled model (section 6c). |
 | `-v` | Also show the tools' own output. Otherwise it goes only to `process\log.txt`. |
 
 A run with no `--resume` refuses to touch an existing `process` folder.
@@ -148,8 +173,8 @@ Tips:
 | 2 | masks (with `--mask`) | Python | `masks/*.png`, `masks.json` |
 | 3 | features | `colmap feature_extractor`: one camera, CPU (`--SiftExtraction.use_gpu 0`), focal prior from the EXIF 35 mm value | `database.db` |
 | 4 | matching | `colmap exhaustive_matcher` / `matches_importer` (pose pairs) / `sequential_matcher`, CPU | `database.db`, `pairs.txt` |
-| 5 | mapper | `colmap mapper` | `sparse/0`, `sparse/1`, ... |
-| 6 | analyse | `colmap model_converter` (TXT) + `model_analyzer`, then Python | `sparse_txt/`, `sparse_stats.json` |
+| 5 | mapper | rig position priors into the database, then `colmap pose_prior_mapper` if this COLMAP has it, else `colmap mapper` (see Rig pose priors, section 6b) | `sparse/0`, `sparse/1`, ..., `priors.json` |
+| 6 | analyse | `colmap model_converter` (TXT) + `model_analyzer`, then Python; `model_aligner` onto the rig's camera positions when the mapper couldn't use priors | `sparse_txt/`, `sparse_stats.json`, `priors_ref.txt`, `sparse_unaligned/` |
 | 7 | undistort | `colmap image_undistorter` (+ a TXT copy for OpenMVS) | `dense/` |
 | 8 | interface | `InterfaceCOLMAP` | `mvs/scene.mvs` |
 | 9 | densify | `DensifyPointCloud` | `mvs/scene_dense.ply` |
@@ -198,7 +223,10 @@ runs again.
 | Angles vs the rig | median < 1.5° | < 4° | more | See below |
 | Mesh faces | ≥ 50,000 | fewer | 0 | Higher `--quality` |
 | Watertight | yes | no | | Expected where the holder was: fix in Blender |
+| Camera positions vs the rig | fit < 3 % | < 10 %, or the other sign convention fits better | more | Section 6b |
 | Scale applied | yes | no | | Section 6 |
+| Scale check (targets) | 50 mm measured to 0.2 mm | to 0.5 mm | worse | Section 6, D |
+| Size vs expected | within 3 % | within 10 % | worse | Section 6c |
 
 The overall verdict is the worst row. Any FAIL in the photo checks or the
 alignment stops the run before the dense steps, unless you add `--force`. The
@@ -244,7 +272,7 @@ photos before trusting it.
 
 ## 6. Scale
 
-COLMAP models have no units. There are four ways to put the model in mm. Pick
+COLMAP models have no units. There are four ways to put the model in mm (6b below covers the rig's pose priors). Pick
 one; the report says which was used.
 
 **A. Crosshairs, measured (use this for now).** The platter has two crosshairs
@@ -293,13 +321,67 @@ python tools/process.py run wing01 --camera-distance-mm 182
   `process.py` then uses it without being asked. Scan by scan, crosshairs (A or
   B) still win when given.
 
-**D. Coded targets (planned).** ArUco/AprilTag targets will go in the platter
-inlay (decision 2). With `opencv-contrib-python` installed, the validate step
-already finds `DICT_4X4_50` markers in every photo. It reports which IDs are seen
-in how many photos, and saves the corners to `process\markers.json`. Turning them
-into scale is the hook `scale_from_markers()` in `process.py`: triangulate the
-marker corners using the registered cameras and divide the known side length by
-the triangulated one. It isn't written yet. Write it when the inlay exists.
+**D. Coded targets (automatic).** The platter inlay carries ArUco markers
+(`DICT_4X4_50`) at known places; `cad/targets.json` lists their corners in mm on
+the platter top (origin on the yaw axis). With `opencv-contrib-python` installed
+(`python -m pip install --user opencv-contrib-python`):
+1. the validate step finds the markers in every photo (`process\markers.json`);
+2. at the scale step they are found again in the undistorted images
+   (`process\markers_undistorted.json`), each corner seen from two or more
+   registered photos is triangulated with the COLMAP cameras, and every distance
+   between triangulated corners and marker centres is compared with the layout;
+3. scale = the median of known mm / measured model units (about 1,000 ratios), and
+   its spread. The report shows `targets measure 50.03 mm vs 50.0 ± 0.2`: that
+   figure is a distance of about 50 mm (`crosshair_mm`), measured with the scale
+   from all the *other* distances, so it isn't circular. PASS to 0.2 mm, WARN to
+   0.5, FAIL above. With no pair near 50 mm it reports the spread instead.
+4. it is used as the scale (method "coded targets") unless you gave a measured
+   distance (A or B), which wins; then the targets are the cross-check
+   ("differs +0.4 % from the scale applied", WARN above 3 %).
+
+Without OpenCV, or with no markers in view, the report says so ("Scale check
+(targets): not checked") and the scale falls back to the rig distance (C, rough)
+or to a manual measurement (A or B). `--no-aruco` skips detection; `--targets FILE`
+points at another layout. One marker alone only gives its own side lengths, which
+is less accurate: the report warns.
+
+### 6b. Rig pose priors
+
+The camera never moves; the object turns (yaw) and tilts (pitch). For every photo,
+`process.py` works out where the camera sits **in the object's frame**: the inverse
+of the object's rotation applied to the fixed camera.
+- Object frame: origin where the yaw and pitch axes cross, Z up the yaw axis, camera on +Y at yaw 0 and pitch 0
+  (the same frame as `cad/targets.json`).
+- Yaw: positive is anticlockwise seen from above (what `scan.py` records).
+  Pitch: positive tips the object's top towards the camera.
+- Camera centre: `d * (cos p sin y, cos p cos y, sin p)`, with `d` the lens-to-axes distance
+  (`rig.camera_distance_mm` in `manifest.json`, or `--camera-distance-mm`). Without `d` the
+  positions are unit-scale (good for orientation, not for mm).
+- `--yaw-sign -1` / `--pitch-sign -1` flip a convention.
+
+How COLMAP gets them (detected at runtime from `colmap -h` and the database):
+- **COLMAP with pose priors (3.11 and newer):** the positions go into the database's pose-prior table
+  (position, Cartesian coordinate system, a covariance of 3 % of `d`), and `colmap pose_prior_mapper` runs
+  instead of `mapper`. If it fails, the run falls back to the older route below.
+- **Older COLMAP:** plain `mapper` first. Then the analyse step runs `colmap model_aligner` with
+  `--ref_images_path priors_ref.txt`, which rotates, shifts and scales the whole model onto the rig's
+  camera positions. The model is then in **mm**; the unaligned copy is kept in `sparse_unaligned/`.
+  It needs `d`; without it the step is skipped.
+- **Check either way:** the report's "Camera positions vs the rig" row is a similarity fit (scale, rotation,
+  shift) of the model's camera centres onto the rig's: rms as a percentage of `d`. It also tries the opposite
+  yaw convention; if that fits much better, the row warns and names the flag to use.
+- The pairs matcher (big scans) uses the same poses to pick which photos to match.
+
+### 6c. Expected size (`--expect`)
+
+`python tools/process.py run wing01 --expect 76x31` (or `scale wing01 ... --expect 76x31x5`). After scaling,
+the mesh vertices (`export/scaled/mesh_mm.ply`) are measured along their principal axes (PCA, so the model's
+orientation doesn't matter; the extreme 0.2 % of points at each end are ignored). Expected and measured sizes are
+matched largest to largest; give two or three numbers. Within 3 % PASS, within 10 % WARN, worse FAIL. Until the
+holder and platter are cut away the measured box includes them, so a too-large result can be just that.
+
+The plan also lists an **edge-length limit** for the mesh. It has no number yet, so the report doesn't check it
+(see `docs/open-questions.md`).
 
 Whichever you use, check the result against calipers before printing (the
 [processing guide, section 6](processing-guide.md#6-check-scale-with-calipers)).
@@ -365,7 +447,5 @@ From `tools/scan.py` (it's read, never changed):
     wouldn't hold across the flip;
   - that isn't supported yet.
 - **Pose priors:**
-  - the rig's poses pick the match pairs and check the result;
-  - they aren't yet given to COLMAP's mapper as priors, because COLMAP's
-    pose-prior support differs between versions. That is the next step if
-    alignment of the plain wing proves unreliable.
+  - the rig's poses pick the match pairs, check the result (angles) and, with the camera distance, give the
+    mapper position priors (or align the model afterwards): section 6b.

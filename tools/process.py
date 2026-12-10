@@ -8,6 +8,7 @@ The end result is process/report.md (+ report.json) with PASS / WARN / FAIL and 
 
   python tools/process.py doctor   [--colmap PATH] [--openmvs-dir DIR]
   python tools/process.py run      <scan_dir> [--quality low|medium|high] [--mask] [--scale-mm 50] [--resume]
+                                   [--expect 76x31] [--priors auto|mapper|align|off] [--targets cad/targets.json]
   python tools/process.py report   <scan_dir>
   python tools/process.py scale    <scan_dir> --mm 50 --model-dist 0.4213
 
@@ -131,7 +132,7 @@ def read_json(path: Path, default=None):
 
 # ====================================================================== finding the tools
 def _exe_in_dir(d: Path, name: str) -> Path | None:
-    for sub in ("", "bin", "Release", "bin/x64/Release"):
+    for sub in ("", "bin", "Release", "bin/x64/Release", "vc17/x64/Release"):
         for n in (name + ".exe", name):
             p = d / sub / n if sub else d / n
             if p.is_file():
@@ -207,10 +208,18 @@ def colmap_env(colmap: str | None, base=None) -> dict:
 
 def probe(cmd: list[str], env=None, timeout=30) -> str | None:
     """Run a tool just to read its help/version text. None if it won't run."""
+    # The Windows OpenMVS 2.4 binaries print nothing to stdout: their output goes to a
+    # <Tool>-<id>.log file in the working folder. Run in a throw-away folder and read that.
+    import tempfile
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=timeout, env=env)
-        return (r.stdout or "") + (r.stderr or "")
+        with tempfile.TemporaryDirectory(prefix="process_probe_") as tmp:
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=timeout, env=env, cwd=tmp)
+            text = (r.stdout or "") + (r.stderr or "")
+            if not text.strip():
+                for lg in sorted(Path(tmp).glob("*.log")):
+                    text += lg.read_text(encoding="utf-8", errors="replace")
+            return text
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -1208,7 +1217,7 @@ def mesh_stats(path: Path) -> dict:
 # ====================================================================== coded targets (hook)
 def detect_aruco(img_dir: Path, names: list[str], dict_name="DICT_4X4_50") -> dict:
     """Find ArUco markers (the planned platter targets) in every photo. Needs opencv-contrib-python;
-    reports what it sees. Turning them into scale is scale_from_markers() (not written yet)."""
+    reports what it sees; scale_from_markers() turns the corners into scale."""
     try:
         import cv2
         aruco = cv2.aruco
@@ -1232,14 +1241,434 @@ def detect_aruco(img_dir: Path, names: list[str], dict_name="DICT_4X4_50") -> di
             ids_count.update(int(i) for i in ids.flatten())
     return {"available": True, "dictionary": dict_name, "images_with_markers": len(per),
             "ids": {str(k): v for k, v in sorted(ids_count.items())}, "corners": per,
-            "note": "marker scale not implemented yet: see scale_from_markers()"}
+            "note": "marker corners saved for scale_from_markers()"}
 
 
-def scale_from_markers(markers: dict, model: dict, marker_mm: float) -> float | None:
-    """HOOK for the coded platter targets: triangulate each marker's corners from the registered
-    cameras in `model` (load_text_model) and the 2D corners in `markers` (detect_aruco), then
-    return mm per model unit = marker_mm / mean triangulated side length. Not written yet."""
-    return None
+def scale_from_markers(detections: dict, model: dict, layout: dict, min_angle_deg=2.0, max_px=4.0) -> dict:
+    """Metric scale from the platter's coded targets.
+
+    detections: {image name: {marker id: [[x, y] x4]}} in OpenCV pixel coordinates (detect_aruco)
+    model:      load_text_model() result (cameras + registered images; any camera model we can unproject)
+    layout:     load_targets() result (marker corners in mm on the platter)
+
+    Triangulates every marker corner seen in two or more registered photos (mid-point of the rays),
+    adds each marker's centre, then compares all pairwise 3D distances with the layout's.
+    factor = median(known mm / measured model units) = mm per model unit; spread_pct is the robust
+    scatter of those ratios. check_mm: distances near the crosshair spacing (default 50 mm), measured
+    with a scale from the *other* pairs, so it is a hold-out check, not circular."""
+    by_name = {m["name"]: m for m in model["images"].values()}
+    known = {}                                                  # (id, k) -> (x, y, 0) mm; k = 0..3 or 'c'
+    for mid, mk in layout["markers"].items():
+        for k, c in enumerate(mk["corners"]):
+            known[(mid, k)] = (c[0], c[1], 0.0)
+        known[(mid, "c")] = (mk["center"][0], mk["center"][1], 0.0)
+    rays = {}
+    for name, found in detections.items():
+        im = by_name.get(name)
+        if not im:
+            continue
+        cam = model["cameras"].get(im["camera_id"])
+        if not cam:
+            continue
+        rt = _matT(im["R"])
+        for mid, corners in found.items():
+            mid = int(mid)
+            if mid not in layout["markers"] or len(corners) != 4:
+                continue
+            for k, (x, y) in enumerate(corners):
+                uv = camera_unproject(cam, x + 0.5, y + 0.5)    # COLMAP pixel centres are at +0.5
+                if uv is None:
+                    continue
+                d = [sum(rt[a][b] * v for b, v in enumerate((uv[0], uv[1], 1.0))) for a in range(3)]
+                n = math.sqrt(sum(v * v for v in d))
+                f = cam["params"][0]
+                rays.setdefault((mid, k), []).append((im["centre"], [v / n for v in d], f))
+    pts = {}
+    for key, rs in rays.items():
+        p = triangulate_rays(rs, min_angle_deg, max_px)
+        if p:
+            pts[key] = p
+    for mid in {k[0] for k in pts}:
+        if all((mid, k) in pts for k in range(4)):
+            pts[(mid, "c")] = [sum(pts[(mid, k)][a] for k in range(4)) / 4 for a in range(3)]
+    keys = sorted(pts, key=lambda k: (k[0], str(k[1])))
+    ids_used = sorted({k[0] for k in keys})
+    out = {"available": False, "markers_seen": len({k[0] for k in rays}), "markers_used": ids_used,
+           "points": len(keys), "crosshair_mm": float(layout.get("crosshair_mm") or 50.0)}
+    if len(keys) < 3:
+        out["note"] = "fewer than 3 marker corners could be triangulated (need each seen from two or more registered photos)"
+        return out
+    ratios = []                                                 # (known, measured, ratio)
+    for i, a in enumerate(keys):
+        for b in keys[i + 1:]:
+            kd = math.dist(known[a], known[b])
+            md = math.dist(pts[a], pts[b])
+            if kd >= 3.0 and md > 0:
+                ratios.append((kd, md, kd / md))
+    if not ratios:
+        out["note"] = "no usable marker point pairs"
+        return out
+    rs = sorted(r[2] for r in ratios)
+    s = _median(rs)
+    mad = _median([abs(r - s) for r in rs])
+    out.update(available=True, factor=s, spread_pct=round(100 * 1.4826 * mad / s, 3), pairs=len(ratios))
+    ch = out["crosshair_mm"]
+    chk = [r for r in ratios if abs(r[0] - ch) <= 1.0]
+    other = [r[2] for r in ratios if abs(r[0] - ch) > 1.0]
+    if chk:
+        s_other = _median(other) if other else s
+        out["check_mm"] = round(_median([r[1] * s_other * ch / r[0] for r in chk]), 3)
+        out["check_pairs"] = len(chk)
+    if len(ids_used) < 2:
+        out["weak"] = "only one marker was usable: the scale comes from distances inside it (less accurate)"
+    return out
+
+
+# ====================================================================== camera models (COLMAP)
+_CAM_PARAMS = {"SIMPLE_PINHOLE": 3, "PINHOLE": 4, "SIMPLE_RADIAL": 4, "RADIAL": 5, "OPENCV": 8}
+
+
+def _cam_terms(cam):
+    """(fx, fy, cx, cy, k1, k2, p1, p2) for the camera models we can invert, else None."""
+    m, p = cam["model"], cam["params"]
+    if m not in _CAM_PARAMS or len(p) < _CAM_PARAMS[m]:
+        return None
+    if m == "SIMPLE_PINHOLE":
+        return p[0], p[0], p[1], p[2], 0, 0, 0, 0
+    if m == "PINHOLE":
+        return p[0], p[1], p[2], p[3], 0, 0, 0, 0
+    if m == "SIMPLE_RADIAL":
+        return p[0], p[0], p[1], p[2], p[3], 0, 0, 0
+    if m == "RADIAL":
+        return p[0], p[0], p[1], p[2], p[3], p[4], 0, 0
+    return tuple(p[:8])
+
+
+def camera_unproject(cam, x, y):
+    """Pixel (COLMAP convention) to normalised undistorted image coordinates (u, v), or None."""
+    t = _cam_terms(cam)
+    if not t:
+        return None
+    fx, fy, cx, cy, k1, k2, p1, p2 = t
+    ud, vd = (x - cx) / fx, (y - cy) / fy
+    u, v = ud, vd
+    for _ in range(30):
+        r2 = u * u + v * v
+        rad = 1 + k1 * r2 + k2 * r2 * r2
+        dx = 2 * p1 * u * v + p2 * (r2 + 2 * u * u)
+        dy = p1 * (r2 + 2 * v * v) + 2 * p2 * u * v
+        u, v = (ud - dx) / rad, (vd - dy) / rad
+    return u, v
+
+
+def camera_project(cam, xc):
+    """Point in camera coordinates to a pixel (COLMAP convention), or None if behind the camera."""
+    t = _cam_terms(cam)
+    if not t or xc[2] <= 1e-9:
+        return None
+    fx, fy, cx, cy, k1, k2, p1, p2 = t
+    u, v = xc[0] / xc[2], xc[1] / xc[2]
+    r2 = u * u + v * v
+    rad = 1 + k1 * r2 + k2 * r2 * r2
+    du = u * rad + 2 * p1 * u * v + p2 * (r2 + 2 * u * u)
+    dv = v * rad + p1 * (r2 + 2 * v * v) + 2 * p2 * u * v
+    return fx * du + cx, fy * dv + cy
+
+
+def triangulate_rays(rays, min_angle_deg=2.0, max_px=4.0):
+    """Least-squares point nearest to rays [(origin, unit direction, focal px)]. None if the rays
+    are nearly parallel or disagree by more than max_px (at the focal length given)."""
+    if len(rays) < 2:
+        return None
+    a = [[0.0] * 3 for _ in range(3)]
+    b = [0.0] * 3
+    for o, d, _ in rays:
+        for i in range(3):
+            for j in range(3):
+                m = (1.0 if i == j else 0.0) - d[i] * d[j]
+                a[i][j] += m
+                b[i] += m * o[j]
+    x = _solve(a, b)
+    if not x:
+        return None
+    widest = 0.0
+    for i, r1 in enumerate(rays):
+        for r2 in rays[i + 1:]:
+            c = sum(p * q for p, q in zip(r1[1], r2[1]))
+            widest = max(widest, math.degrees(math.acos(max(-1.0, min(1.0, c)))))
+    if widest < min_angle_deg:
+        return None
+    for o, d, f in rays:
+        v = [x[k] - o[k] for k in range(3)]
+        along = sum(v[k] * d[k] for k in range(3))
+        if along <= 0:
+            return None
+        perp = math.sqrt(max(0.0, sum(c * c for c in v) - along * along))
+        if perp / along * f > max_px:
+            return None
+    return x
+
+
+def load_targets(path: Path) -> tuple[dict | None, str]:
+    """cad/targets.json -> ({'dictionary', 'crosshair_mm', 'markers': {id: {corners, center, size, disc}}}, '')
+    or (None, why not). Corners are mm on the platter top, TL, TR, BR, BL seen from above."""
+    data = read_json(Path(path))
+    if not isinstance(data, dict) or not isinstance(data.get("discs"), dict):
+        return None, f"no coded-target layout at {path}"
+    markers = {}
+    for disc, d in data["discs"].items():
+        for mk in (d or {}).get("markers", []):
+            try:
+                cs = [[float(c[0]), float(c[1])] for c in mk["corners"]]
+                if len(cs) != 4:
+                    continue
+                ctr = mk.get("center") or [sum(c[0] for c in cs) / 4, sum(c[1] for c in cs) / 4]
+                markers[int(mk["id"])] = {"corners": cs, "center": [float(ctr[0]), float(ctr[1])],
+                                          "size": float(mk.get("size") or 0), "disc": disc}
+            except (KeyError, TypeError, ValueError, IndexError):
+                continue
+    if not markers:
+        return None, f"{path} lists no markers"
+    return {"dictionary": data.get("dictionary") or "DICT_4X4_50", "crosshair_mm": data.get("crosshair_mm") or 50.0,
+            "markers": markers}, ""
+
+
+# ====================================================================== rig pose priors
+def _rx(deg):
+    a = math.radians(deg)
+    return [[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]]
+
+
+def _rz(deg):
+    a = math.radians(deg)
+    return [[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]]
+
+
+def rig_object_rotation(yaw, pitch, yaw_sign=1, pitch_sign=1):
+    """Object-to-rig rotation for one shot. Rig frame: origin where the yaw and pitch axes cross, X along the
+    pitch axis, Z up (the yaw axis at pitch 0), the camera on +Y looking at the origin. The object first
+    turns by yaw about Z (positive = anticlockwise seen from above, as scan.py reports) and is then tilted
+    about X; positive pitch tips the object's top towards the camera. yaw_sign / pitch_sign = -1 flips
+    either convention (the pose check and match pairs don't care about the signs; the priors do)."""
+    return _matmul(_rx(-pitch_sign * pitch), _rz(yaw_sign * yaw))
+
+
+def rig_camera_centre(yaw, pitch, dist=1.0, yaw_sign=1, pitch_sign=1):
+    """Camera centre in the OBJECT frame (origin on the yaw axis at the axes' crossing, X/Y/Z fixed to the
+    object): the inverse of the object's rotation applied to the fixed camera at (0, dist, 0).
+    Closed form: dist * (cos p sin y, cos p cos y, sin p) for the default signs."""
+    rt = _matT(rig_object_rotation(yaw, pitch, yaw_sign, pitch_sign))
+    return tuple(dist * rt[i][1] for i in range(3))
+
+
+def centre_to_yaw_pitch(c, yaw_sign=1, pitch_sign=1):
+    """Inverse of rig_camera_centre: (yaw in [0, 360), pitch) from a camera centre in the object frame."""
+    n = math.sqrt(sum(v * v for v in c)) or 1.0
+    pitch = math.degrees(math.asin(max(-1.0, min(1.0, c[2] / n)))) * pitch_sign
+    yaw = (math.degrees(math.atan2(c[0], c[1])) * yaw_sign) % 360
+    return yaw, pitch
+
+
+def prior_positions(poses: dict, names, dist=None, yaw_sign=1, pitch_sign=1) -> dict:
+    """{name: (x, y, z)} camera centres in the object frame, in mm if dist (the lens-to-axes distance) is
+    known, else on the unit sphere."""
+    d = dist or 1.0
+    return {n: rig_camera_centre(poses[n]["yaw"], poses[n]["pitch"], d, yaw_sign, pitch_sign)
+            for n in names if n in poses}
+
+
+def insert_pose_priors(db_path, positions: dict, std=1.0, coordinate_system=2) -> dict:
+    """Write position priors into a COLMAP database that has a pose-prior table (COLMAP 3.11+:
+    pose_priors(image_id, position BLOB 3 x float64, coordinate_system, position_covariance BLOB
+    9 x float64)). coordinate_system 2 = CARTESIAN. Returns {'table': name or None, 'inserted': n,
+    'missing': [names not in the images table]}; never raises for a database without the table."""
+    import sqlite3
+    con = sqlite3.connect(str(db_path))
+    try:
+        tables = [r[0] for r in con.execute("select name from sqlite_master where type='table'")]
+        table = next((t for t in tables if re.fullmatch(r"pose_?priors?", t, re.I)), None)
+        if not table:
+            return {"table": None, "inserted": 0, "missing": sorted(positions)}
+        cols = [r[1] for r in con.execute(f'pragma table_info("{table}")')]
+        ids = {name: i for i, name in con.execute("select image_id, name from images")}
+        use = [c for c in ("image_id", "position", "coordinate_system", "position_covariance") if c in cols]
+        n, missing = 0, []
+        cov = struct.pack("<9d", std * std, 0, 0, 0, std * std, 0, 0, 0, std * std)
+        for name, p in sorted(positions.items()):
+            if name not in ids:
+                missing.append(name)
+                continue
+            vals = {"image_id": ids[name], "position": struct.pack("<3d", *p),
+                    "coordinate_system": coordinate_system, "position_covariance": cov}
+            con.execute(f'insert or replace into "{table}" ({", ".join(use)}) values ({", ".join("?" * len(use))})',
+                        [vals[c] for c in use])
+            n += 1
+        con.commit()
+        return {"table": table, "inserted": n, "missing": missing}
+    finally:
+        con.close()
+
+
+def read_pose_priors(db_path) -> dict:
+    """{image name: (x, y, z)} back out of the database (tests, debugging)."""
+    import sqlite3
+    con = sqlite3.connect(str(db_path))
+    try:
+        tables = [r[0] for r in con.execute("select name from sqlite_master where type='table'")]
+        table = next((t for t in tables if re.fullmatch(r"pose_?priors?", t, re.I)), None)
+        if not table:
+            return {}
+        q = f'select i.name, p.position from "{table}" p join images i on i.image_id = p.image_id'
+        return {n: struct.unpack("<3d", b) for n, b in con.execute(q) if b and len(b) == 24}
+    finally:
+        con.close()
+
+
+def has_command(help_text: str | None, name: str) -> bool:
+    return bool(help_text) and re.search(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])", help_text) is not None
+
+
+def colmap_prior_mapper_cmd(colmap, db, images, sparse, image_list=None, help_text=None) -> list[str]:
+    cmd = [colmap, "pose_prior_mapper", "--database_path", str(db), "--image_path", str(images),
+           "--output_path", str(sparse)]
+    if image_list and help_text and "image_list_path" in help_text:
+        cmd += ["--image_list_path", str(image_list)]
+    return cmd
+
+
+def colmap_aligner_cmd(colmap, in_dir, out_dir, ref_file, help_text=None) -> list[str]:
+    """model_aligner onto reference camera positions (a text file: `image_name x y z` per line)."""
+    cmd = [colmap, "model_aligner", "--input_path", str(in_dir), "--output_path", str(out_dir),
+           "--ref_images_path", str(ref_file)]
+    if help_text and "ref_is_gps" in help_text:
+        cmd += ["--ref_is_gps", "0"]
+    if help_text and "alignment_type" in help_text:
+        cmd += ["--alignment_type", "custom"]
+    return cmd
+
+
+def similarity_fit(src, dst) -> dict | None:
+    """Umeyama: scale s, rotation R (proper), translation t with dst ~ s R src + t. Needs numpy."""
+    np = _np()
+    if np is None or len(src) < 4:
+        return None
+    a, b = np.array(src, dtype=float), np.array(dst, dtype=float)
+    ma, mb = a.mean(0), b.mean(0)
+    ac, bc = a - ma, b - mb
+    var = (ac ** 2).sum() / len(a)
+    if var <= 0:
+        return None
+    u, sv, vt = np.linalg.svd(bc.T @ ac / len(a))
+    d = np.ones(3)
+    if np.linalg.det(u) * np.linalg.det(vt) < 0:
+        d[2] = -1
+    r = u @ np.diag(d) @ vt
+    s = float((sv * d).sum() / var)
+    t = mb - s * (r @ ma)
+    res = b - (s * (a @ r.T) + t)
+    return {"scale": s, "R": r.tolist(), "t": t.tolist(),
+            "rms": float(math.sqrt((res ** 2).sum() / len(a)))}
+
+
+def prior_fit(model_images: dict, poses: dict, dist=None, yaw_sign=1, pitch_sign=1) -> dict | None:
+    """How well the model's camera centres match the rig's, up to a similarity. Also tries the opposite
+    yaw convention (equivalent to flipping the pitch one) and reports if it fits much better, which
+    means the sign convention is the other way round. mm_per_unit = scale to mm (needs dist)."""
+    items = [(m["name"], m["centre"]) for m in model_images.values() if m["name"] in poses]
+    if len(items) < 6:
+        return None
+    out = None
+    for ys in (yaw_sign, -yaw_sign):
+        want = [rig_camera_centre(poses[n]["yaw"], poses[n]["pitch"], 1.0, ys, pitch_sign) for n, _ in items]
+        f = similarity_fit([c for _, c in items], want)
+        if not f:
+            return None
+        rec = {"yaw_sign": ys, "pitch_sign": pitch_sign, "scale_unit": f["scale"], "rms_pct": round(100 * f["rms"], 3),
+               "mm_per_unit": f["scale"] * dist if dist else None, "images": len(items), "fit": f}
+        if out is None:
+            out = rec
+            out["alt_rms_pct"] = None
+        else:
+            out["alt_rms_pct"] = rec["rms_pct"]
+            if rec["rms_pct"] < 0.5 * out["rms_pct"] and out["rms_pct"] > 3.0:
+                out["flip_better"] = {"yaw_sign": ys, "pitch_sign": pitch_sign}
+    return out
+
+
+# ====================================================================== expected size (--expect)
+def parse_expect(s: str) -> tuple[float, ...]:
+    """'76x31' or '76x31x5' (mm, longest first not required) -> (76.0, 31.0[, 5.0])."""
+    v = [float(x) for x in re.split(r"[xX*,\s]+", s.strip()) if x]
+    if not 1 <= len(v) <= 3 or any(x <= 0 for x in v):
+        raise ValueError(f"--expect needs LxW or LxWxH in mm, e.g. 76x31x5: {s!r}")
+    return tuple(v)
+
+
+def _jacobi_eigvecs(a):
+    """Eigenvectors (columns) of a symmetric 3x3 matrix by cyclic Jacobi rotations."""
+    a = [row[:] for row in a]
+    v = [[1.0 if i == j else 0.0 for j in range(3)] for i in range(3)]
+    for _ in range(60):
+        off = abs(a[0][1]) + abs(a[0][2]) + abs(a[1][2])
+        if off < 1e-14 * (abs(a[0][0]) + abs(a[1][1]) + abs(a[2][2]) + 1e-300):
+            break
+        for p, q in ((0, 1), (0, 2), (1, 2)):
+            if abs(a[p][q]) < 1e-300:
+                continue
+            th = (a[q][q] - a[p][p]) / (2 * a[p][q])
+            t = (1 if th >= 0 else -1) / (abs(th) + math.sqrt(th * th + 1))
+            c = 1 / math.sqrt(t * t + 1)
+            s = t * c
+            for k in range(3):
+                akp, akq = a[k][p], a[k][q]
+                a[k][p], a[k][q] = c * akp - s * akq, s * akp + c * akq
+            for k in range(3):
+                apk, aqk = a[p][k], a[q][k]
+                a[p][k], a[q][k] = c * apk - s * aqk, s * apk + c * aqk
+            for k in range(3):
+                vkp, vkq = v[k][p], v[k][q]
+                v[k][p], v[k][q] = c * vkp - s * vkq, s * vkp + c * vkq
+    return v
+
+
+def pca_extents(points, trim=0.002, max_points=200000) -> list[float]:
+    """Sizes (longest first) of the oriented bounding box along the points' principal axes. The extreme
+    `trim` fraction at each end is ignored so a stray vertex doesn't stretch it."""
+    pts = list(points)
+    if len(pts) > max_points:
+        step = len(pts) / max_points
+        pts = [pts[int(i * step)] for i in range(max_points)]
+    n = len(pts)
+    if n < 4:
+        return [0.0, 0.0, 0.0]
+    mean = [sum(p[i] for p in pts) / n for i in range(3)]
+    cov = [[0.0] * 3 for _ in range(3)]
+    for p in pts:
+        d = [p[i] - mean[i] for i in range(3)]
+        for i in range(3):
+            for j in range(i, 3):
+                cov[i][j] += d[i] * d[j]
+    for i in range(3):
+        for j in range(i):
+            cov[i][j] = cov[j][i]
+    v = _jacobi_eigvecs(cov)
+    ext = []
+    lo, hi = int(trim * (n - 1)), int((1 - trim) * (n - 1))
+    for k in range(3):
+        proj = sorted(sum((p[i] - mean[i]) * v[i][k] for i in range(3)) for p in pts)
+        ext.append(proj[hi] - proj[lo])
+    return sorted(ext, reverse=True)
+
+
+def expect_check(points_mm, expected: tuple) -> dict:
+    """Oriented (PCA) size of the scaled points against the calipered size. The expected values are matched
+    to the measured ones largest to largest, so give them in any order. max_dev_pct is the worst |dev|."""
+    ext = pca_extents(points_mm)
+    exp = sorted(expected, reverse=True)
+    devs = [100.0 * (ext[i] - exp[i]) / exp[i] for i in range(len(exp))]
+    worst = max(abs(d) for d in devs)
+    return {"expected_mm": list(exp), "measured_mm": [round(x, 2) for x in ext], "dev_pct": [round(d, 2) for d in devs],
+            "max_dev_pct": round(worst, 2), "grade": "PASS" if worst <= 3.0 else "WARN" if worst <= 10.0 else "FAIL"}
 
 
 # ====================================================================== grading
@@ -1393,6 +1822,65 @@ def grade_scale(sc: dict | None) -> list[dict]:
                   "(docs/processing.md, Scale)")]
 
 
+def grade_targets(sc: dict | None) -> list[dict]:
+    """Scale check from the coded targets (workflow plan: crosshairs or targets measure 50.0 +- 0.2 mm)."""
+    t = (sc or {}).get("targets")
+    if not t:
+        return []
+    if not t.get("available"):
+        return [_crit("targets", "Scale check (targets)", "not checked: " + (t.get("note") or "no targets"), "50.0 ± 0.2 mm",
+                      "SKIP")]
+    ref = float(t.get("crosshair_mm") or 50.0)
+    if t.get("check_mm") is not None:
+        x = t["check_mm"]
+        dev = abs(x - ref)
+        val = f"targets measure {x:.2f} mm vs {ref:.1f} ± 0.2"
+    else:
+        dev = ref * t["spread_pct"] / 100
+        val = f"targets agree to {t['spread_pct']:.2f}% (about {dev:.2f} mm over {ref:.0f} mm; vs {ref:.1f} ± 0.2)"
+    val += f" ({len(t['markers_used'])} markers)"
+    g = "PASS" if dev <= 0.2 else "WARN" if dev <= 0.5 else "FAIL"
+    if t.get("vs_applied_pct") is not None:
+        val += f"; differs {t['vs_applied_pct']:+.2f}% from the scale applied"
+        if abs(t["vs_applied_pct"]) > 3 and g == "PASS":
+            g = "WARN"
+    return [_crit("targets", "Scale check (targets)", val, f"{ref:.1f} ± 0.2 mm", g,
+                  "the targets don't agree with 50 mm: check the platter print is flat and 1:1, that the marker "
+                  "photos are sharp, and re-measure the crosshairs"
+                  + ("; " + t["weak"] if t.get("weak") else ""))]
+
+
+def grade_expect(sc: dict | None) -> list[dict]:
+    e = (sc or {}).get("expect")
+    if not e:
+        return []
+    if e.get("error"):
+        return [_crit("expect", "Size vs expected", e["error"], "within 3%", "SKIP")]
+    m = " x ".join(f"{v:.1f}" for v in e["measured_mm"])
+    x = " x ".join(f"{v:g}" for v in e["expected_mm"])
+    return [_crit("expect", "Size vs expected", f"{m} mm vs {x} mm (worst {e['max_dev_pct']:+.1f}%)", "within 3%",
+                  e["grade"], "the model's size is off: check the scale first (crosshairs / targets); the box also "
+                  "includes the holder and platter until you cut them away, so a too-big result may just be that")]
+
+
+def grade_priors(sp: dict | None) -> list[dict]:
+    """Camera centres in the model against the rig's yaw/pitch (the pose priors)."""
+    p = (sp or {}).get("priors")
+    if not p or p.get("rms_pct") is None:
+        return []
+    g = "PASS" if p["rms_pct"] < 3 else "WARN" if p["rms_pct"] < 10 else "FAIL"
+    val = f"fit rms {p['rms_pct']:.1f}% of the camera distance ({p['images']} cameras)"
+    adv = ("camera positions disagree with the rig's yaw/pitch: the still background or the stand is being "
+           "tracked, the object slipped, or the sign convention is flipped")
+    if p.get("flip_better"):
+        g = max(g, "WARN", key=GRADES.index)
+        fb = p["flip_better"]
+        adv = (f"the rig positions fit much better with --yaw-sign {fb['yaw_sign']}: the pitch/yaw sign convention is "
+               f"the other way round for this rig; re-run with --yaw-sign {fb['yaw_sign']} --pitch-sign {fb['pitch_sign']}")
+        val += f"; the opposite sign convention fits at {p['alt_rms_pct']:.1f}%"
+    return [_crit("priors", "Camera positions vs the rig", val, "< 3%", g, adv)]
+
+
 def overall(criteria: list[dict], failed_step: str | None = None) -> str:
     if failed_step:
         return "FAIL"
@@ -1451,9 +1939,14 @@ def colmap_match_cmd(colmap, db, matcher, pairs_file=None, overlap=30, vocab_tre
     raise ValueError(f"unknown matcher {matcher}")
 
 
-def colmap_mapper_cmd(colmap, db, images, sparse, image_list) -> list[str]:
-    return [colmap, "mapper", "--database_path", str(db), "--image_path", str(images),
-            "--output_path", str(sparse), "--image_list_path", str(image_list)]
+def colmap_mapper_cmd(colmap, db, images, sparse, image_list, help_text=None) -> list[str]:
+    cmd = [colmap, "mapper", "--database_path", str(db), "--image_path", str(images),
+           "--output_path", str(sparse)]
+    # COLMAP 4.x dropped --image_list_path from the mapper (the database only holds the listed
+    # images anyway, from feature extraction): pass it only where the build still knows it
+    if not help_text or "--image_list_path" in help_text:
+        cmd += ["--image_list_path", str(image_list)]
+    return cmd
 
 
 def colmap_undistort_cmd(colmap, images, model_dir, dense, max_size=0) -> list[str]:
@@ -1565,6 +2058,11 @@ class Options:
     skip_blurry: bool = False
     aruco: bool = True
     verbose: bool = False
+    priors: str = "auto"                  # rig pose priors: auto | mapper | align | off
+    yaw_sign: int = 1                     # sign conventions of the rig (see rig_object_rotation)
+    pitch_sign: int = 1
+    targets: str | None = None            # coded-target layout (default cad/targets.json)
+    expect: tuple | None = None           # expected size in mm, e.g. (76, 31)
 
 
 class Pipeline:
@@ -1835,9 +2333,103 @@ class Pipeline:
     def do_mapper(self):
         self.need("colmap")
         self.sparse.mkdir(parents=True, exist_ok=True)
-        self.cmd(colmap_mapper_cmd(self.t.colmap, self.db, self.img_dir, self.sparse, self.p / "image_list.txt"))
+        plan = self.prepare_priors()
+        done = False
+        if plan.get("mode") == "mapper":
+            try:
+                self.cmd(colmap_prior_mapper_cmd(self.t.colmap, self.db, self.img_dir, self.sparse,
+                                                 self.p / "image_list.txt", self.t.help("colmap:pose_prior_mapper")))
+                done = True
+            except StepFailed as e:
+                self.log(f"  pose_prior_mapper: {e}: falling back to the plain mapper + model_aligner")
+                plan["mode"] = "align"
+                write_json(self.p / "priors.json", plan)
+                self._clean([self.sparse])
+                self.sparse.mkdir(parents=True, exist_ok=True)
+        if not done:
+            self.cmd(colmap_mapper_cmd(self.t.colmap, self.db, self.img_dir, self.sparse, self.p / "image_list.txt",
+                                  self.t.help("colmap:mapper")))
         models = list_models(self.sparse)
         self.log(f"  {len(models)} model(s): " + ", ".join(f"{k}: {n} photos" for k, n in models))
+
+    # ---------------------------------------------------------------- rig pose priors
+    def colmap_has(self, command: str) -> bool:
+        """Does this COLMAP build have the command? Read from `colmap -h` (cached); False if unknown."""
+        if "colmap:commands" not in self.t.helps:
+            self.t.helps["colmap:commands"] = (self.t.prober([self.t.colmap, "-h"], env=self.t.env)
+                                               if self.t.colmap else None)
+        return has_command(self.t.helps["colmap:commands"], command)
+
+    def prepare_priors(self) -> dict:
+        """Camera-centre priors from the rig's yaw/pitch (and the camera distance, for mm). Written into the
+        database's pose-prior table if this COLMAP has one; mode says how they get used:
+        mapper = colmap pose_prior_mapper; align = plain mapper, then model_aligner in the analyse step."""
+        o = self.o
+        plan = {"mode": "off", "yaw_sign": o.yaw_sign, "pitch_sign": o.pitch_sign}
+        if o.priors != "off":
+            names = self.used_names()
+            dist = o.camera_distance_mm or self.meta.get("camera_distance_mm")
+            pos = prior_positions(self.meta["poses"], names, dist, o.yaw_sign, o.pitch_sign)
+            if len(pos) < 6:
+                plan["note"] = "fewer than 6 photos with a pose: no priors"
+            else:
+                plan.update(images=len(pos), metric=bool(dist), distance_mm=dist)
+                if o.priors in ("auto", "mapper"):
+                    try:
+                        r = insert_pose_priors(self.db, pos, std=0.03 * (dist or 1.0))
+                        plan.update(table=r["table"], inserted=r["inserted"], missing=len(r["missing"]))
+                    except Exception as e:                       # not a SQLite file, locked...
+                        plan["note"] = f"priors not written to the database: {e}"
+                use_mapper = plan.get("inserted") and self.colmap_has("pose_prior_mapper") and o.priors != "align"
+                plan["mode"] = "mapper" if use_mapper else "align"
+                if not dist:
+                    plan["note"] = plan.get("note") or "camera distance unknown: priors are unit-scale (not metric)"
+        write_json(self.p / "priors.json", plan)
+        self.log(f"  rig priors: mode {plan['mode']}" + (f" ({plan['inserted']} in the database)" if plan.get("inserted") else "")
+                 + (f"; {plan['note']}" if plan.get("note") else ""), echo=False)
+        return plan
+
+    def analyse_priors(self, model: dict, best: str) -> tuple[dict, dict | None]:
+        """Compare the model's camera centres with the rig's; in align mode (and mm known) align the model to them
+        with model_aligner. Returns (model, summary for sparse_stats.json)."""
+        plan = read_json(self.p / "priors.json", {}) or {}
+        if plan.get("mode") not in ("mapper", "align"):
+            return model, None
+        dist = plan.get("distance_mm")
+        poses = self.meta["poses"]
+        fit = prior_fit(model["images"], poses, dist, plan["yaw_sign"], plan["pitch_sign"])
+        if fit is None:
+            return model, None
+        ys = (fit.get("flip_better") or {}).get("yaw_sign", fit["yaw_sign"])
+        aligned = False
+        if (plan["mode"] == "align" and dist and fit["rms_pct"] < 10 and abs(fit["mm_per_unit"] - 1) > 0.01
+                and self.colmap_has("model_aligner")):
+            names = [m["name"] for m in model["images"].values()]
+            pos = prior_positions(poses, names, dist, ys, plan["pitch_sign"])
+            ref = self.p / "priors_ref.txt"
+            ref.write_text("".join(f"{n} {x:.6f} {y:.6f} {z:.6f}\n" for n, (x, y, z) in sorted(pos.items())),
+                           encoding="utf-8")
+            out = self.p / "sparse_aligned"
+            self._clean([out])
+            out.mkdir(parents=True)
+            try:
+                self.cmd(colmap_aligner_cmd(self.t.colmap, self.sparse / best, out, ref, self.t.help("colmap:model_aligner")))
+                if (out / "images.bin").exists() or (out / "images.txt").exists():
+                    keep = self.p / "sparse_unaligned"
+                    self._clean([keep])
+                    shutil.move(str(self.sparse / best), str(keep))
+                    shutil.copytree(out, self.sparse / best)
+                    self.cmd([self.t.colmap, "model_converter", "--input_path", self.sparse / best,
+                              "--output_path", self.txt, "--output_type", "TXT"])
+                    model = load_text_model(self.txt)
+                    fit = prior_fit(model["images"], poses, dist, ys, plan["pitch_sign"]) or fit
+                    aligned = True
+                    self.log("  model aligned to the rig's camera positions (now in mm)")
+            except StepFailed as e:
+                self.log(f"  model_aligner: {e} (carrying on with the unaligned model)")
+        info = {k: v for k, v in fit.items() if k != "fit"}
+        info.update(mode=plan["mode"], aligned=aligned, metric=bool(dist), distance_mm=dist)
+        return model, info
 
     def do_analyse(self):
         models = list_models(self.sparse)
@@ -1856,6 +2448,7 @@ class Pipeline:
             except StepFailed as e:
                 self.log(f"  model_analyzer: {e} (carrying on with the text model)")
             model = load_text_model(self.txt)
+            model, sp["priors"] = self.analyse_priors(model, best)
             sp["stats"] = model_stats(model, total)
             sp["pose_check"] = pose_check(model["images"], self.meta["poses"])
             sph = fit_sphere([m["centre"] for m in model["images"].values()])
@@ -1949,6 +2542,35 @@ class Pipeline:
         self.log(f"  exported to {self.export}")
 
     # ---------------------------------------------------------------- scale
+    def marker_scale(self) -> dict:
+        """Scale from the coded targets: detect ArUco markers in the undistorted images (else the original
+        photos), triangulate with the COLMAP model, compare with cad/targets.json. {'available': False,
+        'note': why} if cv2, the layout, the model or the markers are missing. Detections are cached."""
+        layout, why = load_targets(Path(self.o.targets) if self.o.targets else ROOT / "cad" / "targets.json")
+        if not layout:
+            return {"available": False, "note": why}
+        und = self.dense / "sparse"
+        if (self.dense / "images").is_dir() and (und / "images.txt").exists() and (und / "cameras.txt").exists():
+            img_dir, mdir, cache, src = self.dense / "images", und, self.p / "markers_undistorted.json", "undistorted photos"
+        elif (self.txt / "images.txt").exists() and (self.txt / "cameras.txt").exists():
+            img_dir, mdir, cache, src = self.img_dir, self.txt, self.p / "markers.json", "original photos"
+        else:
+            return {"available": False, "note": "no text model to triangulate with"}
+        model = {"cameras": parse_cameras_txt(mdir / "cameras.txt"), "images": parse_images_txt(mdir / "images.txt")}
+        det = read_json(cache)
+        if not (isinstance(det, dict) and det.get("available") and det.get("dictionary") == layout["dictionary"]):
+            if not self.o.aruco:
+                return {"available": False, "note": "markers not detected (run without --no-aruco)"}
+            det = detect_aruco(img_dir, [m["name"] for m in model["images"].values()], layout["dictionary"])
+            if not det.get("available"):
+                return {"available": False, "note": det.get("note", "ArUco detection unavailable")}
+            write_json(cache, det)
+        if not det.get("corners"):
+            return {"available": False, "note": "no coded targets seen in the photos"}
+        res = scale_from_markers(det["corners"], model, layout)
+        res["source"] = src
+        return res
+
     def resolve_scale(self) -> dict:
         """Work out mm per model unit from (best first) two picked points or a measured distance,
         or the camera distance on the rail (cameras sit on a sphere round the axes' crossing)."""
@@ -1969,6 +2591,8 @@ class Pipeline:
             sc["points"] = [a, b]
         elif o.scale_model_dist:
             model_dist = o.scale_model_dist
+        mk = self.marker_scale()
+        sc["targets"] = mk
         if model_dist and o.scale_mm:
             sc.update(applied=True, method="known distance", mm=o.scale_mm, model_dist=model_dist,
                       factor=o.scale_mm / model_dist)
@@ -1976,9 +2600,13 @@ class Pipeline:
             raise SystemExit("give the real distance too: --scale-mm 50 (run) or --mm 50 (scale)")
         elif old.get("applied") and old.get("method") == "known distance":
             sc.update({k: old[k] for k in ("applied", "method", "mm", "model_dist", "factor", "points") if k in old})
+        elif mk.get("available") and mk["spread_pct"] < 3.0:
+            sc.update(applied=True, method="coded targets", factor=mk["factor"])
         elif cam_factor:
             sc.update(applied=True, method="camera-distance", factor=cam_factor)
-        if sc.get("applied") and sc["method"] == "known distance" and cam_factor:
+        if mk.get("available") and sc.get("applied") and sc["method"] != "coded targets":
+            mk["vs_applied_pct"] = round(100 * (mk["factor"] - sc["factor"]) / sc["factor"], 2)
+        if sc.get("applied") and sc["method"] in ("known distance", "coded targets") and cam_factor:
             sc["cross_check_pct"] = round(100 * (cam_factor - sc["factor"]) / sc["factor"], 2)
         if cam_mm and not sph:
             sc["note"] = "camera distance given but the camera positions don't fit a sphere (one ring only?)"
@@ -1987,6 +2615,7 @@ class Pipeline:
     def apply_scale(self):
         if not (self.p / "sparse_stats.json").exists():
             return
+        old_expect = (read_json(self.p / "scale.json", {}) or {}).get("expect_mm")
         sc = self.resolve_scale()
         sc["time"] = now()
         if sc.get("applied") and (self.export / "mesh.ply").exists():
@@ -2005,7 +2634,27 @@ class Pipeline:
                     shutil.copy2(p, out / p.name)             # .mtl and textures, names unchanged
             sc["files"] = sorted(x.name for x in out.iterdir())
             self.log(f"scale x{f:.6g} ({sc['method']}) applied: {out}")
+        exp = self.o.expect or old_expect
+        if exp:
+            sc["expect_mm"] = list(exp)
+            sc["expect"] = self.expect_result(sc, exp)
         write_json(self.p / "scale.json", sc)
+
+    def expect_result(self, sc: dict, expected) -> dict:
+        """--expect: the scaled mesh (else the dense cloud) against the size entered, along its principal axes."""
+        if not sc.get("applied"):
+            return {"error": "needs a scale first"}
+        for src in (self.export / "scaled" / "mesh_mm.ply", self.export / "mesh.ply", self.export / "dense.ply"):
+            if src.exists():
+                try:
+                    verts = read_ply_mesh(src)[0]
+                except Exception as e:
+                    return {"error": f"{src.name}: {e}"}
+                k = 1.0 if src.parent.name == "scaled" else sc["factor"]
+                r = expect_check([(v[0] * k, v[1] * k, v[2] * k) for v in verts], tuple(expected))
+                r["file"] = src.name
+                return r
+        return {"error": "no mesh or point cloud exported yet"}
 
     # ---------------------------------------------------------------- report
     def mesh_info(self) -> dict | None:
@@ -2029,9 +2678,9 @@ class Pipeline:
         mesh = self.mesh_info()
         crit = grade_images(images.get("summary", {})) if images else []
         if sp is not None:
-            crit += grade_sparse(sp)
+            crit += grade_sparse(sp) + grade_priors(sp)
         crit += grade_mesh(mesh)
-        crit += grade_scale(sc)
+        crit += grade_scale(sc) + grade_targets(sc) + grade_expect(sc)
         failed = state.get("failed")
         rep = {"scan": self.scan.name, "generated": now(), "overall": overall(crit, failed),
                "quality": (state.get("options") or {}).get("quality"), "tools": state.get("tools"), "criteria": crit,
@@ -2103,6 +2752,12 @@ def render_md(r: dict) -> str:
             L.append(f"- relative angles vs the rig: {pc['pairs']} pairs, median {pc['median_deg']}°, "
                      f"90% under {pc['p90_deg']}°" + (f"; odd photos: {', '.join(pc['bad_images'][:8])}"
                                                     if pc["bad_images"] else ""))
+        pr_ = sp.get("priors")
+        if pr_:
+            L.append(f"- rig pose priors ({pr_['mode']}{', model aligned to them' if pr_.get('aligned') else ''}): camera "
+                     f"centres fit the rig's yaw/pitch to {pr_['rms_pct']:.2f}% of the camera distance"
+                     + (f"; implied scale {pr_['mm_per_unit']:.6g} mm per model unit" if pr_.get("mm_per_unit") else "")
+                     + f"; yaw sign {pr_['yaw_sign']:+d}, pitch sign {pr_['pitch_sign']:+d}")
         if sp.get("camera_sphere"):
             cs = sp["camera_sphere"]
             L.append(f"- camera positions fit a sphere of radius {cs['radius']:.4g} model units "
@@ -2124,6 +2779,17 @@ def render_md(r: dict) -> str:
             L.append("- bounding box in mm: " + " x ".join(f"{x * sc['factor']:.1f}" for x in m["bbox"]))
     else:
         L.append("- not applied (see What to do next)")
+    t = sc.get("targets") or {}
+    if t.get("available"):
+        L.append(f"- coded targets ({t.get('source')}): {len(t['markers_used'])} markers {t['markers_used']}, {t['points']} points, "
+                 f"{t['pairs']} distances, x{t['factor']:.6g} mm per model unit, spread {t['spread_pct']:.2f}%"
+                 + (f"; {t['check_mm']:.2f} mm measured where {t['crosshair_mm']:.1f} is known" if t.get("check_mm") is not None else ""))
+    elif t:
+        L.append(f"- coded targets: not used ({t.get('note')})")
+    e = sc.get("expect")
+    if e and not e.get("error"):
+        L.append(f"- size along the principal axes (from {e.get('file')}): " + " x ".join(f"{v:.1f}" for v in e["measured_mm"])
+                 + " mm; expected " + " x ".join(f"{v:g}" for v in e["expected_mm"]))
     if sc.get("camera_distance_mm"):
         L.append(f"- camera distance {sc['camera_distance_mm']} mm, sphere radius {sc.get('sphere_radius', 0):.4g}, "
                  f"fit rms {sc.get('sphere_rms_pct')}%")
@@ -2181,6 +2847,12 @@ def main(argv=None) -> int:
     g.add_argument("--no-refine", dest="refine", action="store_false")
     r.add_argument("--skip-blurry", action="store_true", help="leave soft photos out")
     r.add_argument("--no-aruco", action="store_true", help="don't look for coded targets")
+    r.add_argument("--priors", choices=["auto", "mapper", "align", "off"], default="auto",
+                   help="rig pose priors: auto = pose_prior_mapper if COLMAP has it, else align afterwards")
+    r.add_argument("--yaw-sign", type=int, choices=[1, -1], default=1, help="flip the yaw convention of the priors")
+    r.add_argument("--pitch-sign", type=int, choices=[1, -1], default=1, help="flip the pitch convention of the priors")
+    r.add_argument("--targets", help="coded-target layout (default cad/targets.json)")
+    r.add_argument("--expect", help="expected size in mm, LxW or LxWxH (e.g. 76x31): the report compares it")
     r.add_argument("--verbose", "-v", action="store_true", help="show the tools' output too")
     rp = sub.add_parser("report", help="rebuild and print the report")
     rp.add_argument("scan_dir")
@@ -2190,6 +2862,8 @@ def main(argv=None) -> int:
     s.add_argument("--points", help="two points in model units: \"x1,y1,z1;x2,y2,z2\"")
     s.add_argument("--model-dist", type=float, help="the same distance measured in the model")
     s.add_argument("--camera-distance-mm", type=float, help="scale from the camera distance instead")
+    s.add_argument("--expect", help="expected size in mm, LxW or LxWxH")
+    s.add_argument("--targets", help="coded-target layout (default cad/targets.json)")
     a = ap.parse_args(argv)
     try:
         sys.stdout.reconfigure(errors="replace")               # old Windows consoles and the degree sign
@@ -2208,11 +2882,16 @@ def main(argv=None) -> int:
                 parse_point_pair(a.scale_points)
             except ValueError as e:
                 ap.error(str(e))
+        try:
+            expect = parse_expect(a.expect) if a.expect else None
+        except ValueError as e:
+            ap.error(str(e))
         o = Options(quality=a.quality, mask=a.mask, mask_dark=a.mask_dark, scale_mm=a.scale_mm,
                     scale_points=a.scale_points, scale_model_dist=a.scale_model_dist,
                     camera_distance_mm=a.camera_distance_mm, resume=a.resume, fresh=a.fresh, force=a.force,
                     matcher=a.matcher, pair_angle=a.pair_angle, vocab_tree=a.vocab_tree, camera_model=a.camera_model,
-                    refine=a.refine, skip_blurry=a.skip_blurry, aruco=not a.no_aruco, verbose=a.verbose)
+                    refine=a.refine, skip_blurry=a.skip_blurry, aruco=not a.no_aruco, verbose=a.verbose,
+                    priors=a.priors, yaw_sign=a.yaw_sign, pitch_sign=a.pitch_sign, targets=a.targets, expect=expect)
         pl = Pipeline(scan, o, Tools.find(a.colmap, a.openmvs_dir))
         try:
             rc = pl.run()
@@ -2222,7 +2901,11 @@ def main(argv=None) -> int:
         print()
         print((pl.p / "report.md").read_text(encoding="utf-8"))
         return rc
-    pl = Pipeline(scan, Options(aruco=False), Tools())
+    try:
+        expect = parse_expect(a.expect) if getattr(a, "expect", None) else None
+    except ValueError as e:
+        ap.error(str(e))
+    pl = Pipeline(scan, Options(aruco=False, expect=expect, targets=getattr(a, "targets", None)), Tools())
     if not pl.p.exists():
         raise SystemExit(f"nothing processed yet in {scan}: python tools/process.py run {a.scan_dir}")
     if a.action == "scale":

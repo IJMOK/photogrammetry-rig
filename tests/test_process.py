@@ -657,3 +657,299 @@ def test_manifest_json_from_scan_py(tmp_path):
     (d / "manifest.json").write_text(json.dumps({"shots": [{"file": "images/0007_r2_y060.00_p+15.00.jpg",
                                                             "yaw": 60, "pitch": 15}]}), encoding="utf-8")
     assert pr.load_scan_meta(d)["poses"]["0007_r2_y060.00_p+15.00.jpg"]["ring"] == 2
+
+
+# ====================================================================== rig pose priors
+def test_rig_camera_centres_known_angles():
+    d = 200.0
+    approx = pytest.approx
+    assert pr.rig_camera_centre(0, 0, d) == approx((0, d, 0), abs=1e-9)           # +Y towards the camera at yaw 0
+    assert pr.rig_camera_centre(90, 0, d) == approx((d, 0, 0), abs=1e-9)          # object turned anticlockwise: camera moves to +X
+    assert pr.rig_camera_centre(180, 0, d) == approx((0, -d, 0), abs=1e-9)
+    assert pr.rig_camera_centre(0, 90, d) == approx((0, 0, d), abs=1e-9)          # looking straight down on the top
+    assert pr.rig_camera_centre(0, -45, d) == approx((0, d * math.cos(math.pi / 4), -d * math.sin(math.pi / 4)), abs=1e-9)
+    y, p = 37.0, 23.0
+    want = (d * math.cos(math.radians(p)) * math.sin(math.radians(y)),
+            d * math.cos(math.radians(p)) * math.cos(math.radians(y)), d * math.sin(math.radians(p)))
+    assert pr.rig_camera_centre(y, p, d) == approx(want, abs=1e-9)
+    # sign switches: yaw mirrors x, pitch mirrors z
+    assert pr.rig_camera_centre(90, 0, d, yaw_sign=-1) == approx((-d, 0, 0), abs=1e-9)
+    assert pr.rig_camera_centre(0, 30, d, pitch_sign=-1)[2] == approx(-d * 0.5, abs=1e-9)
+    # it really is the inverse of the object's rotation applied to the camera at (0, d, 0)
+    r = pr.rig_object_rotation(y, p)
+    cam_in_rig = [sum(r[i][j] * want[j] for j in range(3)) for i in range(3)]
+    assert cam_in_rig == approx([0, d, 0], abs=1e-9)
+
+
+def test_rig_centre_round_trip_and_positions():
+    for yaw in (0, 10, 123.4, 270, 359):
+        for pitch in (-45, -10, 0, 30, 89):
+            for ys, ps in ((1, 1), (-1, 1), (1, -1)):
+                c = pr.rig_camera_centre(yaw, pitch, 150.0, ys, ps)
+                assert math.hypot(*c) == pytest.approx(150.0)
+                y2, p2 = pr.centre_to_yaw_pitch(c, ys, ps)
+                assert p2 == pytest.approx(pitch, abs=1e-9)
+                assert (y2 - yaw + 180) % 360 - 180 == pytest.approx(0, abs=1e-7)
+    poses = {"a.jpg": {"yaw": 90, "pitch": 0}, "b.jpg": {"yaw": 0, "pitch": 90}}
+    pos = pr.prior_positions(poses, ["a.jpg", "b.jpg", "nope.jpg"], 100.0)
+    assert sorted(pos) == ["a.jpg", "b.jpg"] and pos["b.jpg"] == pytest.approx((0, 0, 100), abs=1e-9)
+    assert pr.prior_positions(poses, ["a.jpg"])["a.jpg"] == pytest.approx((1, 0, 0), abs=1e-9)   # no distance: unit sphere
+
+
+def _priors_db(path, table="pose_priors", with_cov=True):
+    import sqlite3
+    con = sqlite3.connect(str(path))
+    con.execute("create table images (image_id integer primary key not null, name text not null unique, camera_id integer)")
+    for i, n in enumerate(("a.jpg", "b.jpg", "c.jpg"), 1):
+        con.execute("insert into images values (?, ?, 1)", (i, n))
+    if table:
+        con.execute(f"create table {table} (image_id integer primary key not null, position blob, "
+                    "coordinate_system integer not null" + (", position_covariance blob" if with_cov else "") + ")")
+    con.commit()
+    con.close()
+
+
+def test_insert_pose_priors_into_database(tmp_path):
+    import sqlite3
+    db = tmp_path / "db.sqlite"
+    _priors_db(db)
+    pos = {"a.jpg": (1.0, 2.0, 3.0), "c.jpg": (-4.5, 0.0, 9.25), "zzz.jpg": (0, 0, 0)}
+    r = pr.insert_pose_priors(db, pos, std=2.0)
+    assert r == {"table": "pose_priors", "inserted": 2, "missing": ["zzz.jpg"]}
+    assert pr.read_pose_priors(db) == {"a.jpg": (1.0, 2.0, 3.0), "c.jpg": (-4.5, 0.0, 9.25)}
+    con = sqlite3.connect(str(db))
+    cs, cov = con.execute("select coordinate_system, position_covariance from pose_priors where image_id = 1").fetchone()
+    con.close()
+    assert cs == 2 and struct.unpack("<9d", cov)[0] == 4.0 and struct.unpack("<9d", cov)[4] == 4.0
+    r = pr.insert_pose_priors(db, {"a.jpg": (7.0, 7.0, 7.0)})                   # again: replaces, no duplicate row
+    assert r["inserted"] == 1 and pr.read_pose_priors(db)["a.jpg"] == (7.0, 7.0, 7.0)
+    # variants: CamelCase table name, no covariance column; and a database from an older COLMAP (no table)
+    db2 = tmp_path / "db2.sqlite"
+    _priors_db(db2, table="PosePriors", with_cov=False)
+    assert pr.insert_pose_priors(db2, pos)["inserted"] == 2
+    db3 = tmp_path / "db3.sqlite"
+    _priors_db(db3, table=None)
+    assert pr.insert_pose_priors(db3, pos) == {"table": None, "inserted": 0, "missing": sorted(pos)}
+    assert pr.read_pose_priors(db3) == {}
+
+
+def test_prior_commands_and_command_detection():
+    assert pr.has_command("Available commands:\n  help\n  mapper\n  pose_prior_mapper\n", "pose_prior_mapper")
+    assert not pr.has_command("  mapper\n  hierarchical_mapper\n", "pose_prior_mapper")
+    assert not pr.has_command(None, "mapper")
+    c = pr.colmap_prior_mapper_cmd("colmap", "db", "imgs", "sp", "list.txt", "--image_list_path arg")
+    assert c[:2] == ["colmap", "pose_prior_mapper"] and "--image_list_path" in c and "--database_path" in c
+    assert "--image_list_path" not in pr.colmap_prior_mapper_cmd("colmap", "db", "imgs", "sp", "list.txt", "")
+    a = pr.colmap_aligner_cmd("colmap", "in", "out", "ref.txt", "--ref_is_gps arg\n--alignment_type arg")
+    assert a[1] == "model_aligner" and a[a.index("--ref_images_path") + 1] == "ref.txt"
+    assert a[a.index("--ref_is_gps") + 1] == "0" and a[a.index("--alignment_type") + 1] == "custom"
+    assert "--ref_is_gps" not in pr.colmap_aligner_cmd("colmap", "in", "out", "ref.txt", "")
+
+
+def _fake_images(shots, dist, scale, rot=None, t=(0.3, -0.2, 0.1), ys=1, ps=1):
+    """Model camera centres = a similarity of the rig's centres: model_units = rig_mm * scale."""
+    rot = rot or pr._matmul(Rz(33), Rx(-20))
+    imgs = {}
+    for i, (name, yaw, pitch) in enumerate(shots, 1):
+        c = pr.rig_camera_centre(yaw, pitch, dist, ys, ps)
+        m = [scale * sum(rot[a][b] * c[b] for b in range(3)) + t[a] for a in range(3)]
+        imgs[i] = {"name": name, "centre": m}
+    return imgs
+
+
+def test_prior_fit_scale_and_convention():
+    shots = [(f"{r}_{k}.jpg", 30.0 * k, p) for r, p in enumerate((0, 30, 60)) for k in range(12)]
+    poses = {n: {"yaw": y, "pitch": p} for n, y, p in shots}
+    fit = pr.prior_fit(_fake_images(shots, 182.0, 0.004), poses, dist=182.0)
+    assert fit["rms_pct"] < 0.01 and fit["mm_per_unit"] == pytest.approx(250.0, rel=1e-6)   # 1/0.004
+    assert fit["alt_rms_pct"] > 10 and "flip_better" not in fit
+    # the rig really uses the other yaw sign: the fit with the default is poor, the flipped one is exact
+    fit = pr.prior_fit(_fake_images(shots, 182.0, 0.004, ys=-1), poses, dist=182.0)
+    assert fit["rms_pct"] > 10 and fit["flip_better"] == {"yaw_sign": -1, "pitch_sign": 1}
+    assert pr.prior_fit(_fake_images(shots[:4], 1, 1), poses) is None            # too few cameras
+    pc = pr.grade_priors({"priors": {**fit, "images": 36}})[0]
+    assert pc["grade"] == "FAIL" and "--yaw-sign -1" in pc["advice"]
+
+
+# ====================================================================== coded targets / scale
+def _layout(tmp_path, centres=((-25, 0), (25, 0), (0, 45), (0, -45)), size=20.0, crosshair=50):
+    markers = []
+    for i, (cx, cy) in enumerate(centres):
+        h = size / 2
+        markers.append({"id": i, "center": [cx, cy], "size": size, "rot_deg": 0,
+                        "corners": [[cx - h, cy + h], [cx + h, cy + h], [cx + h, cy - h], [cx - h, cy - h]]})
+    p = tmp_path / "targets.json"
+    p.write_text(json.dumps({"dictionary": "DICT_4X4_50", "units": "mm", "frame": "platter top",
+                             "discs": {"140": {"markers": markers[:2]}, "250": {"markers": markers[2:]}},
+                             "crosshair_mm": crosshair}), encoding="utf-8")
+    return p
+
+
+def _look_at_R(c, target=(0, 0, 0)):
+    z = [target[i] - c[i] for i in range(3)]
+    n = math.sqrt(sum(v * v for v in z))
+    z = [v / n for v in z]
+    x = [z[1] * 1 - z[2] * 0, z[2] * 0 - z[0] * 1, 0.0]                           # z x (0,0,1)
+    n = math.hypot(x[0], x[1])
+    x = [v / n for v in x]
+    y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]]
+    return [x, y, z]
+
+
+def _synthetic_scene(layout, unit_mm=100.0, n_cams=8, noise=0.0, k1=0.03):
+    """Cameras on a ring round a platter (object frame, mm), a model that is a similarity of it
+    (1 model unit = unit_mm mm, rotated and shifted), and the pixel corners of each marker."""
+    import random
+    rng = random.Random(4)
+    cam = {"model": "SIMPLE_RADIAL", "width": 1600, "height": 1200, "params": [1500.0, 800.0, 600.0, k1]}
+    rw, tw = pr._matmul(Rz(35), Rx(15)), [0.3, -0.2, 0.5]
+    to_model = lambda p: [sum(rw[a][b] * p[b] for b in range(3)) / unit_mm + tw[a] for a in range(3)]   # noqa: E731
+    images, dets = {}, {}
+    for i in range(n_cams):
+        az = math.radians(360.0 * i / n_cams)
+        c = [320 * math.cos(az), 320 * math.sin(az), 260]
+        r = _look_at_R(c)
+        cm = to_model(c)
+        r_m = pr._matmul(r, pr._matT(rw))
+        t = [-sum(r_m[a][b] * cm[b] for b in range(3)) for a in range(3)]
+        name = f"cam{i}.jpg"
+        images[i + 1] = {"name": name, "camera_id": 1, "R": r_m, "tvec": t, "centre": cm}
+        found = {}
+        for mk in layout["markers"].items():
+            mid, m = mk
+            px = []
+            for cx, cy in m["corners"]:
+                xc = [sum(r[a][b] * v for b, v in enumerate((cx, cy, 0.0))) - sum(r[a][b] * c[b] for b in range(3))
+                      for a in range(3)]
+                xc = [v / unit_mm for v in xc]                                    # camera frame in model units
+                q = pr.camera_project(cam, xc)
+                px.append([q[0] - 0.5 + rng.gauss(0, noise), q[1] - 0.5 + rng.gauss(0, noise)])
+            found[mid] = px
+        dets[name] = found
+    return {"cameras": {1: cam}, "images": images}, dets
+
+
+def test_camera_project_unproject_round_trip():
+    for m, p in (("SIMPLE_PINHOLE", [900, 800, 600]), ("PINHOLE", [900, 950, 800, 600]),
+                 ("SIMPLE_RADIAL", [900, 800, 600, -0.05]), ("RADIAL", [900, 800, 600, 0.04, -0.01]),
+                 ("OPENCV", [900, 910, 800, 600, 0.03, -0.01, 0.001, -0.002])):
+        cam = {"model": m, "width": 1600, "height": 1200, "params": p}
+        for xc in ((0.1, -0.05, 1.0), (-0.3, 0.2, 2.0), (0, 0, 1)):
+            u = pr.camera_unproject(cam, *pr.camera_project(cam, xc))
+            assert u == pytest.approx((xc[0] / xc[2], xc[1] / xc[2]), abs=1e-9)
+    assert pr.camera_unproject({"model": "FISHEYE", "params": [1] * 8}, 1, 1) is None
+    assert pr.camera_project({"model": "PINHOLE", "params": [1, 1, 0, 0]}, (0, 0, -1)) is None
+
+
+def test_scale_from_markers_synthetic(tmp_path):
+    layout, why = pr.load_targets(_layout(tmp_path))
+    assert why == "" and sorted(layout["markers"]) == [0, 1, 2, 3] and layout["crosshair_mm"] == 50
+    model, dets = _synthetic_scene(layout, unit_mm=100.0, noise=0.0)
+    r = pr.scale_from_markers(dets, model, layout)
+    assert r["available"] and r["markers_used"] == [0, 1, 2, 3] and r["points"] == 20
+    assert r["factor"] == pytest.approx(100.0, rel=1e-4) and r["spread_pct"] < 0.01
+    assert r["check_mm"] == pytest.approx(50.0, abs=0.01) and r["check_pairs"] >= 4
+    # with half a pixel of detection noise the scale is still within about 1%, and the spread says so
+    model, dets = _synthetic_scene(layout, unit_mm=250.0, noise=0.5)
+    r = pr.scale_from_markers(dets, model, layout)
+    assert r["factor"] == pytest.approx(250.0, rel=0.01) and 0 < r["spread_pct"] < 3
+    # an outlier (a false marker detection in one photo) doesn't move the median
+    name = "cam0.jpg"
+    dets[name][0] = [[x + 40, y - 30] for x, y in dets[name][0]]
+    assert pr.scale_from_markers(dets, model, layout)["factor"] == pytest.approx(250.0, rel=0.01)
+    # one photo, or markers that aren't in the layout: nothing to triangulate
+    r = pr.scale_from_markers({"cam0.jpg": dets["cam0.jpg"]}, model, layout)
+    assert not r["available"] and "triangulated" in r["note"]
+    assert not pr.scale_from_markers({"cam0.jpg": {40: dets["cam0.jpg"][0]}}, model, layout)["available"]
+    assert pr.load_targets(tmp_path / "nope.json")[0] is None
+
+
+def test_grade_targets():
+    base = {"available": True, "crosshair_mm": 50.0, "spread_pct": 0.1, "markers_used": [0, 1, 2], "check_mm": 50.1}
+    g = lambda **k: pr.grade_targets({"targets": {**base, **k}})[0]   # noqa: E731
+    assert g()["grade"] == "PASS" and "50.10 mm vs 50.0 ± 0.2" in g()["value"]
+    assert g(check_mm=49.6)["grade"] == "WARN" and g(check_mm=51.2)["grade"] == "FAIL"
+    assert g(check_mm=None, spread_pct=0.2)["grade"] == "PASS" and g(check_mm=None, spread_pct=2.0)["grade"] == "FAIL"
+    assert g(vs_applied_pct=5.0)["grade"] == "WARN"
+    s = pr.grade_targets({"targets": {"available": False, "note": "cv2 missing"}})[0]
+    assert s["grade"] == "SKIP" and "cv2 missing" in s["value"]
+    assert pr.grade_targets({}) == []
+
+
+def test_marker_scale_in_the_pipeline(tmp_path):
+    """Full fake run, then inject marker detections made from the fake model: apply_scale uses them."""
+    scan, shots = make_scan(tmp_path)
+    layout_path = _layout(tmp_path, centres=((-25, 0), (25, 0), (0, 40), (0, -40)), size=16)
+    pl = pipeline(scan, FakeRunner(shots), targets=str(layout_path), expect=(250, 100, 100))
+    pl.run()
+    layout, _ = pr.load_targets(layout_path)
+    model = pr.load_text_model(pl.p / "sparse_txt")
+    cam = model["cameras"][1]
+    dets = {}
+    for im in model["images"].values():
+        found = {}
+        for mid, m in layout["markers"].items():
+            px = []
+            for cx, cy in m["corners"]:
+                xc = [sum(im["R"][a][b] * v for b, v in enumerate((cx * 0.004, cy * 0.004, 0.0))) + im["tvec"][a]
+                      for a in range(3)]
+                q = pr.camera_project(cam, xc)
+                px.append([q[0] - 0.5, q[1] - 0.5])
+            found[mid] = px
+        dets[im["name"]] = found
+    pr.write_json(pl.p / "markers_undistorted.json", {"available": True, "dictionary": "DICT_4X4_50", "corners": dets})
+    pl.apply_scale()
+    sc = json.loads((pl.p / "scale.json").read_text())
+    assert sc["method"] == "coded targets" and sc["factor"] == pytest.approx(250.0, rel=1e-3)
+    assert sc["targets"]["check_mm"] == pytest.approx(50.0, abs=0.05)
+    assert sc["expect"]["grade"] in ("PASS", "WARN", "FAIL") and len(sc["expect"]["measured_mm"]) == 3
+    rep = pl.report()
+    keys = {c["key"]: c for c in rep["criteria"]}
+    assert keys["targets"]["grade"] == "PASS" and "targets measure 50.0" in keys["targets"]["value"]
+    assert "expect" in keys and "coded targets" in (pl.p / "report.md").read_text(encoding="utf-8")
+    # a manual measurement still wins, and the targets become the cross-check
+    pl.o.scale_mm, pl.o.scale_model_dist = 50, 0.2
+    pl.apply_scale()
+    sc = json.loads((pl.p / "scale.json").read_text())
+    assert sc["method"] == "known distance" and sc["targets"]["vs_applied_pct"] == pytest.approx(0, abs=0.1)
+
+
+def test_without_targets_or_cv2_the_run_says_so(tmp_path):
+    scan, shots = make_scan(tmp_path)
+    pl = pipeline(scan, FakeRunner(shots), targets=str(tmp_path / "missing.json"))
+    pl.run()
+    sc = json.loads((pl.p / "scale.json").read_text())
+    assert not sc["targets"]["available"] and "missing.json" in sc["targets"]["note"]
+    row = next(c for c in pl.report()["criteria"] if c["key"] == "targets")
+    assert row["grade"] == "SKIP"
+
+
+# ====================================================================== --expect
+def test_parse_expect():
+    assert pr.parse_expect("76x31") == (76.0, 31.0) and pr.parse_expect("76 X 31x5.5") == (76.0, 31.0, 5.5)
+    for bad in ("", "x", "76x0", "1x2x3x4", "ab"):
+        with pytest.raises(ValueError):
+            pr.parse_expect(bad)
+
+
+def _box_points(a, b, c, n=14, rot=None, shift=(5, -3, 2)):
+    pts = [(a * (i / (n - 1) - .5), b * (j / (n - 1) - .5), c * (k / (n - 1) - .5))
+           for i in range(n) for j in range(n) for k in range(n)]
+    rot = rot or pr._matmul(Rz(37), Rx(52))
+    return [tuple(sum(rot[r][q] * p[q] for q in range(3)) + shift[r] for r in range(3)) for p in pts]
+
+
+def test_pca_extents_and_expect_grades():
+    pts = _box_points(76, 31, 12)
+    ext = pr.pca_extents(pts, trim=0.0)
+    assert ext == pytest.approx([76, 31, 12], rel=1e-3)                          # oriented, not axis-aligned
+    assert max(max(p) - min(p) for p in zip(*pts)) > 76                           # the axis-aligned box is bigger
+    r = pr.expect_check(pts, (76, 31, 12))
+    assert r["grade"] == "PASS" and r["max_dev_pct"] < 1
+    assert pr.expect_check(pts, (31, 76))["grade"] == "PASS"                      # order doesn't matter; two sizes are fine
+    assert pr.expect_check(pts, (78.5, 31))["grade"] == "WARN"                    # 76 vs 78.5 mm: -3.2 %
+    assert pr.expect_check(pts, (74, 31))["grade"] == "PASS"                      # +2.7 %
+    assert pr.expect_check(pts, (70, 31))["grade"] == "WARN"                      # +8.6 %
+    assert pr.expect_check(pts, (60, 31))["grade"] == "FAIL"                      # +26 %
+    assert pr.grade_expect({"expect": {"error": "needs a scale first"}})[0]["grade"] == "SKIP"
+    assert pr.grade_expect({"expect": r})[0]["grade"] == "PASS" and pr.grade_expect({}) == []

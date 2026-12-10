@@ -175,14 +175,21 @@ alignment of a small, plain object far more reliable.
   install, run times and the report) runs the whole thing from the scan folder:
   1. **checks** the photos: count, size, EXIF focal, duplicates, blur, exposure;
   2. **masks** (optional, experimental): drop the still, dark background;
-  3. **align**: COLMAP on the CPU. The poses from `poses.csv` pick the match
+  3. **align**: COLMAP on the CPU. The poses from `poses.csv` / `manifest.json` pick the match
      pairs on big scans and check the result (model angles against rig angles).
-     **Feeding them to the mapper as priors is still to do;**
+     They also go to COLMAP as **camera-position priors** (camera centres in the object
+     frame from yaw, pitch and the camera distance): into the database's pose-prior
+     table and `pose_prior_mapper` on new COLMAP builds, else `mapper` followed by
+     `model_aligner` onto those positions (needs the camera distance). Either way the
+     model comes out in mm and the report checks the fit
+     ([processing.md, 6b](processing.md#6b-rig-pose-priors));
   4. **scale**:
      - now: the 50 mm crosshairs measured in MeshLab, then `process.py scale`;
      - now, as a rough check: the rig's geometry (the camera distance from the
        rail scale, as the cameras sit on a sphere);
-     - **from the coded targets: detection exists, the scale hook is still to do;**
+     - **from the coded targets** (`cad/targets.json`, ArUco in the platter inlay):
+       corners are triangulated with the COLMAP cameras and compared with the known
+       layout; needs `opencv-contrib-python`, otherwise the report says "not checked";
   5. **dense, mesh, texture**: OpenMVS (CPU);
   6. **export**: OBJ and PLY, plus OBJ, PLY and STL in mm once scaled, and a report.
 
@@ -197,11 +204,15 @@ alignment of a small, plain object far more reliable.
 - mesh: face count, watertight (or holes only where the holder was);
 - scale applied, and whether the crosshairs and the camera distance agree.
 
-Still to do:
-- **an automatic crosshair or target check (50.0 ± 0.2 mm), needing the coded
-  targets;**
-- **an edge-length limit;**
-- **a size check against the calipered size you entered (`--expect 76x31`).**
+- the coded targets (or crosshairs) measure **50.0 ± 0.2 mm** (automatic with the
+  targets: PASS to 0.2 mm, WARN to 0.5, FAIL above; the crosshairs by hand, as before);
+- the camera positions fit the rig's yaw and pitch (rms under 3 % of the camera distance);
+- the size against the calipered size you entered (`--expect 76x31`, in mm): WARN if
+  off by more than 3 %, FAIL above 10 % (oriented box, so the holder and platter
+  count until they're cut away).
+
+Still to do: **an edge-length limit**. The plan gives no number for it yet, so
+`process.py` doesn't check it (open question for Rob).
 
 A fail says which step to redo (more photos, more light, better masks).
 Then continue in Blender, as in the processing guide (mirror for the lost wing).
