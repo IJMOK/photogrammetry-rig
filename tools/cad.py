@@ -34,6 +34,8 @@ def main(argv):
         script, argv = ROOT / "cad" / "scripts" / "base_template.py", []
     elif argv[:1] == ["assembly"]:          # python tools/cad.py assembly  (whole rig + base footprints)
         script, argv = ROOT / "cad" / "scripts" / "assembly.py", []
+    elif argv[:1] == ["review"]:            # python tools/cad.py review [module ...]  (print + strength review)
+        script, argv = ROOT / "cad" / "scripts" / "check_print.py", argv[1:]
     elif argv[:1] == ["sweep"]:             # python tools/cad.py sweep  (pitch sweep)
         script, argv = ROOT / "cad" / "scripts" / "check_sweep.py", []
     env = dict(os.environ, CAD_ROOT=str(ROOT / "cad"), CAD_RUN_MAIN="1",

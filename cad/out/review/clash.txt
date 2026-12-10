@@ -1,0 +1,49 @@
+== clash camera
+no clashes
+== clash cradle
+no clashes
+== clash electronics
+no clashes
+== clash holders
+no clashes
+== clash jigs
+no clashes
+== clash lights
+no clashes
+== clash pitch
+no clashes
+== clash polariser
+no clashes
+== clash turntable
+no clashes
+== sweep
+pitch axis z 101.6, base board top z -77.7, swing r 175.3
+pitch  -45: clear
+pitch  -40: clear
+pitch  -35: clear
+pitch  -30: clear
+pitch  -25: clear
+pitch  -20: clear
+pitch  -15: clear
+pitch  -10: clear
+pitch   -5: clear
+pitch    0: clear
+pitch    5: clear
+pitch   10: clear
+pitch   15: clear
+pitch   20: clear
+pitch   25: clear
+pitch   30: clear
+pitch   35: clear
+pitch   40: clear
+pitch   45: clear
+pitch   50: clear
+pitch   55: clear
+pitch   60: clear
+pitch   65: clear
+pitch   70: clear
+pitch   75: clear
+pitch   80: clear
+pitch   85: clear
+pitch   90: clear
+sweep clear

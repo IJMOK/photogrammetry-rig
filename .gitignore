@@ -28,3 +28,6 @@ scans/
 
 # OpenMVS drops logs in the working folder
 *-[0-9]*.log
+
+# review renders (regenerate: python tools/render_part.py <parts>)
+cad/out/review/*.png
