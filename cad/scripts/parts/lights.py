@@ -151,7 +151,7 @@ PARTS = {
     "light_post": (light_post, "PETG", "on its side (ear down)", (0, 1, 0, -90)),
     "light_plate": (light_plate, "PETG", "plate down, ear up; print 2", (1, 0, 0, 180)),
     "polariser_sleeve": (polariser_sleeve, "PETG or PLA (black)", "lip face down; print 2", (1, 0, 0, -90)),
-    "polariser_bezel": (polariser_bezel, "PETG or PLA (black)", "flat, pins up; print 2", (1, 0, 0, 90)),
+    "polariser_bezel": (polariser_bezel, "PETG or PLA (black)", "flat, pins up; print 2", (1, 0, 0, -90)),
 }
 
 

@@ -131,3 +131,121 @@ def export(shape, name, out_dir, stl_tol=0.03):
                                   AngularDeflection=0.2, Relative=False)
     mesh.write(os.path.join(stl_dir, name + ".stl"))
     return mesh.CountFacets
+
+
+# ---------------------------------------------------------------------------
+# Print-aware helpers (added after the 10 Dec part review)
+# ---------------------------------------------------------------------------
+import math as _m
+
+WARN = []        # warnings from checked cuts; build.py prints them and writes them to cad-checks.md
+
+
+def tight_zmin(s):
+    """Exact lowest point of a shape (BoundBox is loose on curved faces: up to
+    1.4 mm on some parts, which left exported STLs floating over the bed)."""
+    bb = s.BoundBox
+    pl = Part.makePlane(bb.XLength + 20, bb.YLength + 20, V(bb.XMin - 10, bb.YMin - 10, bb.ZMin - 5))
+    return bb.ZMin - 5 + s.distToShape(pl)[0]
+
+
+def tight_zmax(s):
+    bb = s.BoundBox
+    pl = Part.makePlane(bb.XLength + 20, bb.YLength + 20, V(bb.XMin - 10, bb.YMin - 10, bb.ZMax + 5))
+    return bb.ZMax + 5 - s.distToShape(pl)[0]
+
+
+def up_for(rot):
+    """The print-bed's +Z expressed in the part's modelling (assembly) frame,
+    for rot = the part's print rotation (the 4th PARTS entry). Use it as the
+    `up` of teardrop() and hex_pocket() so the point faces up when printed."""
+    v = Part.Vertex(V(0, 0, 1))
+    o = Part.Vertex(V(0, 0, 0))
+    rots = rot if (rot and isinstance(rot[0], (tuple, list))) else ([rot] if rot else [])
+    for r in reversed(rots):
+        v.rotate(V(0, 0, 0), V(*r[:3]), -r[3])
+        o.rotate(V(0, 0, 0), V(*r[:3]), -r[3])
+    return (v.Point - o.Point).normalize()
+
+
+def _frame(axis, up):
+    a = V(axis).normalize()
+    u = V(up) - a * V(up).dot(a)
+    if u.Length < 1e-6:            # hole is vertical in print: no teardrop needed
+        return a, None, None
+    u.normalize()
+    s = a.cross(u)
+    return a, u, s
+
+
+def teardrop(d, h, p=V(0, 0, 0), axis=V(0, 0, 1), up=V(0, 0, 1), flat=1.08):
+    """Hole of diameter d, length h from point p along axis, with a 45 deg
+    roof toward `up` (print +Z, see up_for) so it prints without a sagging top.
+    flat = where the point is cut off, as a fraction of r (1.0 = round top
+    height, sqrt(2) = full point). If the axis is vertical in print it's a
+    plain cylinder."""
+    r = d / 2.0
+    a, u, s = _frame(axis, up)
+    c = Part.makeCylinder(r, h, V(p), a)
+    if u is None:
+        return c
+    k = r * _m.sqrt(0.5)
+    tip = r * _m.sqrt(2.0)
+    top = min(flat * r, tip)
+    w = (tip - top)                        # half width of the flat at height `top`
+    P0 = V(p)
+    pts = [P0 + s * k + u * k, P0 + s * w + u * top, P0 - s * w + u * top, P0 - s * k + u * k, P0 + s * k + u * k]
+    if w < 1e-6:
+        pts = [pts[0], pts[1], pts[3], pts[4]]
+    roof = Part.Face(Part.makePolygon(pts)).extrude(a * h)
+    # fill between the chord and the arc under the roof
+    return c.fuse(roof).removeSplitter()
+
+
+def hex_pocket(af, depth, p=V(0, 0, 0), axis=V(0, 0, 1), up=None, lead=0.6, through=1.0, clear=0.2):
+    """Nut pocket: hex across-flats af (+clear) and depth from p (the mouth, on
+    the part's surface) along axis into the part, with a `lead` 45 deg lead-in
+    chamfer on all six edges of the mouth and `through` mm of extra length out
+    of the mouth so the cut is clean. When the pocket lies flat in print, give
+    up = print +Z (up_for): a vertex points up so the roof prints without a
+    bridge."""
+    a = V(axis).normalize()
+    af = af + clear
+    R = af / _m.sqrt(3.0)
+    u = None
+    if up is not None:
+        _, u, s = _frame(a, up)
+    if u is None:                          # any perpendicular pair
+        t = V(1, 0, 0) if abs(a.x) < 0.9 else V(0, 1, 0)
+        s = a.cross(t).normalize()
+        u = s.cross(a).normalize()
+
+    def ring(rr, at):                      # vertex 0 on +u (points up in print when up is given)
+        c = V(p) + a * at
+        pts = [c + u * (rr * _m.cos(_m.radians(60 * i))) + s * (rr * _m.sin(_m.radians(60 * i))) for i in range(7)]
+        return Part.makePolygon(pts)
+
+    body = Part.Face(ring(R, 0.0)).extrude(a * depth)
+    if lead > 0:
+        Rl = (af / 2.0 + lead) / _m.sqrt(3.0) * 2.0
+        cone = Part.makeLoft([ring(Rl, 0.0), ring(R, lead)], True)
+        body = body.fuse(cone)
+        if through:
+            body = body.fuse(Part.Face(ring(Rl, -through)).extrude(a * through))
+    elif through:
+        body = body.fuse(Part.Face(ring(R, -through)).extrude(a * through))
+    return body.removeSplitter()
+
+
+def cut_checked(shape, tool, label, min_frac=0.6):
+    """shape.cut(tool), but warn (B.WARN) when less than min_frac of the tool
+    actually overlaps the part: a pocket or hole cut mostly in thin air (the
+    10 Dec review found two nut pockets that never touched their parts)."""
+    try:
+        inside = shape.common(tool).Volume
+        frac = inside / tool.Volume if tool.Volume > 0 else 1.0
+    except Exception:
+        frac = 1.0
+    if frac < min_frac:
+        WARN.append(f"{label}: only {frac * 100:.0f}% of the cut is inside the part")
+    return shape.cut(tool)

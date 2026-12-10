@@ -476,12 +476,12 @@ def pol_retainer(P):
 
 
 PARTS = {
-    "cradle_spine": (cradle_spine, "PETG", "on its side (slot sideways), dovetail bevels need no supports", (1, 0, 0, 90)),
+    "cradle_spine": (cradle_spine, "PETG", "top face (jaw seat) down, dovetail up", (1, 0, 0, 180)),
     "cradle_jaw": (cradle_jaw, "PETG", "end wall down", (0, 1, 0, -90)),
     "cradle_jaw_spring": (cradle_jaw_spring, "PETG", "on its side (back lip down): flexure strips print as upright walls", (1, 0, 0, -90)),
     "pol_clip": (pol_clip, "PETG (black)", "on its side: the C profile on the bed", (0, 1, 0, -90)),
-    "pol_ring": (pol_ring, "PETG (black)", "flange down", (1, 0, 0, -90)),
-    "pol_retainer": (pol_retainer, "PETG (black)", "flange down", (1, 0, 0, 90)),
+    "pol_ring": (pol_ring, "PETG (black)", "flange down", (1, 0, 0, 90)),
+    "pol_retainer": (pol_retainer, "PETG (black)", "flange down", (1, 0, 0, -90)),
     # the same for the second phone (phone_alt: the cased 8a); ring + retainer are the same parts
     "cradle_jaw_cased": (lambda P: cradle_jaw(_alt(P)), "PETG", "end wall down (cased phone)", (0, 1, 0, -90)),
     "cradle_jaw_spring_cased": (lambda P: cradle_jaw_spring(_alt(P)), "PETG", "on its side (cased phone)", (1, 0, 0, -90)),

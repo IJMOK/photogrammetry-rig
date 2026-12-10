@@ -478,7 +478,7 @@ PARTS = {
     "platter_disc_250": (lambda P: platter_disc(P, P.platter_max_d), "PLA/PETG black (AMS slot 1)", "fills the bed, FACE DOWN, with platter_inlay_250 in white", (1, 0, 0, 180)),
     "platter_inlay_250": (lambda P: platter_inlay(P, P.platter_max_d), "PLA/PETG white (AMS slot 2)", "part of platter_disc_250", (1, 0, 0, 180)),
     "holder_hex_key": (holder_hex_key, "PETG", "plug down, hex socket up", None),
-    "yaw_switch_mount": (yaw_switch_mount, "PETG", "wall face down (platform standing up); alternative to the deck hall", (0, 1, 0, -90)),
+    "yaw_switch_mount": (yaw_switch_mount, "PETG", "upside down: switch seat on the bed, plate standing up; alternative to the deck hall", (1, 0, 0, 180)),
 }
 
 

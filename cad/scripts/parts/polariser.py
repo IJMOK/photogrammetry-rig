@@ -162,8 +162,8 @@ def vitamins(P):
 PARTS = {
     "pol_arm_post_uni": (pol_arm_post, "PETG (black)", "on its side (X up): the Z-section prints as a 2D profile, no supports",
                          (0, 1, 0, 90)),
-    "pol_arm_bar_uni": (pol_arm_bar, "PETG (black)", "front (object side) down, nut groove up",
-                        (1, 0, 0, 90)),
+    "pol_arm_bar_uni": (pol_arm_bar, "PETG (black)", "back face down, front (scale) up",
+                        (1, 0, 0, -90)),
 }
 
 # ring + retainer are cradle's pol_ring / pol_retainer (moved onto this seat as vitamins);

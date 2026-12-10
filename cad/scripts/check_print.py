@@ -12,6 +12,9 @@ PRINT orientation, bed = z 0) and lists, per part:
           print with a sagging roof. A teardrop (45 deg roof) fixes that.
   roofs   downward faces steeper than 45 deg that are not on the bed
           (overhangs and bridges), with their area and widest span.
+  bed     flat area touching the bed (mm2) and the lowest point: a part
+          that floats (lowest point above 0) or stands on less than
+          BED_MIN mm2 is flagged ("LOW"/"FLOATS").
 
 Writes docs/print-review.md (one section per module, rows kept for modules
 not in this run) and prints a summary. Nothing is changed.
@@ -39,6 +42,23 @@ ROOF_MIN_AREA = 4.0      # mm2
 BED = 0.3                # mm: faces this close to z 0 are on the bed
 MAX_EDGES = 1500         # more than this (gear teeth, textured platters): the edge scan is skipped
 SIMPLE = ("Part::GeomPlane", "Part::GeomCylinder", "Part::GeomCone")
+BED_MIN = 100.0          # mm2 of flat bed contact below which a part is flagged
+
+
+def bed_contact(s):
+    """(flat area on the bed in mm2, exact lowest z)."""
+    pl = Part.makePlane(s.BoundBox.XLength + 20, s.BoundBox.YLength + 20,
+                        V(s.BoundBox.XMin - 10, s.BoundBox.YMin - 10, -5))
+    zmin = -5 + s.distToShape(pl)[0]
+    area = 0.0
+    for f in s.Faces:
+        if f.Surface.TypeId != "Part::GeomPlane":
+            continue
+        bb = f.BoundBox
+        if bb.ZMax > zmin + 0.01:
+            continue
+        area += f.Area
+    return area, zmin
 
 
 def _mid(e):
@@ -145,27 +165,30 @@ def review_module(name):
             continue
         s = Part.read(path)
         big = len(s.Edges) > MAX_EDGES
+        area, zmin = bed_contact(s)
         rows.append((part, {"sharp": [] if big else concave_edges(s), "holes": flat_holes(s), "roofs": roofs(s),
-                            "skipped": big, "edges": len(s.Edges)}))
+                            "skipped": big, "edges": len(s.Edges), "bed": area, "zmin": zmin}))
         print(f"  {part}: {len(s.Edges)} edges" + (" (edge scan skipped)" if big else ""), flush=True)
     return rows
 
 
 def section(name, rows):
     L = [f"## {name}", "",
-         "| Part | Sharp inside edges (count, total mm, longest) | Flat-topped horizontal holes | Overhang/bridge faces (count, mm2, widest span) |",
-         "|---|---|---|---|"]
+         "| Part | Bed contact mm2 | Sharp inside edges (count, total mm, longest) | Flat-topped horizontal holes | Overhang/bridge faces (count, mm2, widest span) |",
+         "|---|---|---|---|---|"]
     detail = []
     for part, r in rows:
         if r is None:
-            L.append(f"| {part} | no STEP | | |")
+            L.append(f"| {part} | no STEP | | | |")
             continue
         sh, ho, ro = r["sharp"], r["holes"], r["roofs"]
+        bed = f"{r['bed']:.0f}" + (f" FLOATS {r['zmin']:.2f}" if abs(r["zmin"]) > 0.02 else "") \
+            + (" **LOW**" if r["bed"] < BED_MIN else "")
         sl = sorted(sh, key=lambda e: -e["len"])
         if r.get("skipped"):
-            L.append(f"| {part} | not scanned ({r['edges']} edges: gear/texture, check by eye) | {len(ho)} | {len(ro)} |")
+            L.append(f"| {part} | {bed} | not scanned ({r['edges']} edges: gear/texture, check by eye) | {len(ho)} | {len(ro)} |")
             continue
-        L.append(f"| {part} | {len(sh)}, {sum(e['len'] for e in sh):.0f}"
+        L.append(f"| {part} | {bed} | {len(sh)}, {sum(e['len'] for e in sh):.0f}"
                  + (f", {sl[0]['len']:.0f} at {fmt(sl[0]['at'])}" if sl else "")
                  + f" | {len(ho)}" + (" (" + ", ".join(f"d{h['d']:.1f}" for h in ho[:6]) + ")" if ho else "")
                  + f" | {len(ro)}" + (f", {sum(x['area'] for x in ro):.0f}, {max(x['span'] for x in ro):.1f}" if ro else "")
@@ -195,6 +218,9 @@ def main():
         text = section(m, rows)
         secs[m] = text.split("\n", 1)[1]
         n = [r for _, r in rows if r]
+        low = [p for p, r in rows if r and (r["bed"] < BED_MIN or abs(r["zmin"]) > 0.02)]
+        if low:
+            print(f"{m}: LOW/FLOATING on the bed: {', '.join(low)}")
         print(f"{m}: {sum(len(r['sharp']) for r in n)} sharp inside edges, "
               f"{sum(len(r['holes']) for r in n)} flat-topped holes, {sum(len(r['roofs']) for r in n)} overhang faces")
     head = ("# Print + strength review\n\nMade by `python tools/cad.py review [module]` from the STEP files "

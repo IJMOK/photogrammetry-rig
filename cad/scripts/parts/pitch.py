@@ -387,8 +387,8 @@ def pl_ring_b(P):
 PARTS = {
     "cradle_arm_r": (cradle_arm_r, "PETG", "lying on its flat side (C-channel open upwards)", (1, 0, 0, -90)),
     "cradle_arm_l": (cradle_arm_l, "PETG", "lying on its flat side (C-channel open upwards; mirror of _r)", (1, 0, 0, -90)),
-    "upright_drive": (upright_drive, "PETG", "on its inner face (608 seat down)", (0, 1, 0, 90)),
-    "upright_idle": (upright_idle, "PETG", "on its inner face (608 seat down)", (0, 1, 0, -90)),
+    "upright_drive": (upright_drive, "PETG", "on its inner face (608 seat down)", (0, 1, 0, -90)),
+    "upright_idle": (upright_idle, "PETG", "on its inner face (608 seat down)", (0, 1, 0, 90)),
     "pl_sun": (pl_sun, "PETG", "collar up", (0, 1, 0, -90)),
     "pl_planet": (pl_planet, "PETG", "flat; print 3", (0, 1, 0, -90)),
     "pl_carrier": (pl_carrier, "PETG", "plate down, pins up", (0, 1, 0, -90)),

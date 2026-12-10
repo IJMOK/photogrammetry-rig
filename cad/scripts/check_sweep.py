@@ -4,6 +4,12 @@ pitch motor, home switch) and the base board. The 250 mm disc is stood in
 for by a plain 250 x 11 cylinder (the textured one takes minutes to build).
 Pitch +90 turns the platter top towards the camera (+Y): rotation -angle
 about +X through the pitch axis.
+
+Also swept (10 Dec review): the object's envelope (a d obj_w x obj_len
+cylinder centred obj_centre_h above the platter), angles past pitch_max up to
+OVERTRAVEL (home switch overtravel), and the camera post + phone at several
+rail positions (CAD_SWEEP_DIST, default 250,200,170,145 mm): the closest
+clear one is the minimum to mark on the rail scale.
     python tools/cad.py sweep"""
 import os, sys
 sys.path.insert(0, os.path.join(os.environ["CAD_ROOT"], "scripts"))
@@ -23,7 +29,10 @@ moving = {
     "nema17_yaw": tt.vitamins(P)["nema17_yaw"],
     "yaw_switch_mount": tt.yaw_switch_mount(P),
     "kw11_yaw": tt.vitamins(P)["kw11_yaw"],
+    "object": Part.makeCylinder(P.obj_w / 2.0, P.obj_len,
+                                V(0, 0, tt._disc_z(P) + P.disc_t + P.obj_centre_h - P.obj_len / 2.0)),
 }
+OVERTRAVEL = 95
 vit = pt.vitamins(P)
 fixed = {
     "upright_drive": pt.upright_drive(P),
@@ -62,7 +71,7 @@ def module_shapes(P, mods):
     return out
 
 
-fixed.update(module_shapes(P, ["electronics", "camera", "cradle", "lights"]))
+fixed.update(module_shapes(P, ["electronics", "lights"]))
 
 
 def sweep(moving, fixed, angles):
@@ -84,28 +93,29 @@ def sweep(moving, fixed, angles):
 
 print(f"pitch axis z {az:.1f}, base board top z {pt.base_z(P):.1f}, swing r {pt.swing_r(P):.1f}")
 angles = list(range(int(P.pitch_min), int(P.pitch_max) + 1, 5))
-res = sweep(moving, fixed, angles)
-bad = 0
-for a in angles:
-    hits = res[a]
-    bad += bool(hits)
-    print(f"pitch {a:4d}: " + ("clear" if not hits else "; ".join(f"{m} x {f}: {v:.1f}" for m, f, v in hits)))
-print("sweep clear" if not bad else f"{bad} angles with clashes")
-
-# camera side vs the 250 disc: if they meet, how far back must the carriage go?
-cam_hit = sorted({a for a in angles for m, f, v in res[a] if f.split(":")[0] in ("camera", "cradle")})
-if cam_hit:
-    rail_max = P.rail_y0 + P.rail_len - 40.0
-    print(f"camera/cradle meets the swing at {cam_hit}: cam_dist {P.cam_dist:g} too close")
-    d = P.cam_dist
-    while d < rail_max:
-        d += 10.0
-        q = copy.copy(P)
-        q.cam_dist = d
-        fx = module_shapes(q, ["camera", "cradle"])
-        r2 = sweep(moving, fx, cam_hit)
-        if not any(r2.values()):
-            print(f"  clear from cam_dist ~{d:g} (rail allows up to ~{rail_max:g})")
-            break
-    else:
-        print(f"  still meets it at the end of the rail (~{rail_max:g})")
+angles += [a for a in range(int(P.pitch_max) + 1, OVERTRAVEL + 1, 2)]
+dists = [float(x) for x in os.environ.get("CAD_SWEEP_DIST", "").split(",") if x] or [P.cam_dist, 200.0, 170.0, 145.0]
+bad_total = 0
+clear_dists = []
+for d in dists:
+    q = copy.copy(P)
+    q.cam_dist = d
+    fx = dict(fixed)
+    fx.update(module_shapes(q, ["camera", "cradle"]))
+    res = sweep(moving, fx, angles)
+    bad = 0
+    print(f"--- cam_dist {d:g}")
+    for a in angles:
+        hits = res[a]
+        bad += bool(hits)
+        tag = " (overtravel)" if a > P.pitch_max else ""
+        print(f"pitch {a:4d}{tag}: " + ("clear" if not hits else "; ".join(f"{m} x {f}: {v:.1f}" for m, f, v in hits)))
+    print(f"cam_dist {d:g}: " + ("sweep clear" if not bad else f"{bad} angles with clashes"))
+    if not bad:
+        clear_dists.append(d)
+    elif d == P.cam_dist:
+        bad_total += bad
+print(f"clear at cam_dist: {', '.join(f'{d:g}' for d in clear_dists) or 'none'}"
+      + (f"; minimum on the rail scale: {min(clear_dists):g}" if clear_dists else ""))
+print("SWEEP OK at the preview distance" if not bad_total else "SWEEP CLASH at the preview distance")
+sys.exit(1 if bad_total else 0)

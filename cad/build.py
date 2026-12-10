@@ -65,7 +65,7 @@ def print_oriented(shape, rot):
     for r in rots:
         s.rotate(App.Vector(0, 0, 0), App.Vector(*r[:3]), r[3])
     bb = s.BoundBox
-    s.translate(App.Vector(-(bb.XMin + bb.XMax) / 2.0, -(bb.YMin + bb.YMax) / 2.0, -bb.ZMin))
+    s.translate(App.Vector(-(bb.XMin + bb.XMax) / 2.0, -(bb.YMin + bb.YMax) / 2.0, -B.tight_zmin(s)))
     return s
 
 
@@ -87,6 +87,7 @@ def build_module(mod_name, export=True, P=None, save=True):
         fn, material, note = entry[:3]
         rot = entry[3] if len(entry) > 3 else None      # modules in assembly pose give a print rotation
         t0 = time.time()
+        nwarn = len(B.WARN)
         shape = fn(P)
         opt = SF.options(mod, name, P)
         soft = []
@@ -98,13 +99,15 @@ def build_module(mod_name, export=True, P=None, save=True):
         printed = print_oriented(shape, rot) if len(entry) > 3 else shape
         r = check(name, printed, P)
         r.update(material=material, note=note, seconds=time.time() - t0, module=mod_name,
-                 soften=soft[0] if soft else "")
+                 soften=soft[0] if soft else "", warn=B.WARN[nwarn:])
         if export:
             r["facets"] = B.export(printed, name, OUT_DIR)
         results.append(r)
         print(f"  {name}: {'OK' if r['valid'] else 'INVALID'} {r['volume_cm3']:.1f} cm3 "
               f"bbox {r['bbox'][0]:.1f} x {r['bbox'][1]:.1f} x {r['bbox'][2]:.1f} "
               f"{'fits' if r['fits_bed'] else 'TOO BIG'} ({r['seconds']:.1f} s) {r['soften']}")
+        for w in r["warn"]:
+            print(f"    WARNING {w}")
     if hasattr(mod, "vitamins"):                        # bought parts, preview only
         for vname, vshape in mod.vitamins(P).items():
             o = doc.addObject("Part::Feature", "vit_" + vname)
@@ -137,6 +140,9 @@ def write_checks(results):
     new_names = {r["name"] for r in results}
     keep = [v for k, v in sorted(old.items()) if k not in new_names]
     out = lines[:6] + sorted(keep + lines[6:], key=lambda l: l.split("|")[1].strip())
+    warns = [f"- {r['name']}: {w}" for r in results for w in r.get("warn", [])]
+    if warns:
+        out += ["", "## Cut warnings (this run)", ""] + warns
     open(CHECKS_MD, "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
 
 
@@ -151,7 +157,7 @@ def main():
         if not App.GuiUp:
             App.closeDocument(doc.Name)
     write_checks(all_results)
-    bad = [r["name"] for r in all_results if not (r["valid"] and r["fits_bed"])]
+    bad = [r["name"] for r in all_results if not (r["valid"] and r["fits_bed"]) or r.get("warn")]
     print("FAILED: " + ", ".join(bad) if bad else "all parts valid and fit the bed")
     return 1 if bad else 0
 
