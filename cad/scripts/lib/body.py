@@ -228,7 +228,7 @@ def hex_pocket(af, depth, p=V(0, 0, 0), axis=V(0, 0, 1), up=None, lead=0.6, thro
     body = Part.Face(ring(R, 0.0)).extrude(a * depth)
     if lead > 0:
         Rl = (af / 2.0 + lead) / _m.sqrt(3.0) * 2.0
-        cone = Part.makeLoft([ring(Rl, 0.0), ring(R, lead)], True)
+        cone = Part.makeLoft([ring(Rl, 0.0), ring(R, lead)], True, True)     # ruled: flat faces
         body = body.fuse(cone)
         if through:
             body = body.fuse(Part.Face(ring(Rl, -through)).extrude(a * through))

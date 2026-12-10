@@ -31,13 +31,18 @@ import FreeCAD as App
 import Part
 
 from lib import gears
+from lib import body as B
 from lib.body import cyl, d_prism, hex_prism
 from parts import turntable as tt
 
 V = App.Vector
 
 LEG_T = 12.0             # arm leg thickness (X)
-UP_T = 16.0              # upright thickness: 2x 608 (7) + 2 mm lip
+UP_T = 15.4              # upright thickness: 2x 608 (7) + 1.4 mm lip; a 1.6 mm steel washer between the inner races is the stop
+WASH_T = 1.6             # M8 steel washers: between the 608 inner races and under the carrier
+WASH_OD = 14.0
+BRG_PROUD = (WASH_T - (UP_T - 14.0)) / 2.0   # each 608 stands this far proud of its seat (0.1)
+CH_ARM = 20.0            # arm leg/beam inside chamfer (swept clear: disc is 15 mm above its tip)
 ARM_HW = 18.0            # arm half-width (Y): flat print face at +ARM_HW, = PIVOT_R
 BEAM_H = 36.0
 CH_FLANGE, CH_WEB, CH_WALL = 4.0, 3.0, 3.0   # C-channel beam
@@ -50,8 +55,13 @@ CAR_T = 7.0              # carrier output plate
 CAP_T = 3.0
 PIN_D = 7.0
 RING_OD = 78.0
-RING_BOLT_R = 34.0
-GAP = 0.5
+RING_BOLT_R = 35.0         # 34 -> 35: 1.7 mm wall to the tooth roots
+GAP = 1.0                # spacer under each planet (pin-root fillet room)
+REG_D, REG_H = 60.0, 1.0  # centring spigot on the upright face / rabbet at the ring split
+LIP_R0, LIP_H = 38.0, 1.0
+
+# print rotations (the 4th PARTS entry), needed here for teardrops / hex pockets
+ROT = {"arm": (1, 0, 0, -90), "sun": (0, 1, 0, -90), "ring_b": (0, 1, 0, 90)}
 
 
 def axis_z(P):
@@ -81,7 +91,7 @@ def base_z(P):
 def _xs(P):
     """X stations along the drive side, outwards from the upright face."""
     u1 = up_x0(P) + UP_T
-    c0 = u1 + 1.0                         # carrier plate
+    c0 = u1 + BRG_PROUD + WASH_T          # carrier plate: steel washer between it and the inner race
     g0 = c0 + CAR_T + GAP                 # gear faces
     g1 = g0 + P.pl_w
     k0 = g1 + GAP                         # cap plate
@@ -110,31 +120,86 @@ def _hex_x(h, x0, y, z):
 
 
 # ---------------------------------------------------------------- cradle
-def _arm(P):
+def _prism(pts, ext):
+    return Part.Face(Part.makePolygon(list(pts) + [pts[0]])).extrude(ext)
+
+
+def _hex_pocket(af, depth, p, axis, up=None, lead=0.8, clear=0.3):
+    """B.hex_pocket (vertex up, `clear` on the AF) plus the 45 deg lead-in on all six mouth edges as a RULED
+    loft: the helper's smooth loft makes B-spline faces, which give the softened arm a junk bounding box."""
+    body = B.hex_pocket(af, depth, p, axis, up, lead=0.0, through=0.0, clear=clear)
+    a, u, sd = B._frame(axis, up if up is not None else (V(1, 0, 0) if abs(V(axis).x) < 0.9 else V(0, 1, 0)))
+    R = (af + clear) / math.sqrt(3.0)
+    Rl = ((af + clear) / 2.0 + lead) / math.sqrt(3.0) * 2.0
+
+    def ring(rr, at):
+        c = V(p) + a * at
+        return Part.makePolygon([c + u * (rr * math.cos(math.radians(60 * i))) + sd * (rr * math.sin(math.radians(60 * i))) for i in range(7)])
+    def pts(rr, at):
+        c = V(p) + a * at
+        return [c + u * (rr * math.cos(math.radians(60 * i))) + sd * (rr * math.sin(math.radians(60 * i))) for i in range(6)]
+    big, small = pts(Rl, 0.0), pts(R, lead)
+    faces = [Part.Face(Part.makePolygon([big[i], big[(i + 1) % 6], small[(i + 1) % 6], small[i], big[i]])) for i in range(6)]
+    faces += [Part.Face(Part.makePolygon(big + [big[0]])), Part.Face(Part.makePolygon(small + [small[0]]))]
+    cone = Part.makeSolid(Part.makeShell(faces))
+    out = Part.Face(ring(Rl, -1.0)).extrude(a * 1.0)
+    return body.fuse(cone).fuse(out).removeSplitter()
+
+
+def _nut_pocket(P, sg):
+    """M8 nut pocket in the leg's inner face, vertex up (sg = -1: the mirrored arm, built in place)."""
+    return _hex_pocket(M8_NUT_AF, M8_NUT_H, V(sg * leg_x0(P), 0, axis_z(P)), V(sg, 0, 0), B.up_for(ROT["arm"]), lead=0.8, clear=0.3)
+
+
+def _arm(P, nut=True):
     """+X arm; the -X arm is its mirror. v2 (9 Dec): one flat side at y = +ARM_HW
     so it prints lying on it (layers along the leg). The beam is a C-channel
     open on the -Y side (the top while printing); the leg is solid. M3 inserts
-    in the pad take screws from inside the housing."""
+    in the pad take screws from inside the housing.
+    v3 (10 Dec): 20 mm leg/beam inside chamfer, 3 mm chamfers in the channel,
+    8 / 3 mm at the pad, 45 deg flat on the pivot end's bed quadrant, teardrop
+    holes, hex pocket with a 0.8 mm lead-in."""
     az = axis_z(P)
     x0 = P.housing_hw
     lx0 = leg_x0(P)
     lx1 = lx0 + LEG_T
     h = ARM_HW
+    up = B.up_for(ROT["arm"])
     pad = Part.makeBox(12.0, h + 32.0, -14.0 - ARM_ZB, V(x0, -32.0, ARM_ZB))
     beam = Part.makeBox(lx1 - x0, 2 * h, BEAM_H, V(x0, -h, ARM_ZB))
     leg = Part.makeBox(LEG_T, 2 * h, az - ARM_ZB, V(lx0, -h, ARM_ZB))
     boss = _xcyl(2 * PIVOT_R, lx0, lx1, 0, az)
-    face = _xcyl(14.0, lx1 - 0.01, lx1 + 1.0, 0, az)          # bears on the inner race only
+    face = _xcyl(14.0, lx1 - 0.01, lx1 + 1.0 - BRG_PROUD, 0, az)      # bears on the inner race only
     s = pad.fuse(beam).fuse(leg).fuse(boss).fuse(face)
-    # C-channel: pocket from the -Y side, leaving flanges top + bottom and a web at +Y
-    s = s.cut(Part.makeBox(lx0 - CH_WALL - (x0 + 12.0 + CH_WALL), 2 * h - CH_WEB + 0.01, BEAM_H - 2 * CH_FLANGE,
-                           V(x0 + 12.0 + CH_WALL, -h - 0.01, ARM_ZB + CH_FLANGE)))
+    bt = ARM_ZB + BEAM_H
+    # leg/beam inside corner: 45 deg chamfer, full width (Rob: the "rife" corner)
+    s = s.fuse(_prism([V(lx0 - CH_ARM, -h, bt - 0.01), V(lx0 + 0.01, -h, bt - 0.01), V(lx0 + 0.01, -h, bt + CH_ARM)], V(0, 2 * h, 0)))
+    # pivot end: 45 deg flat on the bed-side (+Y) upper quadrant of the d36 boss
+    t = PIVOT_R * math.cos(math.radians(45.0))
+    zf = t - (h - t)
+    s = s.fuse(_prism([V(lx0, 0, az), V(lx0, h, az), V(lx0, h, az + zf), V(lx0, t, az + t)], V(LEG_T, 0, 0)))
+    # pad / flange inside corner: 8 mm on the bottom flange, 3 mm (the end wall) above it
+    px = x0 + 12.0
+    s = s.fuse(_prism([V(px - 0.01, -h + 0.01, ARM_ZB), V(px + 8.0, -h + 0.01, ARM_ZB), V(px - 0.01, -h - 8.0, ARM_ZB)], V(0, 0, CH_FLANGE)))
+    s = s.fuse(_prism([V(px - 0.01, -h + 0.01, ARM_ZB + CH_FLANGE), V(px + CH_WALL, -h + 0.01, ARM_ZB + CH_FLANGE), V(px - 0.01, -h - CH_WALL, ARM_ZB + CH_FLANGE)],
+                      V(0, 0, -14.0 - ARM_ZB - CH_FLANGE)))
+    # C-channel: pocket from the -Y side, leaving flanges top + bottom and a web at +Y;
+    # 3 mm chamfers on the pocket floor edges and the four corners
+    pk = Part.makeBox(lx0 - CH_WALL - (x0 + 12.0 + CH_WALL), 2 * h - CH_WEB + 0.01, BEAM_H - 2 * CH_FLANGE,
+                      V(x0 + 12.0 + CH_WALL, -h - 0.01, ARM_ZB + CH_FLANGE))
+    ymin = -h - 0.01
+    try:
+        pk = pk.makeChamfer(3.0, [e for e in pk.Edges if e.CenterOfMass.y > ymin + 0.5])
+    except Exception as ex:
+        B.WARN.append(f"cradle_arm pocket chamfer failed: {ex}")
+    s = B.cut_checked(s, pk, "arm channel")
     for y in (5.0, -25.0):                                     # M3 inserts: screws come from inside the housing
-        s = s.cut(_xcyl(P.insert_d, x0 - 0.01, x0 + P.insert_l + 1.0, y, -22.0))
+        s = B.cut_checked(s, B.teardrop(P.insert_d, P.insert_l + 1.01, V(x0 - 0.01, y, -22.0), V(1, 0, 0), up), "arm insert")
     # home magnet (6x3) in the leg face that meets the switch roller / hall at pitch +90
-    s = s.cut(Part.makeCylinder(MAG_D / 2.0, MAG_H, V((lx0 + lx1) / 2.0, -h - 0.01, az + HOME_SW_Y), V(0, 1, 0)))
-    s = s.cut(_xcyl(P.m8_clear, lx0 - 1, lx1 + 2, 0, az))
-    s = s.cut(_hex_x(hex_prism(M8_NUT_AF + 0.3, M8_NUT_H, 0, 0, 0, 30), lx0 - 0.01, 0, az))
+    s = B.cut_checked(s, Part.makeCylinder(MAG_D / 2.0, MAG_H, V((lx0 + lx1) / 2.0, -h - 0.01, az + HOME_SW_Y), V(0, 1, 0)), "arm magnet")
+    s = B.cut_checked(s, B.teardrop(P.m8_clear, LEG_T + 3, V(lx0 - 1, 0, az), V(1, 0, 0), up), "arm M8")
+    if nut:
+        s = B.cut_checked(s, _nut_pocket(P, 1), "arm nut pocket", 0.4)
     return s.removeSplitter()
 
 
@@ -143,10 +208,24 @@ def cradle_arm_r(P):
 
 
 def cradle_arm_l(P):
-    return _arm(P).mirror(V(0, 0, 0), V(1, 0, 0))
+    s = _arm(P, nut=False).mirror(V(0, 0, 0), V(1, 0, 0))
+    return B.cut_checked(s, _nut_pocket(P, -1), "arm nut pocket", 0.4).removeSplitter()
 
 
 # ---------------------------------------------------------------- uprights
+def _diamond_cone(r0, r1, h, p, axis, up):
+    """Countersink with a diamond (vertex up) section: 45 deg roof when the axis is horizontal in print."""
+    a, u, sd = B._frame(axis, up)
+    if u is None:
+        return Part.makeCone(r0, r1, h, p, a)
+
+    def ring(r, at):
+        c = V(p) + a * at
+        k = r
+        return Part.makePolygon([c + u * k, c + sd * k, c - u * k, c - sd * k, c + u * k])
+    return Part.makeLoft([ring(r0, 0.0), ring(r1 * 1.2, h)], True, True)
+
+
 def _upright(P, drive):
     az = axis_z(P)
     bz = base_z(P)
@@ -158,6 +237,11 @@ def _upright(P, drive):
     pts = [V(x0, -hw_b, bz), V(x0, hw_b, bz), V(x0, hw_t, az), V(x0, hw_t, top),
            V(x0, -hw_t, top), V(x0, -hw_t, az), V(x0, -hw_b, bz)]
     s = Part.Face(Part.makePolygon(pts)).extrude(V(UP_T, 0, 0))
+    # R8 on the plate's two top corners (explicit: soften's r_v fails on this part and leaves bad edges)
+    try:
+        s = s.makeFillet(8.0, [e for e in s.Edges if abs(e.CenterOfMass.z - top) < 0.01 and abs(e.Length - UP_T) < 0.01])
+    except Exception as ex:
+        B.WARN.append(f"upright top corner round failed: {ex}")
     if drive:
         s = s.fuse(_xcyl(RING_OD, x0, x1, 0, az))
     else:
@@ -166,28 +250,42 @@ def _upright(P, drive):
         s = s.fuse(Part.makeBox(UP_T, 60.0, 22.0, V(x0, HOME_SW_Y - 18.0, az + SW_Z0 - 2.0)))
     # foot flange outboard (the arm swings inboard), wood-screw holes
     foot_l = 40.0
-    s = s.fuse(Part.makeBox(foot_l, 2 * hw_b, 8.0, V(x1 - 0.01, -hw_b, bz)))
+    foot = Part.makeBox(foot_l, 2 * hw_b, 8.0, V(x1 - 0.01, -hw_b, bz))
+    # R3 on the foot's two outer corners (they drop into the ply pockets; done here, not by soften's r_foot)
+    foot = foot.makeFillet(3.0, [e for e in foot.Edges if abs(e.CenterOfMass.x - (x1 - 0.01 + foot_l)) < 0.01 and abs(e.Length - 8.0) < 0.01])
+    s = s.fuse(foot)
+    # foot/plate inside corner: 8 mm chamfer, trimmed to the tapered plate outline
+    wedge = Part.Face(Part.makePolygon([V(x1 - 0.01, -hw_b, bz + 7.99), V(x1 + 7.0, -hw_b, bz + 7.99),
+                                        V(x1 - 0.01, -hw_b, bz + 15.99), V(x1 - 0.01, -hw_b, bz + 7.99)])).extrude(V(0, 2 * hw_b, 0))
+    outline = Part.Face(Part.makePolygon(pts)).extrude(V(UP_T + foot_l, 0, 0))
+    s = s.fuse(wedge.common(outline))
+    up = V(1, 0, 0)                                   # print +Z in this (pre-mirror) frame: outer face up, inner face on the bed
     for y in (-hw_b + 10, hw_b - 10):
         for x in (x1 + 12.0, x1 + foot_l - 10.0):
-            s = s.cut(cyl(4.5, 10, x, y, bz - 1))
-            s = s.cut(Part.makeCone(2.25, 4.75, 2.5, V(x, y, bz + 8.0 - 2.5)))
+            s = B.cut_checked(s, B.teardrop(4.5, 10, V(x, y, bz - 1), V(0, 0, 1), up), "upright wood screw")
+            s = B.cut_checked(s, _diamond_cone(2.25, 4.75, 2.5, V(x, y, bz + 8.0 - 2.5), V(0, 0, 1), up), "upright countersink", 0.3)
     # ribs between upright and foot: a 10 mm centre rib and two 6 mm side ribs
     # (clear of the wood screws at y +-35)
     for yc_, t_, h_ in ((0.0, 10.0, 90.0), (-22.0, 6.0, 70.0), (22.0, 6.0, 70.0)):
         rib = Part.Face(Part.makePolygon([V(x1 - 0.01, yc_ - t_ / 2, bz + 7.9), V(x1 + foot_l - 2, yc_ - t_ / 2, bz + 7.9),
                                           V(x1 - 0.01, yc_ - t_ / 2, bz + h_), V(x1 - 0.01, yc_ - t_ / 2, bz + 7.9)])).extrude(V(0, t_, 0))
         s = s.fuse(rib)
-    # two 608s back to back with a 2 mm lip between them
+    if drive:                                       # d60 x 1 spigot centres ring_a on the upright
+        s = s.fuse(_xcyl(REG_D, x1 - 0.01, x1 + REG_H, 0, az))
+    # two 608s back to back with a 1.4 mm lip between them (a steel washer is the real stop);
+    # 0.4 mm lead-in at the bed-side (x0) seat mouth against elephant foot
     s = s.cut(_xcyl(P.b608_seat, x0 - 1, x0 + 7.0, 0, az))
+    s = s.cut(Part.makeCone(P.b608_seat / 2.0 + 0.4, P.b608_seat / 2.0, 0.4, V(x0 - 0.01, 0, az), V(1, 0, 0)))
     s = s.cut(_xcyl(P.b608_seat, x1 - 7.0, x1 + 1, 0, az))
     s = s.cut(_xcyl(19.0, x0, x1, 0, az))
     if drive:                                       # inserts for the ring bolts
         for k in range(4):
             a = math.radians(90 * k)
             s = s.cut(_xcyl(P.insert_d, x1 - P.insert_l, x1 + 1, RING_BOLT_R * math.cos(a), az + RING_BOLT_R * math.sin(a)))
-    else:                                           # KW11-3Z home switch: 2 inserts in the bracket's inner face
+    else:                                           # KW11-3Z home switch: 2 inserts in the bracket's inner face (bed side)
         for dy in (-SW_HOLES / 2.0, SW_HOLES / 2.0):
             s = s.cut(_xcyl(P.insert_d, x0 - 1, x0 + P.insert_l, HOME_SW_Y + dy, az + HOME_SW_Z))
+            s = s.cut(Part.makeCone(P.insert_d / 2.0 + 0.4, P.insert_d / 2.0, 0.4, V(x0 - 0.01, HOME_SW_Y + dy, az + HOME_SW_Z), V(1, 0, 0)))
     return s.removeSplitter()
 
 
@@ -208,7 +306,7 @@ SW_Z0 = 22.0              # switch body bottom above the axis (roller below it);
 # (check with the sensor before gluing: IO19 goes LOW).
 HALL_W, HALL_H, HALL_T = 4.0, 3.0, 1.52
 HALL_SKIN = 0.4
-HALL_GAP = 1.5            # carrier underside above the leg face at pitch 90
+HALL_GAP = 4.0            # carrier underside above the leg face at pitch 90 (was 1.5: 1.2 deg of overtravel; now ~4 deg)
 
 
 def hall_shaft(w=HALL_W, h=HALL_H, t=HALL_T, depth=20.0, c=0.3):
@@ -226,7 +324,7 @@ def hall_home_pitch(P):
     zt = az + SW_Z0 + SW_H
     s = Part.makeBox(SW_T, SW_L, zt - zb, V(x0, HOME_SW_Y - SW_L / 2.0, zb))
     for dy in (-SW_HOLES / 2.0, SW_HOLES / 2.0):
-        s = s.cut(_xcyl(P.m3_clear, x0 - 1, x1 + 1, HOME_SW_Y + dy, az + HOME_SW_Z))
+        s = B.cut_checked(s, B.teardrop(P.m3_clear, SW_T + 2, V(x0 - 1, HOME_SW_Y + dy, az + HOME_SW_Z), V(1, 0, 0), B.up_for(None)), "hall M3")
     xs = leg_x0(P) + LEG_T / 2.0                          # over the magnet
     c = 0.3
     sh = hall_shaft(depth=zt - zb)
@@ -279,10 +377,12 @@ def pl_sun(P):
     collar_h = X["wall0"] - X["g1"] - 0.5
     g = g.fuse(cyl(13.0, collar_h, 0, 0, P.pl_w - 0.01))
     g = g.cut(d_prism(P.dbore_d, P.shaft_flat + (P.dbore_d - P.shaft_d), P.pl_w + collar_h + 2, 0, 0, -1))
+    # radial grub: self-tapping M3 straight into the collar (pilot 2.5, 4 mm of wall); no nut trap
     zc = P.pl_w + collar_h / 2.0
-    g = g.cut(Part.makeCylinder(P.m3_clear / 2.0, 10.0, V(0, 0, zc), V(1, 0, 0)))
-    g = g.cut(Part.makeBox(2.7, 5.9, collar_h, V(3.6, -2.95, zc - 2.95)))
-    return _gear_x(g, X["g0"], P).removeSplitter()
+    g = _gear_x(g, X["g0"], P)
+    up = B.up_for(ROT["sun"])
+    g = B.cut_checked(g, B.teardrop(2.5, 10.0, V(X["g0"] + zc, 0, axis_z(P)), V(0, 0, -1), up), "sun grub", 0.3)
+    return g.removeSplitter()
 
 
 def _planet(P, i):
@@ -290,6 +390,9 @@ def _planet(P, i):
     th = planet_angles(P)[i]
     g = gears.gear(P.pl_planet, P.pl_mod, P.pl_w, P.gear_pa, P.gear_backlash, P.helix_deg, -1,
                    bore=PIN_D + P.tol_slide + P.tol_hole)
+    rb = (PIN_D + P.tol_slide + P.tol_hole) / 2.0          # 1 mm lead-in both ends of the bore (matches the pin-root fillet)
+    g = g.cut(Part.makeCone(rb + 1.01, rb, 1.01, V(0, 0, -0.01), V(0, 0, 1)))
+    g = g.cut(Part.makeCone(rb, rb + 1.01, 1.01, V(0, 0, P.pl_w - 1.0), V(0, 0, 1)))
     a = _a_planet(P)
     # planet centre in the gear's own XY before the Z->X turn: (a cos th, a sin th);
     # after rotating about Y by 90: x->-z, so the centre lands at (y=a sin th, z=-a cos th)
@@ -307,18 +410,23 @@ def _planet_pos(P, i):
 
 
 def pl_carrier(P):
+    """Plate flat on the bed (no spigot: the 1.6 mm steel washer sits between plate and inner race)."""
     X = _xs(P)
     az = axis_z(P)
     r = _a_planet(P) + PIN_D / 2.0 + 3.0
     s = _xcyl(2 * r, X["c0"], X["c0"] + CAR_T, 0, az)
-    s = s.fuse(_xcyl(14.0, X["u1"] + 0.01, X["c0"] + 0.01, 0, az))      # bears on the inner race
+    # two 14 mm wide holding flats on the rim (vice with soft jaws instead of pliers on the pins)
+    fy = math.sqrt(r * r - 7.0 ** 2)
+    for sg in (1, -1):
+        s = s.cut(Part.makeBox(CAR_T + 2, r, 14.0, V(X["c0"] - 1, fy if sg > 0 else -fy - r, az - 7.0)))
     for i in range(P.pl_n):
         y, z = _planet_pos(P, i)
         s = s.fuse(_xcyl(PIN_D, X["c0"] + CAR_T - 0.01, X["k0"], y, z))
         s = s.fuse(_xcyl(PIN_D + 3.0, X["c0"] + CAR_T - 0.01, X["g0"], y, z))   # spacer under the planet
-        s = s.cut(_xcyl(2.6, X["k0"] - 8.0, X["k0"] + 1, y, z))               # M3 self-tapping pilot
+        s = s.fuse(Part.makeCone(PIN_D / 2.0 + 1.0, PIN_D / 2.0, 1.0, V(X["g0"] - 0.01, y, z), V(1, 0, 0)))   # 1 mm pin-root fillet
+        s = B.cut_checked(s, _xcyl(2.6, X["k0"] - 8.0, X["k0"] + 1, y, z), "carrier pilot")        # M3 self-tapping pilot
     s = s.cut(_xcyl(P.m8_clear, X["u1"] - 1, X["c0"] + CAR_T + 1, 0, az))
-    s = s.cut(_hex_x(hex_prism(M8_HEAD_AF + 0.3, M8_HEAD_H + 0.2, 0, 0, 0, 30), X["c0"] + CAR_T - M8_HEAD_H - 0.2 + 0.01, 0, az))
+    s = B.cut_checked(s, _hex_pocket(M8_HEAD_AF, M8_HEAD_H + 0.2, V(X["c0"] + CAR_T, 0, az), V(-1, 0, 0), None, lead=0.8, clear=0.3), "carrier head", 0.4)
     return s.removeSplitter()
 
 
@@ -357,7 +465,11 @@ def pl_ring_a(P):
     teeth = _ring_full(P).common(Part.makeBox(X["gm"] - X["g0"], 200, 200, V(X["g0"], -100, az - 100)))
     car_r = _a_planet(P) + PIN_D / 2.0 + 3.0
     sp = _xcyl(RING_OD, X["u1"], X["g0"] + 0.01, 0, az).cut(_xcyl(2 * car_r + 2.0, X["u1"] - 1, X["g0"] + 1, 0, az))
+    sp = sp.cut(_xcyl(REG_D + 0.4, X["u1"] - 1, X["u1"] + REG_H + 0.2, 0, az))     # rabbet over the upright's d60 spigot
     s = teeth.fuse(sp)
+    # 1 mm lip at the split: ring_b has the matching recess, so the two halves can't slip
+    lip = _xcyl(RING_OD, X["gm"] - 0.01, X["gm"] + LIP_H, 0, az).cut(_xcyl(2 * LIP_R0, X["gm"] - 1, X["gm"] + 2, 0, az))
+    s = s.fuse(lip)
     for b in _ring_bolts(P, X["u1"] - 1, X["gm"] + 1):
         s = s.cut(b)
     return s.removeSplitter()
@@ -372,15 +484,25 @@ def pl_ring_b(P):
     car_r = _a_planet(P) + PIN_D / 2.0 + 3.0
     body = _xcyl(RING_OD, X["g1"] - 0.01, X["face"], 0, az)
     body = body.cut(_xcyl(2 * car_r + 2.0, X["g1"] - 1, X["wall0"], 0, az))
+    r_in = car_r + 1.0                                                                 # 2 mm chamfer at the cup floor
+    body = body.fuse(_xcyl(2 * r_in, X["wall0"] - 2.0, X["wall0"] + 0.01, 0, az).cut(
+        Part.makeCone(r_in, r_in - 2.0, 2.0, V(X["wall0"] - 2.0, 0, az), V(1, 0, 0))))
     body = body.cut(_xcyl(16.5, X["wall0"] - 1, X["face"] + 1, 0, az))                 # sun collar / shaft
     body = body.cut(_xcyl(P.nema_boss + 0.4, X["face"] - 2.2, X["face"] + 1, 0, az))   # motor boss
+    body = body.cut(Part.makeCone((P.nema_boss + 0.4) / 2.0, (P.nema_boss + 0.4) / 2.0 + 0.4, 0.4, V(X["face"] - 0.4, 0, az), V(1, 0, 0)))   # bed-side lead-in
     hb = P.nema_bolt / 2.0
     for sy in (-1, 1):
         for sz in (-1, 1):
             body = body.cut(_xcyl(P.m3_clear, X["wall0"] - 1, X["face"] + 1, sy * hb, az + sz * hb))
     s = teeth.fuse(body)
+    s = s.cut(_xcyl(80.0, X["gm"] - 0.01, X["gm"] + LIP_H + 0.2, 0, az).cut(
+        _xcyl(2 * (LIP_R0 - 0.2), X["gm"] - 1, X["gm"] + 3, 0, az)))             # recess for ring_a's lip
     for b in _ring_bolts(P, X["gm"] - 1, X["face"] + 1):
         s = s.cut(b)
+    # d6 access hole for the sun grub screw, at 45 deg between the bolt lines
+    xc = X["g1"] + (X["wall0"] - X["g1"] - 0.5) / 2.0
+    d = V(0, math.sin(math.radians(45)), -math.cos(math.radians(45)))
+    s = B.cut_checked(s, B.teardrop(6.0, 45.0, V(xc, 0, az), d, B.up_for(ROT["ring_b"])), "ring_b grub access", 0.15)
     return s.removeSplitter()
 
 
@@ -411,11 +533,15 @@ def vitamins(P):
     out["nema17_pitch"] = m.fuse(shaft)
     for side in (1, -1):
         x0 = up_x0(P)
-        for k, xa in enumerate((x0, x0 + UP_T - 7.0)):
+        tag = "r" if side > 0 else "l"
+        for k, xa in enumerate((x0 - BRG_PROUD, x0 + UP_T - 7.0 + BRG_PROUD)):
             b = _xcyl(22.0, xa, xa + 7.0, 0, az).cut(_xcyl(8.0, xa - 1, xa + 8, 0, az))
             if side < 0:
                 b = b.mirror(V(0, 0, 0), V(1, 0, 0))
-            out[f"608_{'r' if side > 0 else 'l'}{k}"] = b
+            out[f"608_{tag}{k}"] = b
+        w = _xcyl(WASH_OD, x0 + 7.0 - BRG_PROUD, x0 + 7.0 - BRG_PROUD + WASH_T, 0, az).cut(_xcyl(8.4, x0, x0 + UP_T, 0, az))
+        out[f"washer_mid_{tag}"] = w if side > 0 else w.mirror(V(0, 0, 0), V(1, 0, 0))
+    out["washer_carrier"] = _xcyl(WASH_OD, X["u1"] + BRG_PROUD, X["u1"] + BRG_PROUD + WASH_T, 0, az).cut(_xcyl(8.4, X["u1"], X["c0"] + 1, 0, az))
     sw = Part.makeBox(SW_T, SW_L, SW_H, V(up_x0(P) - SW_T, HOME_SW_Y - SW_L / 2.0, az + SW_Z0))
     out["kw11_home"] = sw.mirror(V(0, 0, 0), V(1, 0, 0))
     return out
@@ -427,9 +553,21 @@ CLASH_SKIP = [("pl_sun", "pl_planet"), ("pl_planet", "pl_ring_a"), ("pl_planet",
               ("hall_home_pitch", "vit_kw11_home")]          # alternatives: same place
 
 
+def _up_protect(P):
+    """Bearing seats, bore, ring-bolt inserts, switch inserts and the centring spigot stay sharp."""
+    az = axis_z(P)
+    x0 = up_x0(P)
+    out = [_xcyl(P.b608_seat + 3.0, x0 - 2, x0 + UP_T + 2, 0, az)]
+    for sg in (1, -1):
+        for k in range(4):
+            a = math.radians(90 * k)
+            out.append(_xcyl(8.0, x0 - 2, x0 + UP_T + 2, RING_BOLT_R * math.cos(a), az + RING_BOLT_R * math.sin(a)))
+    return [o if True else o for o in out] + [_xcyl(REG_D + 4.0, x0 + UP_T - 1, x0 + UP_T + REG_H + 1, 0, az).cut(_xcyl(REG_D - 4.0, x0, x0 + UP_T + 5, 0, az))]
+
+
 # edge finishing (lib/soften.py): gears as drawn; upright feet sit in the ply pockets
 SOFTEN = {"pl_sun": False, "pl_planet": False, "pl_ring_a": False, "pl_ring_b": False,
-          "upright_drive": {"r_foot": 3.0, "r_v": 8.0, "r_top": 2.5},
-          "upright_idle": {"r_foot": 3.0, "r_v": 8.0, "r_top": 2.5},
+          "upright_drive": {"r_v": 0.0, "r_top": 2.5, "c_in": 4.0, "protect": _up_protect},
+          "upright_idle": {"r_v": 0.0, "r_top": 2.5, "c_in": 4.0, "protect": _up_protect},
           "cradle_arm_r": {"r_v": 5.0, "r_top": 2.0}, "cradle_arm_l": {"r_v": 5.0, "r_top": 2.0},
           "hall_home_pitch": {"r_v": 1.5, "r_top": 0.8}}

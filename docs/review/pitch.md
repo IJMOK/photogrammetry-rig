@@ -235,3 +235,59 @@ Verdict: minor
 - Wave 1 pl_sun: dropping the nut trap (self-tapping grub) is fine for the wall thickness, but still needs the access hole in ring_b, which wave 1 did not consider.
 - Wave 1 arm chamfer 15 mm: confirmed clear at every pitch angle (the open item), up to 20-25 mm possible.
 - Wave 1 upright reorientation: confirmed good (no loss of seat accuracy or foot strength; arm-swept face now bed-flat). The bed-side 608 seat and the idle KW11 inserts want the 0.4 mm lead-in.
+
+## Wave 3 (fixes) (10 Dec 2026)
+
+All edits in `cad/scripts/parts/pitch.py` only. No params.csv rows changed (RING_BOLT_R, HALL_GAP, UP_T, GAP etc. are module constants).
+Build: every part valid, fits, no cut warnings. Clash pitch: no clashes. Review pitch: 0 flat-topped holes, 29 overhang faces (hex flats, teardrop flats, seat-lip ledge), 326 sharp inside edges (fits, 135 deg chamfer seams, gears).
+Sweep (run through a flushing copy of check_sweep.py: `python tools/cad.py sweep` itself printed nothing here, its output is lost at sys.exit): pitch axis z 106.2; at cam_dist 250 and 200 the only hit is the expected overtravel check at 95 deg (cradle_arm_l x kw11_home, 93 deg clear); at 170 other camera/post hits (not pitch parts).
+
+### cradle_arm_r / _l
+- Leg/beam inside corner: 45 deg chamfer 20 mm (was a sharp corner), full 36 mm width (reviewers: clear of the disc by 15.6 mm at 20).
+- Pad/flange corner: 8 mm chamfer along the bottom flange, 3 mm (the end-wall width) above it, so the channel mouth stays open.
+- C-channel pocket: 3 mm chamfer on all floor edges and the four vertical corners (the pocket tool is chamfered before the cut).
+- Pivot end: tangent 45 deg flat on the bed-side (+Y) upper quadrant of the d36 boss (adds 1.5 mm max, reaches r 19.5 on the +Y side only).
+- M8 hole and both M3 insert holes are teardrops (apex up in print, `B.up_for`). Nut pocket: vertex up, AF 13.0 + 0.3, 0.8 mm lead-in on all six mouth edges. The lead-in is a ruled/planar frustum built in `_hex_pocket` on top of `B.hex_pocket(lead=0)`, because the helper's smooth loft gave the *mirrored* arm a junk bounding box (833 mm) after soften. `_l` is mirrored without the nut pocket and the pocket is cut in place afterwards.
+- Face boss on the leg is 0.9 proud (was 1.0) because each 608 now stands 0.1 proud of its seat (see uprights).
+- Left: sharp 135 deg edges at the chamfer/floor and chamfer/wall (inherent), the hex upper flats (30 deg from horizontal, short bridge).
+
+### upright_drive / upright_idle
+- Rotations as set by you (drive -90, idle +90); inner face on the bed, bed contact 17759 / 14312 mm2.
+- UP_T 16 -> 15.4: lip between the 608s 1.4 mm; a 1.6 mm M8 steel washer between the inner races is the stop, so each 608 stands 0.1 proud of its seat (BRG_PROUD). Bearing / washer vitamins moved accordingly.
+- 0.4 mm lead-in at the bed-side (x0) 608 seat mouth, and at the idle's two KW11 insert holes.
+- Wood-screw holes: teardrops (apex toward the outer face), countersink a 45 deg diamond loft.
+- Foot/plate inside corner: 8 mm chamfer wedge, trimmed to the tapered plate outline. R3 on the foot's two outer corners now modelled explicitly.
+- Drive: d60 x 1 centring spigot on the outer face (REG_D, REG_H), protected from soften. RING_BOLT_R 34 -> 35.
+- SOFTEN: `c_in` 4 mm (rib roots, bracket, remaining inside corners) with the seats, bore, ring-bolt inserts and spigot root protected. `r_foot`/`r_v` removed from the uprights: with the new rotation soften's r_v/r_foot left edges with undefined curve type and crashed the build ("undefined curve type" in lib/soften.py `_line_along`). Replaced by explicit R8 on the plate's two top corners and R3 on the foot corners.
+- Left sharp on purpose: 608 seat shoulders, 19 bore, insert holes, d60 spigot root (fits). The roof of the bed-side seat (105 mm2, span 22) is the annular lip ledge over the seat: inherent to a bearing seat, bridge is only the 1.5 mm ring.
+- NOT done: bump stop for the KW11 home overtravel. The only place a stop can reach the leg (x 133..145) is inboard of the upright's inner face, which is the print bed face (it would hang under the bed). Firmware cap 92 plus the bracket underside (az+20, 2 mm above the leg face at 90 deg) is the stop for now; a stick-on 2 mm rubber bumper on the leg face is the cheap alternative. Needs Rob.
+
+### pl_sun
+- Nut trap removed; radial grub is a self-tapping M3 pilot d2.5 (teardrop, 4 mm of wall to the D flat), grub faces -Z in the assembly pose.
+
+### pl_planet
+- 1 mm 45 deg lead-in at both ends of the bore (matches the 1 mm pin-root fillet on the carrier).
+
+### pl_carrier
+- Spigot removed: plate lies flat on the bed. c0 = u1 + BRG_PROUD + 1.6 (steel washer, OD 14, ID 8.4 between plate and inner race, modelled as `vit_washer_carrier`).
+- GAP (spacer under each planet) 0.5 -> 1.0; 1 mm fillet cone at each d7 pin root. (Wave-1's 1.5 mm chamfer cannot exist; see wave 2.)
+- Head pocket (AF 13.0 + 0.3, 5.5 deep): 0.8 mm lead-in on all six edges. Two 14 mm holding flats on the plate rim (soft-jaw vice).
+
+### pl_ring_a / pl_ring_b
+- Bolt circle R 35 (1.7 mm wall to the tooth roots).
+- ring_a: 1.2 mm deep, d60.4 rabbet over the upright's spigot; 1.0 mm lip (r 38..39) at the split, ring_b has the matching 1.2 deep recess (r > 37.8).
+- ring_b: d6 teardrop access hole through the cup wall at 45 deg between the bolt lines, at the sun collar x (x = g1 + collar_h/2); 2 mm chamfer at the cup floor; 0.4 mm lead-in at the bed-side motor boss recess.
+- Assembly note: tighten the sun grub screw on the bench at step 5 against a ~3.5 mm spacer; to service it later, turn the sun until the grub faces the 45 deg d6 hole.
+
+### hall_home_pitch
+- HALL_GAP 1.5 -> 4.0 (overtravel about 4 deg). M3 clearance holes are teardrops.
+
+### Vitamins added
+`vit_washer_mid_r`, `vit_washer_mid_l` (1.6 x OD 14 between the 608 inner races), `vit_washer_carrier`.
+
+### Other modules / docs
+- Firmware: cap `pitch_max` at 92 (done by you), home_fast <= 15 deg/s.
+- bom.md: 3 x M8 steel flat washers, 1.6 thick, OD <= 14 (one between the inner races in each upright, one under the carrier); thread-locker on the M8 bolt/nut thread.
+- assembly.md: step 8 (grub screw through the gap) is wrong: tighten at step 5 on the bench, d6 access hole in ring_b for service; arm nut drops in from above with the upright lying inner face up.
+- The bearings now stand 0.1 proud of the upright faces; if the arm-to-upright gap is checked elsewhere it is 1.0 - 0.9 boss = unchanged.
+- Hall carrier: the shaft depth and carrier height follow HALL_GAP automatically.

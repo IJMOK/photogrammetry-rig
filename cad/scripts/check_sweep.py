@@ -118,4 +118,6 @@ for d in dists:
 print(f"clear at cam_dist: {', '.join(f'{d:g}' for d in clear_dists) or 'none'}"
       + (f"; minimum on the rail scale: {min(clear_dists):g}" if clear_dists else ""))
 print("SWEEP OK at the preview distance" if not bad_total else "SWEEP CLASH at the preview distance")
-sys.exit(1 if bad_total else 0)
+sys.stdout.flush()
+sys.stderr.flush()
+os._exit(1 if bad_total else 0)          # freecadcmd loses buffered output on sys.exit
