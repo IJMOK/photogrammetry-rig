@@ -92,6 +92,20 @@ Cradle v2 (8 Dec): the phone drops in from the top and a printed spring holds it
    over the main lens. Turn the ring by its knurls to cross the polarisers.
 6. Dovetail into the clamp, jaw tight.
 
+### Universal polariser arm
+
+For any phone in the universal jaws (alternative to `pol_clip`, which only fits one phone).
+Parts: `pol_arm_post_uni` + `pol_arm_bar_uni` (PETG black), the same `pol_ring` + `pol_retainer` + film disc, 4x M3x10, 2 M3 washers, 2 M3 nuts.
+
+1. Heat-set the two M3 inserts in `cradle_jaw_uni`'s -Y face (already modelled).
+2. Bolt the post's foot to them with 2x M3x10.
+3. Drop the two M3 nuts into the groove on the bar's back (+Y) face. Lay the bar behind the post's upright (bar's back towards the phone).
+   Push an M3x10 with a washer through each of the post's vertical slots and the bar's slot into the nuts. Leave them loose.
+4. Film in the ring, ring into the bar's housing from the front, retainer in from behind (as with the clip).
+5. Set: slide the bar until the ring is centred on the main lens (side to side), slide the pair up or down the post (height), tighten both bolts.
+   The ring must clear the camera bar by 1 mm or more; turn the knurls to cross the polarisers.
+Range: lens 8-35 mm from the phone's +X end, lens height 8-75 mm above the phone's lower edge. Film sits ~6.5 mm in front of a 3 mm camera bar.
+
 ## 4. Pitch stage
 
 Order matters: build the gearbox on the upright before the cradle goes in.

@@ -70,7 +70,7 @@ def placements(P, module, part, pitch_deg=0.0):
         return [(part, ebox_place(P))]
     if module == "camera":
         return [(part, App.Placement(V(0, 0, camera_dz(P)), App.Rotation()))]
-    if module == "cradle":                # dovetail (under the lens) on the clamp's centre line
+    if module in ("cradle", "polariser"):  # (polariser parts end in _uni: hidden above) dovetail (under the lens) on the clamp's centre line
         from parts import cradle as cr
         return [(part, App.Placement(V(-cr.mount_x(P), 0, camera_dz(P)), App.Rotation()))]
     if module in TILTING_MODULES or part in TILTING_PARTS:

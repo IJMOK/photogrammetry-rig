@@ -58,14 +58,16 @@ ANCHOR_L = 20.0
 SPINE_SPARE = 12.0                   # anchor adjustment beyond the drawn position
 
 # polariser clip
-CLIP_W = 28.0
+CLIP_W = 30.0
 CLIP_ARM_T = 4.0
 CLIP_BRIDGE_T = 3.0
 CLIP_FRONT_T, CLIP_FRONT_DROP = 3.0, 8.0
 CLIP_STAND = 1.5                     # arm stands off the camera bar by this
 CLIP_GRIP = 0.6                      # total interference across the phone (PETG flexes)
-FILM_D, APERTURE = 20.0, 13.0
-RING_OD = 24.0
+# aperture 17 (10 Dec, was 13): at 1x the main camera's ~80 deg diagonal needs r ~7.8 at the
+# ring's front face; 13 darkened the corners (2x zoom was fine)
+FILM_D, APERTURE = 22.0, 17.0
+RING_OD = 26.0
 RING_FL = 2.0                        # knurled flange (object side)
 
 # universal ("any phone") jaws, alongside the per-phone ones: the phone's BACK sits on a
@@ -484,8 +486,8 @@ def pol_ring(P):
     yfr = y_out - RING_FL - 0.01
     for i in range(36):
         a = math.radians(90 + 10 * i)
-        r1 = 8.5 if i % 18 == 0 else (10.0 if i % 3 == 0 else 11.2)
-        r2 = 13.2
+        r1 = APERTURE / 2.0 + 1.0 + (0.0 if i % 18 == 0 else (1.5 if i % 3 == 0 else 2.7))
+        r2 = (RING_OD + 6.0) / 2.0 - 2.0            # inside the knurl scallops (they reach r - 1.2)
         t = Part.makeBox(r2 - r1, 0.41, 0.8, V(r1, yfr, -0.4))
         t.rotate(V(0, 0, 0), V(0, -1, 0), math.degrees(a))
         t.translate(V(xl, 0, zl))

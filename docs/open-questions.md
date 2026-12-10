@@ -48,7 +48,25 @@ Assumed meanwhile (tools/process.py, 10 Dec):
   open, about 5 N). The spine is longer (it now covers phones 140-170 mm with the lens 8-35 mm from the end): reprint the spine
   if you'd already printed it.
 
+### Polariser arm (Claude, 10 Dec)
+
+- **Film distance.** The ring seat is 1 mm in front of the jaw base face so the retainer's flange clears the jaw even with the lens in the corner. The film then sits ~6.5 mm in front of a 3 mm camera bar (the clip's is ~6; ~8 on a flat-backed phone). If your main lens vignettes at the corners of the field, tell me the film distance you can live with.
+- **Assumed:** lens 8-35 mm from the +X end, 8-75 mm above the phone's lower edge, camera bar at most 3 mm proud; plain M3 socket heads with washers (no M3 knob in the repo). Want a wing nut / knob modelled?
+- **Not tested on a real phone.** Clash-free at the four extremes of the range with the bare 8a; the ultrawide lens is partly covered by the housing disc, as with the clip.
+
 ### Web UI (Claude, 10 Dec)
 - Per-ring yaw step is one comma list field ("10, , 15"; blank = 0 = default). It is sent only if any entry is non-zero.
 - Level here asks with a confirm dialog and a one-line explanation under the buttons; Release has an axis dropdown (both/yaw/pitch). Both are disabled during a scan or E-stop, like Home.
 - drivers_ok is shown as "drivers ok / FAULT" in the system line of the Drivers card, not as a header pill. Say if you want a pill.
+- **Polariser aperture opened 13 → 17 mm (film disc 20 → 22, ring 24 → 26, clip 30 wide).** At 1× the main camera's ~80°
+  diagonal needed a radius of ~7.8 mm at the ring's front face: 13 mm would have darkened the photo corners (2× was fine).
+  The universal arm holds the film further out (~10 mm), so **with the arm use 1.5× or more** (or check the corners in a
+  test shot). *Cut the film discs at 22 mm.*
+
+### Processing
+
+Assumed meanwhile (install + synthetic run, 10 Dec):
+- **COLMAP 4.2.1 no-CUDA and OpenMVS 2.4.0 (CPU) in `C:\Tools\colmap` and `C:\Tools\openmvs`, no PATH or setx.** I set `COLMAP_EXE`/`OPENMVS_DIR` per terminal only. Do you want them set permanently (`setx`), or is passing the two options fine?
+- **Exposure WARN on brightness.** The check compares each photo's mean brightness with the median. On a dark background it fires whenever the object fills the frame differently between rings (it did on the synthetic scan with locked exposure). I left it as is. Should it only look at the object area, or only warn when the EXIF shutter/ISO also vary?
+- **Photo count.** The synthetic scan is exactly 60 photos (the PASS threshold). Is 60 right as the minimum for a plain 76 mm wing, or should a good three-ring scan at 18 deg steps be allowed to pass with fewer?
+- **Slow densify.** 13 min for 60 small photos on `low`. Real 4080 px photos will be slower. Do you want a `draft` quality that stops after the alignment, or is `low` fine for a first check?
