@@ -33,7 +33,7 @@ from lib.body import cyl, d_prism, hex_prism
 
 V = App.Vector
 
-HUB_H = 26.0            # hub height above its base
+HUB_H = 29.0            # hub height above its base (26 -> 29, 10 Dec: KW11 screw heads cleared the disc by -2.5)
 HUB_BODY_D = 40.0
 FLANGE_T = 3.0
 INSERT_R = 24.0

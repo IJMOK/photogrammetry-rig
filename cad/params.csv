@@ -58,7 +58,7 @@ bay_relief,0.6,mm,bayonet,lug radial relief except the nub (must exceed detent -
 bay_nub_w,5,deg,bayonet,width of the full-height nub at each lug's trailing end
 # --- turntable (yaw) ---
 nema_shaft_l,24,mm,motor,shaft length beyond the motor face
-yaw_gap,1.6,mm,turntable,M8 washer between deck and the lower 608 (sets the gear band height)
+yaw_gap,3.2,mm,turntable,two M8 washers between deck and the lower 608 (sets the gear band height; 3.2 clears button-head motor screws under the 60T rim)
 deck_t,4,mm,turntable,housing deck thickness (motor screws M3x8 give 4 mm thread)
 wall_t,2.4,mm,turntable,housing wall thickness
 housing_depth,50,mm,turntable,deck top to housing bottom (motor hangs inside)
