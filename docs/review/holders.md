@@ -219,3 +219,28 @@ Verdict: OK
 - Wave 1 top fix 4 (collet fix by slits/finger thinning): thinning the finger OD to bore + 7 would also require the collar ID to change with it (collar ID is tied to finger OD 16 + 0.2), and does not cure the collar-closure problem; do the collar split first. Slit lengthening to 18-20 mm is fine.
 - Wave 1 top fix 5 (2.5-3 mm ledge chamfer on cup, centring_gauge, level_plug and the collets): the gauge and level plug have no stem/ledge to chamfer (taper and pyramid start directly on the plug), so only cup, collets and clamp (when its neck is added) apply. The collet chamfer of 3 mm on the ledge r 8..11.9 leaves 0.9 mm flat: fine.
 - Wave 1 collar h 7 -> 9 and the 3 mm fillets on the collar lugs: compatible, but redo them after the wider split/lug in fix 1.
+
+
+---
+
+## Wave 3 (fixes), 10 Dec 2026
+
+Files edited: cad/scripts/parts/holders.py only (jigs.py and coupon.py unchanged; no params.csv rows: the holder dimensions are module constants). Not a git repo, so nothing was committed.
+
+- holder_cup: stem ledge gusset 2.5 mm (45 deg cone r 11.5 -> 9); flare cone 14 mm tall for the 11 mm run (52 deg; cup floor +3 mm, wing centre nearer the axis); 1.5 mm chamfer at the cup floor/wall corner.
+- holder_collet_3/5/8: ledge gusset 3 mm (r 11 -> 8, leaves 0.9 flat); slits 14 -> 18 mm long, 1.2 -> 1.4 wide, half-round root (r 0.7) instead of a sharp notch. Bore, plug and lead-in unchanged.
+- collet_collar: h 7 -> 9; ID 16.3 -> 16.2; split 1.6 -> 4.5 mm; lug half width 7 (M3x16 still reaches; BOM unchanged); M3 hole is a teardrop (point up); nut pocket via B.hex_pocket (AF 5.5 + 0.2, depth 2.8, vertex up, 0.6 lead-in) with cut_checked; two full-height 3.5 mm 45 deg chamfers where the lugs meet the ring.
+- holder_clamp: redesigned push-in (Decision 3). No tabs. Prongs lean in from x +-6 to vertical 8 mm pads (pad tilted 3 deg in so it lies flat once sprung ~2.3 mm), tip gap 0.6 mm, 1.5 mm x 45 deg lead-in on each tip's inner top edge. Root chamfers: outside 4 mm x 4 mm, inside 2.5 mm (prong roots 4 mm inside the head chamfer). Serrations re-cut per prong (3 grooves 0.8 deep following the pad face; the old cutter missed two). Base is now an 8 mm neck (CLAMP_STEM_H) + 6 mm 50 deg flare + 4 mm d30 head, so the grip band is z 52.5-60.5 above the plug bottom (was 38.5-46.5); ledge gusset 1.5 mm. Docstring fixed. The tip pair has no spare-width thumb hook (not needed for push-in).
+- centring_gauge: 2 mm-class gusset cones (r 5 -> 7 over 4 mm, 63 deg) at the post base and under the cup cone; tip still at 72.0 (bbox z 73 incl. rim). Check printed H with calipers.
+- level_plug: tick marks 0.8 -> 1.0 mm wide. No stem ledge, so nothing to chamfer.
+- flip_dowel (jigs.py): unchanged, may be obsolete once the base is not flipped. `review` still lists it LOW/FLOATING: its 0.6 mm bed-end chamfer (5.35 mm circle on the bed), tiny jig, justified.
+- coupon.py: unchanged, still builds (6 parts OK); coupon_bay_test will pick up the lib/bayonet.py wedge automatically.
+
+Not done / left sharp: bayonet lugs and detents (not in scope); nut pocket (must stay sharp); the cup's rib roots, collet bore/lead-in, level_plug channel walls and marks (reference edges); the 370 "sharp inside edges" counted by review are mostly inside the plug socket-fit geometry and level_plug's closed cavity. No chamfer was added at the collet-finger/collar contact (fit). Wave 2 asks not done: sweep/hex-key/wing box in check_sweep (tools), docs.
+
+Other modules / docs:
+- Nothing for other modules. Interfaces unchanged (plug identical).
+- Docs: holders doc/assembly.md should describe the clamp as push-in (no tabs), grip band z 52.5-60.5 above plug bottom, card centre guide; collar nut pocket AF 5.5 M3 nut still M3x16 + nut (no BOM change); parts.csv notes for holder_clamp ("push-in, no tabs").
+- Collet note: shank end proud of collet top by 41 mm minus half the object length (wave 2).
+
+Final output: `holders: all parts valid and fit the bed` (8 parts OK, no cut warnings); `clash holders: no clashes`; `review holders: 370 sharp inside edges, 0 flat-topped holes, 42 overhang faces` (no LOW/FLOATING); jigs: flip_dowel LOW/FLOATING (justified above); coupon: all 6 OK, 0 flat-topped holes. Renders checked: collet_collar, holder_clamp (red only on groove ceilings 0.8 mm), holder_collet_5.

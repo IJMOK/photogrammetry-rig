@@ -5,8 +5,10 @@ frame as the turntable). The hex-key holder lives in turntable.py.
   holder_collet_3/5/8  slotted collet for round shanks (grips nominal
                     -0.5..+0.2 mm), squeezed by collet_collar
   collet_collar     split ring + M3 screw and nut (fits all three collets)
-  holder_clamp      flexure tweezer clamp for thin things (cards, leaves,
-                    up to ~5 mm): squeeze the tabs to open
+  holder_clamp      push-in flexure clamp for thin things (cards, leaves,
+                    up to ~5 mm): push the item down between the lead-in
+                    tips, the prongs spring open and grip it on flat pads;
+                    pull it out to release (no tabs)
   centring_gauge    setting aid: post with a 1 mm-flat point exactly at the
                     pitch-axis height, inside a ring + cross; groove on the
                     ring at axis height. Centre the camera on it, then scan.
@@ -24,7 +26,8 @@ import FreeCAD as App
 import Part
 
 from lib import bayonet
-from lib.body import cyl, hex_prism
+from lib import body as B
+from lib.body import cyl
 from parts import pitch as pt
 from parts import turntable as tt
 
@@ -32,8 +35,10 @@ V = App.Vector
 
 COL_D = 16.0             # collet outer diameter
 COL_H = 22.0
-SLOT_W = 1.2
-SLOT_L = 14.0
+SLOT_W = 1.4             # 1.4: slicers keep a gap this wide open
+SLOT_L = 18.0            # long slits: root stress ~ 1/L^2 (review)
+LEDGE_C = 3.0            # 45 deg gusset where a stem meets the plug-top ledge
+CLAMP_STEM_H = 8.0       # neck under the clamp head: grip band lands near the pitch axis
 
 
 def _z0(P):
@@ -44,14 +49,21 @@ def holder_cup(P):
     s = bayonet.plug(P)
     stem_h, cup_d, cup_h = 8.0, 40.0, 7.0
     s = s.fuse(cyl(18.0, stem_h + 0.01, 0, 0, P.bay_depth - 0.01))
+    s = s.fuse(Part.makeCone(9.0 + 2.5, 9.0, 2.5, V(0, 0, P.bay_depth - 0.01)))    # 2.5 mm ledge gusset
     zc = P.bay_depth + stem_h
-    # cone flare from the stem to the cup so it prints without supports
-    s = s.fuse(Part.makeCone(9.0, cup_d / 2.0, (cup_d / 2.0 - 9.0), V(0, 0, zc - 0.01)))
-    zt = zc + cup_d / 2.0 - 9.0
+    # cone flare from the stem to the cup, 14 mm tall for the 11 mm run (52 deg from
+    # horizontal, a cleaner underside than the old exact 45)
+    flare_h = 14.0
+    s = s.fuse(Part.makeCone(9.0, cup_d / 2.0, flare_h, V(0, 0, zc - 0.01)))
+    zt = zc + flare_h
     s = s.fuse(cyl(cup_d, cup_h, 0, 0, zt - 0.01))
-    s = s.cut(cyl(cup_d - 4.0, cup_h, 0, 0, zt + cup_h - 5.0))
+    zf = zt + cup_h - 5.0                                # cup floor
+    r_c = (cup_d - 4.0) / 2.0
+    cav = cyl(cup_d - 4.0, cup_h, 0, 0, zf + 1.5)
+    cav = cav.fuse(Part.makeCone(r_c - 1.5, r_c, 1.5, V(0, 0, zf)))   # 1.5 mm chamfer floor/wall
+    s = s.cut(cav)
     for i in range(8):                                  # ribs key the tack
-        rib = Part.makeBox(cup_d / 2.0 - 4.0, 1.6, 2.5, V(4.0, -0.8, zt + cup_h - 5.0))
+        rib = Part.makeBox(cup_d / 2.0 - 4.0, 1.6, 2.5, V(4.0, -0.8, zf))
         rib.rotate(V(0, 0, 0), V(0, 0, 1), 45 * i)
         s = s.fuse(rib)
     s.translate(V(0, 0, _z0(P)))
@@ -61,12 +73,15 @@ def holder_cup(P):
 def _collet(P, nominal):
     s = bayonet.plug(P)
     s = s.fuse(cyl(COL_D, COL_H + 0.01, 0, 0, P.bay_depth - 0.01))
+    s = s.fuse(Part.makeCone(COL_D / 2.0 + LEDGE_C, COL_D / 2.0, LEDGE_C, V(0, 0, P.bay_depth - 0.01)))
     top = P.bay_depth + COL_H
     bore = nominal + P.tol_hole + 0.1
     s = s.cut(cyl(bore, COL_H + 3.0, 0, 0, top - COL_H - 2.0))
     s = s.cut(Part.makeCone(bore / 2.0, bore / 2.0 + 1.0, 1.0, V(0, 0, top - 1.0 + 0.01)))   # lead-in
     for i in range(4):
-        sl = Part.makeBox(COL_D, SLOT_W, SLOT_L + 1, V(0, -SLOT_W / 2.0, top - SLOT_L))
+        r = SLOT_W / 2.0                                 # half-round root (no sharp notch)
+        sl = Part.makeBox(COL_D, SLOT_W, SLOT_L + 1 - r, V(0, -r, top - SLOT_L + r))
+        sl = sl.fuse(Part.makeCylinder(r, COL_D, V(0, 0, top - SLOT_L + r), V(1, 0, 0)))
         sl.rotate(V(0, 0, 0), V(0, 0, 1), 45 + 90 * i)
         s = s.cut(sl)
     s.translate(V(0, 0, _z0(P)))
@@ -86,42 +101,87 @@ def holder_collet_8(P):
 
 
 def collet_collar(P):
-    """Split ring round the collet fingers. Shown on the 5 mm collet."""
-    h = 7.0
-    ri = COL_D / 2.0 + 0.15
+    """Split ring round the collet fingers. Shown on the 5 mm collet. The 4.5 mm
+    split lets the screw close the ID by ~1 mm (a 1.6 mm split closed it 0.1)."""
+    h = 9.0                                  # 6.6 mm vertex-to-vertex nut pocket + 1.2 roof and floor
+    split = 4.5
+    ri = COL_D / 2.0 + 0.1                   # ID 16.2
+    yl = 7.0                                 # lug half width (Y): M3x16 reaches
     s = cyl(COL_D + 8.0, h)
-    s = s.fuse(Part.makeBox(10.0, 12.0, h, V(ri + 1.0, -6.0, 0)))          # screw lugs
+    s = s.fuse(Part.makeBox(10.0, 2 * yl, h, V(ri + 1.0, -yl, 0)))          # screw lugs
+    ro = COL_D / 2.0 + 4.0
+    xe = 11.5
+    for sy in (-1, 1):                       # 3 mm-ish chamfers where each lug meets the ring (full height)
+        yr = 10.0
+        xr = (ro * ro - yr * yr) ** 0.5
+        tri = Part.Face(Part.makePolygon([V(8.0, sy * yl, 0), V(xe, sy * yl, 0), V(xr, sy * yr, 0),
+                                          V(8.0, sy * yl, 0)])).extrude(V(0, 0, h))
+        s = s.fuse(tri)
     s = s.cut(cyl(2 * ri, h + 2, 0, 0, -1))
-    s = s.cut(Part.makeBox(20.0, 1.6, h + 2, V(ri - 2.0, -0.8, -1)))        # the split
+    s = s.cut(Part.makeBox(20.0, split, h + 2, V(ri - 2.0, -split / 2.0, -1)))        # the split
     xs = ri + 6.5
-    s = s.cut(Part.makeCylinder(P.m3_clear / 2.0, 14.0, V(xs, -7.0, h / 2.0), V(0, 1, 0)))
-    nut = hex_prism(5.7, 2.6, 0, 0, 0, 30)
-    nut.rotate(V(0, 0, 0), V(1, 0, 0), -90)
-    nut.translate(V(xs, 6.0 - 2.5, h / 2.0))
-    s = s.cut(nut)
+    up = B.up_for(PARTS["collet_collar"][3])
+    s = B.cut_checked(s, B.teardrop(P.m3_clear, 2 * yl + 2.0, V(xs, -yl - 1.0, h / 2.0), V(0, 1, 0), up),
+                      "collet_collar M3 hole", min_frac=0.4)   # passes through the split
+    s = B.cut_checked(s, B.hex_pocket(5.5, 2.8, V(xs, yl, h / 2.0), V(0, -1, 0), up),
+                      "collet_collar nut pocket", min_frac=0.4)    # 1 mm through + lead-in are outside by design
     s.translate(V(0, 0, _z0(P) + P.bay_depth + COL_H - h - 1.0))
     return s.removeSplitter()
 
 
 def holder_clamp(P):
-    """Two flexing prongs closed at the tip (0.4 mm preload gap), open at the
-    root; squeeze the tabs below the pivot to open the tips."""
+    """Push-in tweezer clamp. Two prongs lean in from the root and end in
+    vertical 8 mm pads (tilted 3 deg in so they sit flat once sprung open), tips
+    0.6 mm apart with a 1.5 mm x 45 deg lead-in. Push a card or leaf down
+    between the tips: the prongs spring open and grip on the pads; pull it out
+    to release. There are no tabs. An 8 mm neck (plus the 6 mm flare and 4 mm head) lifts the grip band so a card's
+    centre lands near the pitch axis; the prong roots have 4-5 mm chamfers
+    outside and 2.5 mm inside (bending tension there runs across the layers)."""
     s = bayonet.plug(P)
-    s = s.fuse(cyl(20.0, 4.0, 0, 0, P.bay_depth - 0.01))
-    zb = P.bay_depth + 4.0 - 0.5          # prongs start inside the base
-    t, L, w = 3.0, 34.0, 12.0           # prong thickness, length, width (Y)
+    s = s.fuse(cyl(20.0, CLAMP_STEM_H + 0.01, 0, 0, P.bay_depth - 0.01))
+    s = s.fuse(Part.makeCone(10.0 + 1.5, 10.0, 1.5, V(0, 0, P.bay_depth - 0.01)))      # ledge gusset
+    zs = P.bay_depth + CLAMP_STEM_H
+    s = s.fuse(Part.makeCone(10.0, 15.0, 6.0, V(0, 0, zs - 0.01)))                      # 50 deg flare to the head
+    zh = zs + 6.0
+    s = s.fuse(cyl(30.0, 4.0, 0, 0, zh - 0.01))
+    zb = zh + 4.0 - 0.5                   # prongs start inside the head
+    t, L, w = 3.0, 34.0, 12.0             # prong thickness, length, width (Y)
+    pad, lead, gap = 8.0, 1.5, 0.6
+    x_tip = gap / 2.0
+    x_pad = x_tip + pad * math.tan(math.radians(3.0))   # pad bottom (leans in 3 deg to the tip)
+    x_root = 6.0
+    zpad = zb + L - pad
+    ztip = zb + L
+    slope = (x_root - x_pad) / (L - pad)
+    zt_head = zh + 3.9                   # a hair inside the head so the chamfers fuse to it
     for sx in (-1, 1):
-        # prong leaning in from x = +/-6 at the root to +/-0.2 at the tip
-        x_root, x_tip = sx * 6.0, sx * 0.2
-        pts = [V(x_root, -w / 2, zb), V(x_root + sx * t, -w / 2, zb), V(x_tip + sx * t, -w / 2, zb + L),
-               V(x_tip, -w / 2, zb + L), V(x_root, -w / 2, zb)]
-        pr = Part.Face(Part.makePolygon(pts)).extrude(V(0, w, 0))
-        s = s.fuse(pr)
-        # finger tab sticking out halfway up
-        s = s.fuse(Part.makeBox(8.0, w, 3.0, V(7.0 if sx > 0 else -15.0, -w / 2, zb + 6.0)))
-        # serrated grip: grooves across the tip faces
-        for k in range(4):
-            s = s.cut(Part.makeBox(2.0, w + 2, 0.8, V(-1.0, -w / 2 - 1, zb + L - 2.0 - 2.0 * k)))
+        # inner face: root -> pad bottom -> (pad) -> lead-in; outer face = inner + t
+        inner = [(x_root, zb), (x_pad, zpad), (x_tip, ztip - lead), (x_tip + lead, ztip)]
+        pts = [V(sx * x_root, -w / 2, zb)] + [V(sx * x, -w / 2, z) for x, z in inner[1:]]
+        pts += [V(sx * (x_tip + t), -w / 2, ztip),
+                V(sx * (x_pad + t), -w / 2, zpad), V(sx * (x_root + t), -w / 2, zb)]
+        pts.append(pts[0])
+        s = s.fuse(Part.Face(Part.makePolygon(pts)).extrude(V(0, w, 0)))
+        # root chamfers (the head top is z = zt_head): outside 4.9 x 4.9, inside 2.5
+        xo = lambda z: x_root + t - slope * (z - zb)
+        co = 4.0
+        out = [V(sx * (xo(zt_head + co) - 2.0), -w / 2, zt_head), V(sx * (xo(zt_head) + co), -w / 2, zt_head),
+               V(sx * xo(zt_head + co), -w / 2, zt_head + co), V(sx * (xo(zt_head + co) - 2.0), -w / 2, zt_head + co)]
+        out.append(out[0])
+        s = s.fuse(Part.Face(Part.makePolygon(out)).extrude(V(0, w, 0)))
+        xi = lambda z: x_root - slope * (z - zb)
+        ci = 2.5
+        inn = [V(sx * (xi(zt_head) - ci), -w / 2, zt_head), V(sx * xi(zt_head + ci), -w / 2, zt_head + ci),
+               V(sx * (xi(zt_head + ci) + 1.5), -w / 2, zt_head + ci), V(sx * (xi(zt_head) + 1.5), -w / 2, zt_head)]
+        inn.append(inn[0])
+        s = s.fuse(Part.Face(Part.makePolygon(inn)).extrude(V(0, w, 0)))
+        # serrations on the pad: 3 shallow horizontal grooves, cut into each prong's inner face
+        for k in range(3):
+            zg = ztip - 2.5 - 2.0 * k
+            xf = x_tip + (ztip - zg) * math.tan(math.radians(3.0))      # inner face x at the groove top
+            x0, x1 = (xf - 1.0, xf + 0.6)
+            g = Part.makeBox(x1 - x0, w + 2, 0.8, V(min(sx * x0, sx * x1), -w / 2 - 1, zg - 0.8))
+            s = s.cut(g)
     s.translate(V(0, 0, _z0(P)))
     return s.removeSplitter()
 
@@ -171,9 +231,11 @@ def centring_gauge(P):
     z = P.bay_depth - 0.01
     s = s.fuse(Part.makeCone(r_plug, GAUGE_POST_R, r_plug - GAUGE_POST_R, V(0, 0, z)))   # 45 deg taper
     z_post = z + r_plug - GAUGE_POST_R
+    s = s.fuse(Part.makeCone(GAUGE_POST_R + 2.0, GAUGE_POST_R, 4.0, V(0, 0, z_post - 2.0)))   # post-base gusset (63 deg)
     rim0 = H - 1.5                              # rim straight from here to H + 1
     z_a = rim0 - (GAUGE_RING_R - GAUGE_POST_R)  # cup's outer 45 deg cone starts on the post
     s = s.fuse(cyl(2 * GAUGE_POST_R, z_a - z_post + 0.02, 0, 0, z_post - 0.01))
+    s = s.fuse(Part.makeCone(GAUGE_POST_R, GAUGE_POST_R + 2.0, 4.0, V(0, 0, z_a - 2.0)))     # under the cup cone
     cup = Part.makeCone(GAUGE_POST_R, GAUGE_RING_R, rim0 - z_a, V(0, 0, z_a))
     cup = cup.fuse(cyl(2 * GAUGE_RING_R, H + 1.0 - rim0 + 0.01, 0, 0, rim0 - 0.01))
     r_in = GAUGE_RING_R - GAUGE_WALL
@@ -265,8 +327,8 @@ def level_plug(P):
         hd = hd.extrude(V(0, 0, MARK_D + 1))
         hd.translate(V(0, 0, top - MARK_D))
         s = s.cut(sh.fuse(hd))
-    s = s.cut(Part.makeBox(0.8, (y0 - (-hy)) - 1.0, MARK_D + 1, V(-0.4, -hy + 0.5, top - MARK_D)))
-    s = s.cut(Part.makeBox(0.8, 2.0, MARK_D + 1, V(-0.4, y1 + 0.6, top - MARK_D)))       # front tick
+    s = s.cut(Part.makeBox(1.0, (y0 - (-hy)) - 1.0, MARK_D + 1, V(-0.5, -hy + 0.5, top - MARK_D)))
+    s = s.cut(Part.makeBox(1.0, 2.0, MARK_D + 1, V(-0.5, y1 + 0.6, top - MARK_D)))       # front tick
     s.translate(V(0, 0, _z0(P)))
     return s.removeSplitter()
 
@@ -277,7 +339,7 @@ PARTS = {
     "holder_collet_5": (holder_collet_5, "PETG", "plug down", None),
     "holder_collet_8": (holder_collet_8, "PETG", "plug down", None),
     "collet_collar": (collet_collar, "PETG", "flat; M3x16 + nut", None),
-    "holder_clamp": (holder_clamp, "PETG (must flex: not PLA)", "plug down, prongs up", None),
+    "holder_clamp": (holder_clamp, "PETG (must flex: not PLA)", "plug down, prongs up (push-in, no tabs)", None),
     "centring_gauge": (centring_gauge, "PETG or PLA (contrasting colour helps)", "plug down, point up, no supports", None),
     "level_plug": (level_plug, "PETG or PLA", "plug down, plate up (45 deg ribbed pyramid), no supports", None),
 }
