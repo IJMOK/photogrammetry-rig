@@ -953,3 +953,15 @@ def test_pca_extents_and_expect_grades():
     assert pr.expect_check(pts, (60, 31))["grade"] == "FAIL"                      # +26 %
     assert pr.grade_expect({"expect": {"error": "needs a scale first"}})[0]["grade"] == "SKIP"
     assert pr.grade_expect({"expect": r})[0]["grade"] == "PASS" and pr.grade_expect({}) == []
+
+
+def test_draft_stops_after_alignment_then_resume_carries_on(tmp_path):
+    scan, shots = make_scan(tmp_path)
+    fr = FakeRunner(shots)
+    assert pipeline(scan, fr, quality="draft").run() == 0
+    assert "mapper" in fr.subs() and "image_undistorter" not in fr.subs()
+    st = json.loads((scan / "process" / "state.json").read_text())
+    assert st["steps"]["densify"]["status"] == "skipped"
+    fr2 = FakeRunner(shots)
+    pipeline(scan, fr2, quality="medium", resume=True).run()
+    assert "feature_extractor" not in fr2.subs() and "image_undistorter" in fr2.subs()

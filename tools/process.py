@@ -48,6 +48,9 @@ OPENMVS_BINS = ("InterfaceCOLMAP", "DensifyPointCloud", "ReconstructMesh", "Refi
 # what each --quality means: SIFT image size, undistorted image size (0 = full size),
 # OpenMVS resolution levels (each level halves the image), and whether RefineMesh runs
 QUALITY = {
+    # draft: alignment only (a few minutes on the CPU) to check the photos on the bench before a full run
+    "draft":  dict(sift_max=1600, undistort_max=2000, dense_level=2, texture_level=2, refine=False, refine_level=2,
+                   sparse_only=True),
     "low":    dict(sift_max=1600, undistort_max=2000, dense_level=2, texture_level=2, refine=False, refine_level=2),
     "medium": dict(sift_max=2400, undistort_max=3200, dense_level=2, texture_level=1, refine=False, refine_level=2),
     "high":   dict(sift_max=3200, undistort_max=0,    dense_level=1, texture_level=0, refine=True,  refine_level=1),
@@ -2182,16 +2185,22 @@ class Pipeline:
         self.log(f"COLMAP {self.t.colmap}; OpenMVS: " + ("missing " + ", ".join(mvs_missing) if mvs_missing
                                                          else Path(self.t.openmvs[OPENMVS_BINS[0]]).parent.as_posix()),
                  echo=False)
-        if mvs_missing:
+        if self.q.get("sparse_only"):
+            self.out("draft: alignment and report only (run again with --resume --quality medium for the mesh)")
+        elif mvs_missing:
             self.out("OpenMVS not found: running the COLMAP part only (alignment + report). " + INSTALL_HINTS["openmvs"])
         steps = self.steps()
         rerun = False
         t_all = time.time()
         for k, st in enumerate(steps, 1):
             label = f"[{k}/{len(steps)}] {st.name}: {st.title}"
-            if st.name in ("undistort", "interface", "densify", "mesh", "refine", "texture", "export") and mvs_missing:
-                self.state["steps"][st.name] = {"status": "skipped", "message": "OpenMVS missing"}
-                continue
+            if st.name in ("undistort", "interface", "densify", "mesh", "refine", "texture", "export"):
+                if self.q.get("sparse_only"):
+                    self.state["steps"][st.name] = {"status": "skipped", "message": "draft: alignment only"}
+                    continue
+                if mvs_missing:
+                    self.state["steps"][st.name] = {"status": "skipped", "message": "OpenMVS missing"}
+                    continue
             if self.o.resume and not rerun and self.is_done(st):
                 self.out(f"{label} ... already done")
                 self.state["steps"].setdefault(st.name, {})["status"] = "done"

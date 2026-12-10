@@ -107,7 +107,7 @@ python tools/process.py scale wing01 --mm 50 --model-dist 0.4213
 
 | Option | What it does |
 |---|---|
-| `--quality low/medium/high` | See the table below. Start with `low` on a quick scan. |
+| `--quality draft/low/medium/high` | See the table below. `draft` stops after the alignment check (minutes, not an hour): use it on the bench to see whether the photos will align, then `--resume --quality medium` carries on from there (features stay at draft size). |
 | `--resume` | Skip every step whose output is already there. After any step re-runs, all later steps re-run too. |
 | `--fresh` | Start again. The old `process` folder is kept as `process.old-<time>`. |
 | `--force` | Carry on past failed photo or alignment checks, which otherwise stop the run before the slow dense steps. |
