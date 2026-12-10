@@ -132,18 +132,21 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | Plate | Parts | Time | PETG | File |
 |---|---|---|---|---|
 | bayonet_v2 | coupon_bay_test, coupon_bay_plug | 51m 39s | about 25 g | [bayonet_v2.gcode.3mf](../cad/out/plates/bayonet_v2.gcode.3mf) |
-| camera_post | camera_carriage, camera_column, head_block, arca_clamp, arca_jaw, arca_plate_test, knob_m4, knob_m4, knob_m4, knob_m4 | 3h 54m 28s | about 142 g | [camera_post.gcode.3mf](../cad/out/plates/camera_post.gcode.3mf) |
-| camera_rail | camera_rail | 1h 53m 28s | about 76 g | [camera_rail.gcode.3mf](../cad/out/plates/camera_rail.gcode.3mf) |
+| camera_post | camera_carriage, camera_column, head_block, arca_clamp, arca_jaw, knob_m4, knob_m4, knob_m4, knob_m4 | 3h 30m 5s | about 121 g | [camera_post.gcode.3mf](../cad/out/plates/camera_post.gcode.3mf) |
+| camera_rail | camera_rail | 1h 58m 36s | about 75 g | [camera_rail.gcode.3mf](../cad/out/plates/camera_rail.gcode.3mf) |
 | coupon | coupon_bay_plug, coupon_gear15, coupon_gear20, coupon_plate | 1h 42m 5s | about 45 g | [coupon.gcode.3mf](../cad/out/plates/coupon.gcode.3mf) |
-| cradle | cradle_spine, cradle_jaw, cradle_jaw_usb, pol_arm, pol_ring, pol_retainer | 1h 58m 13s | about 66 g | [cradle.gcode.3mf](../cad/out/plates/cradle.gcode.3mf) |
-| electronics | ebox_tray, ebox_lid | 2h 0m 7s | about 81 g | [electronics.gcode.3mf](../cad/out/plates/electronics.gcode.3mf) |
+| cradle | cradle_jaw, cradle_jaw_spring, pol_clip, pol_ring, pol_retainer | 1h 12m 1s | about 22 g | [cradle.gcode.3mf](../cad/out/plates/cradle.gcode.3mf) |
+| cradle_spine | cradle_spine, cradle_portrait | 1h 44m 25s | about 61 g | [cradle_spine.gcode.3mf](../cad/out/plates/cradle_spine.gcode.3mf) |
+| cradle_uni | cradle_jaw_uni, cradle_jaw_spring_uni | 1h 4m 23s | about 17 g | [cradle_uni.gcode.3mf](../cad/out/plates/cradle_uni.gcode.3mf) |
+| electronics | ebox_tray, ebox_lid | 2h 22m 49s | about 97 g | [electronics.gcode.3mf](../cad/out/plates/electronics.gcode.3mf) |
 | gearbox | pl_sun, pl_planet, pl_planet, pl_planet, pl_carrier, pl_carrier_cap, pl_ring_a, pl_ring_b | 3h 5m 6s | about 78 g | [gearbox.gcode.3mf](../cad/out/plates/gearbox.gcode.3mf) |
-| holders | holder_cup, holder_collet_3, holder_collet_5, holder_collet_8, collet_collar, holder_clamp | 1h 33m 59s | about 37 g | [holders.gcode.3mf](../cad/out/plates/holders.gcode.3mf) |
+| holders | holder_cup, holder_collet_3, holder_collet_5, holder_collet_8, collet_collar, holder_clamp, centring_gauge, level_plug | 2h 37m 31s | about 61 g | [holders.gcode.3mf](../cad/out/plates/holders.gcode.3mf) |
+| home_parts | hall_home_pitch, yaw_switch_mount | 40m 26s | about 9 g | [home_parts.gcode.3mf](../cad/out/plates/home_parts.gcode.3mf) |
 | lights | light_foot, light_foot, light_post, light_post, light_plate, light_plate, polariser_sleeve, polariser_sleeve, polariser_bezel, polariser_bezel | 3h 43m 28s | about 118 g | [lights.gcode.3mf](../cad/out/plates/lights.gcode.3mf) |
-| pitch_arms | cradle_arm_r, cradle_arm_l | 4h 6m 30s | about 125 g | [pitch_arms.gcode.3mf](../cad/out/plates/pitch_arms.gcode.3mf) |
+| pitch_arms | cradle_arm_r, cradle_arm_l | 3h 36m 29s | about 149 g | [pitch_arms.gcode.3mf](../cad/out/plates/pitch_arms.gcode.3mf) |
 | platter_250 | platter_disc_250 | 3h 40m 7s | about 136 g | [platter_250.gcode.3mf](../cad/out/plates/platter_250.gcode.3mf) |
 | turntable | yaw_housing, yaw_pinion, platter_hub_gear, platter_disc, holder_hex_key | 4h 20m 20s | about 148 g | [turntable.gcode.3mf](../cad/out/plates/turntable.gcode.3mf) |
-| upright_drive | upright_drive | 3h 4m 19s | about 129 g | [upright_drive.gcode.3mf](../cad/out/plates/upright_drive.gcode.3mf) |
-| upright_idle | upright_idle | 2h 47m 19s | about 113 g | [upright_idle.gcode.3mf](../cad/out/plates/upright_idle.gcode.3mf) |
+| upright_drive | upright_drive | 3h 14m 33s | about 140 g | [upright_drive.gcode.3mf](../cad/out/plates/upright_drive.gcode.3mf) |
+| upright_idle | upright_idle | 2h 56m 12s | about 123 g | [upright_idle.gcode.3mf](../cad/out/plates/upright_idle.gcode.3mf) |
 
 <!-- /sliced -->
