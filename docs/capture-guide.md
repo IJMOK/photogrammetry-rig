@@ -54,6 +54,11 @@ Cross-pol rarely kills every highlight on curved gloss. A few small leftovers ar
 - If the wing hides them, add a second scale reference (e.g. a printed 50 mm bar) on the platter.
 - Note this: the platter only helps if it **moves with the object**. If the wing is flipped on the hex key for pass 2, the platter no longer lines up with the wing between passes.
 
+### Platter targets
+- Each platter has **ArUco markers** (DICT_4X4_50, ids 0 to 7 on the 140 mm disc, 0 to 13 on the 250 mm disc) in a ring near the rim, printed as white inlay on the dark disc. They give automatic scale and a fixed alignment frame. Positions are in `cad/targets.json` (mm, origin on the yaw axis, +Y towards the camera at yaw 0).
+- A white **arrow plus a V notch** on the rim marks yaw 0: it points at the camera when the platter is at home. Mount the disc so the arrow faces the same way as the hub's home position.
+- Keep the rim clear of tape and clamps so a few markers stay visible in every ring.
+
 ### Mounting the wing
 - Hold it on the 5 mm hex key as firmly as you can. Any wobble ruins alignment.
 - Use a small blob of Blu Tack or putty inside the joint if it is loose. Keep it out of sight.

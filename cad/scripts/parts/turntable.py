@@ -16,7 +16,8 @@ Parts:
   yaw_pinion       15T herringbone on the motor's D-shaft, M3 grub in a nut trap
   platter_hub_gear 60T herringbone + bearing hub + flange with 3 inserts
   socket_boss      bayonet socket + flange; 3 M3 caps clamp it and the disc to the hub
-  platter_disc     140 flat disc printed face down, pattern pockets 0.2 deep
+  platter_disc     140 flat disc printed face down, pattern pockets 0.2 deep, ArUco
+                   markers + yaw-0 arrow/notch at +Y (layout: lib/targets.py -> cad/targets.json)
   platter_inlay    the pattern itself (AMS white, first layer)
   holder_hex_key   bayonet plug + column with a 5 mm hex socket and M3 thumbscrew
   yaw_switch_mount KW11-3Z bracket on the -X wall (yaw home switch; the alternative is
@@ -27,7 +28,7 @@ import math
 import FreeCAD as App
 import Part
 
-from lib import bayonet, gears
+from lib import bayonet, gears, targets
 from lib.body import cyl, d_prism, hex_prism
 
 V = App.Vector
@@ -243,9 +244,7 @@ def platter_hub_gear(P):
     hub = cyl(HUB_BODY_D, HUB_H)
     hub = hub.fuse(cyl(P.hub_flange_d, FLANGE_T, 0, 0, HUB_H - FLANGE_T))
     bosses = []
-    for i in range(3):
-        a = math.radians(90 + 120 * i)
-        x, y = INSERT_R * math.cos(a), INSERT_R * math.sin(a)
+    for x, y in _screw_xy():
         hub = hub.fuse(cyl(9.0, P.insert_l + 1.0, x, y, HUB_H - P.insert_l - 1.0))
         bosses.append((x, y))
     seat_h = 2 * P.b608_w
@@ -281,6 +280,23 @@ def _cross(cx, cy, arm=8.0, w=1.0):
     return h.fuse(v).removeSplitter()
 
 
+def _marker_solid(m, h):
+    """ArUco marker as inlay: white quiet zone + white cells; the black cells
+    (border and 0 bits) are left out so the dark disc shows through."""
+    s6 = m["size"]
+    mod = s6 / 6.0
+    q = 4.0 * mod                                      # half side of the quiet zone
+    sol = Part.makeBox(2 * q, 2 * q, h, V(-q, -q, 0))
+    blk = None
+    for col, row in targets.black_cells(m["id"]):
+        b = Part.makeBox(mod, mod, h + 2, V(-s6 / 2 + col * mod, s6 / 2 - (row + 1) * mod, -1))
+        blk = b if blk is None else blk.fuse(b)
+    sol = sol.cut(blk).removeSplitter()
+    sol.rotate(V(0, 0, 0), V(0, 0, 1), m["rot_deg"])
+    sol.translate(V(m["center"][0], m["center"][1], 0))
+    return sol
+
+
 def scale_points(P, dia):
     """Crosshair centres: two pairs exactly scale_mm apart, at 90 degrees."""
     d = P.scale_mm / 2.0
@@ -308,6 +324,10 @@ def texture_faces(P, dia):
         keep_out.append((x, y, 9.0))
 
     faces = [_cross(x, y) for x, y in marks]
+    marker_list = targets.layout(dia, P.scale_mm)
+    ax0, ax1, ay0, ay1 = targets.arrow_keep(dia)
+    faces.append(Part.Face(Part.makePolygon([V(x, y, 0) for x, y in targets.arrow_polygon(dia)]
+                                            + [V(*targets.arrow_polygon(dia)[0], 0)])))
     placed, cell = [], 8.0
     grid = {}
     for _ in range(int(9000 * (dia / 140.0) ** 2)):
@@ -316,6 +336,10 @@ def texture_faces(P, dia):
         rad = math.sqrt(rng.uniform((r_in + r) ** 2, (r_out - r) ** 2))
         x, y = rad * math.cos(a), rad * math.sin(a)
         if any(math.hypot(x - kx, y - ky) < kr + r for kx, ky, kr in keep_out):
+            continue
+        if ax0 - r < x < ax1 + r and y > ay0 - r:                       # yaw arrow
+            continue
+        if any(targets.dist_to_square(x, y, m) < r + P.tex_gap for m in marker_list):
             continue
         gx, gy = int(x // cell), int(y // cell)
         ok = True
@@ -335,6 +359,7 @@ def texture_faces(P, dia):
         placed.append((x, y, r))
     faces += [_blob(x, y, r, rng) for x, y, r in placed]
     solids = [f.extrude(V(0, 0, P.tex_h)) for f in faces]
+    solids += [_marker_solid(m, P.tex_h) for m in marker_list]
     for x, y, rot in labels:
         t = text_solid(f"{P.scale_mm:g} mm", 4.0, P.tex_h, 0, 0, 0)
         if t:
@@ -350,9 +375,14 @@ SB_FL_T = 4.5           # flange: 3.2 counterbore for the M3 cap + 1.3 under it
 SB_CLEAR = 0.3          # spigot in the disc's centre hole (diametral)
 
 
+# disc screws: NOT evenly spaced (198 not 210), so the disc only fits one way round and its
+# yaw-0 arrow + coded targets always sit where the home sensor says yaw 0 is
+SCREW_DEG = (90.0, 198.0, 330.0)
+
+
 def _screw_xy():
-    for i in range(3):
-        a = math.radians(90 + 120 * i)
+    for d in SCREW_DEG:
+        a = math.radians(d)
         yield INSERT_R * math.cos(a), INSERT_R * math.sin(a)
 
 
@@ -384,13 +414,19 @@ def _disc_parts(P, dia):
     s = s.cut(cyl(bayonet.socket_boss_d(P) + SB_CLEAR, P.disc_t + 2, 0, 0, -1))
     for x, y in _screw_xy():
         s = s.cut(cyl(P.m3_clear, P.disc_t + 2, x, y, -1))
+    # yaw-0 notch on the rim at +Y (camera side): a V through the full thickness
+    a = targets.arrow(dia)
+    r = dia / 2.0
+    s = s.cut(Part.Face(Part.makePolygon([V(0, r - a["notch_d"], 0), V(a["notch_w"] / 2 + 1.0, r + 1.0, 0),
+                                          V(-a["notch_w"] / 2 - 1.0, r + 1.0, 0), V(0, r - a["notch_d"], 0)]))
+              .extrude(V(0, 0, P.disc_t + 2)).translated(V(0, 0, -1)))
     solids, n = texture_faces(P, dia)
     tex = Part.makeCompound(solids)
     tex.translate(V(0, 0, P.disc_t - P.tex_h))
     s = s.cut(tex)
     s.translate(V(0, 0, z0))
     tex.translate(V(0, 0, z0))
-    print(f"    platter texture: {n} blobs")
+    print(f"    platter texture: {n} blobs, {len(targets.layout(dia, P.scale_mm))} ArUco markers, yaw arrow")
     return s, tex
 
 
