@@ -6,7 +6,7 @@ Collected while working; answer when convenient. Each says what I assumed meanwh
 
 ### Platter
 - Marker sizes: 13.5 mm (2.25 mm cells) on the 140 disc, 15 mm (2.5 mm cells) on the 250 disc, each in a 1-module white quiet zone. Is that big enough for the Pixel at your working distance, or do you want fewer, larger markers?
-- Yaw arrow: assumed "yaw 0" is when the arrow on the platter points at +Y (camera) with the platter fitted in its only orientation; the disc has no key, so the arrow only matches yaw 0 if the disc is fitted with the arrow in line with the hub's fin/home position (three screws at 120 degrees allow three fits). Want a keyed screw pattern?
+- Yaw arrow: "yaw 0" is when the arrow on the platter points at +Y (camera). *Done meanwhile:* the disc screws are now keyed (90/198/330 degrees, not 120 apart), so the disc fits only one way and the arrow always matches the home position. Reprint the hub gear and disc together if either was printed before 10 Dec.
 - A V notch cut through the rim at +Y plus a white inlay arrow just inside it; say if you prefer a bigger or different mark.
 - Markers are placed by software away from the existing crosshairs, labels and the arrow, so the ring is not evenly spaced; ids ascend counter-clockwise from +X.
 
