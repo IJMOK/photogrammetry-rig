@@ -60,8 +60,8 @@ def placements(P, module, part, pitch_deg=0.0):
         return []                         # the big platter is the alternative
     if module == "camera" and part == "arca_plate_test":
         return []
-    if part.endswith("_cased"):
-        return []                         # cradle parts for the other phone
+    if part.endswith("_cased") or part.endswith("_uni"):
+        return []                         # cradle parts for the other phone / any phone
     if part.startswith("hall_home"):
         return []                         # alternatives to the KW11-3Z switches shown
     if module == "lights":

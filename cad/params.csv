@@ -90,7 +90,7 @@ rail_w,30,mm,camera,rail width
 rail_h,18,mm,camera,rail height
 cam_dist,250,mm,camera,carriage position along the rail (preview)
 col_w,24,mm,camera,square column outer size
-col_len,200,mm,camera,column length
+col_len,135,mm,camera,column length (135 on 10 Dec: the lens never needs to go more than ~45 above the sleeve bottom stop; 200 gave ~140 of unused travel)
 col_wall,2.4,mm,camera,column wall
 head_z,66,mm,camera,tilt axis above the table/base board (66 = lowest the sleeve goes; with the bare 8a buttons-up the lens is then ~4 above the pitch axis. Was 104 for buttons-down)
 tilt_deg,0,deg,camera,camera tilt (preview; + looks down)
