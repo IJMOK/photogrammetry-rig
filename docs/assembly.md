@@ -76,8 +76,10 @@ Cradle v2 (8 Dec): the phone drops in from the top and a printed spring holds it
 1. Slide an M4 nut into each end of the spine's channel. Fit the fixed jaw
    (camera end, +X) and the spring jaw's anchor block (USB end), each with an
    M4×16 and a knob, loosely.
-2. Set it once for the phone. Push the phone (in its case, buttons edge down,
-   back towards the object) into the fixed jaw and tighten that knob. Slide the
+2. Set it once for the phone. Push the phone (back towards the object; the bare
+   8a goes buttons edge UP, the cased 8a buttons edge down) into the fixed jaw,
+   slide it until the main lens is level with the **lens mark** (the groove on
+   both sides of the spine, over the dovetail) and tighten that knob. Slide the
    spring jaw's anchor in until the jaw touches the phone, then about 3 mm more,
    so the zigzag closes a little. Tighten the anchor knob.
 3. Use: pull the thumb tab on the spring jaw outwards, drop the phone into
@@ -85,12 +87,30 @@ Cradle v2 (8 Dec): the phone drops in from the top and a printed spring holds it
 4. Portrait: 2 inserts in the spine's +X end, then `cradle_portrait` on with
    2× M3×10. Clamp that plate instead and the cradle stands upright, with the
    phone standing in the fixed jaw.
-5. Polariser: cut a 20 mm film disc and drop it into `pol_ring`'s seat. Push the
+5. Polariser: cut a 22 mm film disc and drop it into `pol_ring`'s seat. Push the
    ring into `pol_clip`'s housing from the object side, then press
    `pol_retainer` in from the phone side; its flange keeps the ring in. Hook the
    clip over the phone's top long edge and slide it along until the ring sits
    over the main lens. Turn the ring by its knurls to cross the polarisers.
 6. Dovetail into the clamp, jaw tight.
+
+### Any phone: universal jaws
+
+`cradle_jaw_uni` + `cradle_jaw_spring_uni` fit phones 140-170 mm long, 64-80 wide and 7-12 thick
+(case on or off) on the same spine, in place of the per-phone jaws. The phone's **back** rests on the
+back lips (the same plane for every phone, so the rail scale stays right); a sprung front leaf presses
+it there.
+
+1. Fit them like the per-phone jaws (M4 + knob each, nuts in the channel).
+2. Put the phone in **lens edge down** unless its lens is near the middle of the edge: the sleeve's
+   lowest stop leaves the lens ~4 mm above the tilt axis for a lens near the top edge, and it can't go
+   lower. Lens edge down, you raise the column instead (up to ~75 mm).
+3. Slide the phone and both jaws until the main lens is over the lens mark, tighten the fixed jaw,
+   then set the spring jaw's anchor about 3 mm past touching, as above.
+4. Push the phone in from the top: the leaf's flared top guides it; it opens 7 → 12 mm.
+5. Any USB-C cable goes through the tall slot in the spring jaw's end wall.
+6. Measure the phone first (length, width, thickness, the main lens's distance from the top and side
+   edges) and add a `cad/phones/<name>.json` if you want the CAD and `scan.py plan` to know it.
 
 ### Universal polariser arm
 
@@ -104,7 +124,8 @@ Parts: `pol_arm_post_uni` + `pol_arm_bar_uni` (PETG black), the same `pol_ring` 
 4. Film in the ring, ring into the bar's housing from the front, retainer in from behind (as with the clip).
 5. Set: slide the bar until the ring is centred on the main lens (side to side), slide the pair up or down the post (height), tighten both bolts.
    The ring must clear the camera bar by 1 mm or more; turn the knurls to cross the polarisers.
-Range: lens 8-35 mm from the phone's +X end, lens height 8-75 mm above the phone's lower edge. Film sits ~6.5 mm in front of a 3 mm camera bar.
+Range: lens 8-35 mm from the phone's +X end, lens height 8-75 mm above the phone's lower edge. Film sits ~6.5 mm in front of a 3 mm camera bar,
+so use **1.5× zoom or more** with the arm (at 1× the photo corners can darken); the clip is fine at 1×.
 
 ## 4. Pitch stage
 
