@@ -184,3 +184,20 @@ Verdict: minor
 - Wave 1 sleeve fix (pin holes 2.0, pins 2.2) is off by arithmetic: the pin only enters 1.8; keep the code's 2.4 pins and shorten only the holes to 2.0 (cap 0.4), or leave both.
 - Wave 1's USB window chamfer (3 mm top corners, leaving 8 flat) must be combined with the taller window in fix 4 (use 4 mm on a 16 mm window).
 - Wave 1's "6 mm chamfer at boss/plate" and "d8 bosses" and "3 mm tray chamfers" are all compatible with the above; keep the post/wall corners square (lid lip). No wave 1 fix breaks a fit.
+
+## Wave 3 (fixes) (10 Dec 2026)
+
+Files: `cad/scripts/parts/lights.py`, `cad/scripts/parts/electronics.py`. No params.csv rows changed (new constants are in the scripts).
+
+**light_foot**: boss OD 30 -> 36 (BOSS_D), boss height 24 -> 36, insert/thumbscrew at bz+28 (8 below the new top), insert and M3 holes are teardrops via cut_checked (insert 5.5 deep ends 2.35 mm from the bore), 0.8 mm lead-in on the bore mouth, 6 mm inside chamfer (c_in) boss/plate.
+**light_post**: tube 15 mm shorter at the bottom (POST_RAISE 15: post bottom sits 15 above the bore floor at nominal, so range is -15 / about +8 before the screw reaches the tube end, not +10: bottom at bz+18, screw at bz+28); bore d15.2 -> d12.8 (wall 3.6) as a teardrop; ear and web extended 2 mm back (ear_t+2 = 10) so the ear back face is flush with the tube's tangent plane and lies on the bed; M4 nut pocket redone with B.hex_pocket from the back face (x -10 into the ear, 3.4 deep, lead-in 0.6) + cut_checked (it now has material); M4 hole teardrop; 3 mm c_in (serrations protected). M4x25 still right (18 mm to the knob seat + 7 proud).
+**light_plate**: light and 1/4"-20 hole moved to x -16 (not -14: with the ear back at x -10 a d9.5 head at -14 would still overlap the ear by 0.75 mm; at -16 the head spans -20.75..-11.25), plate x -30..+14; M4 hole teardrop; 6 mm c_in; the screw head (d9.5 x 6.35) added to vitamins as `screw_qtr20` (no clash).
+**polariser_sleeve**: pin holes 2.2 -> 2.0 deep (cap 0.4); pins kept at 2.4. **polariser_bezel**: rotation (1,0,0,-90) checked: frame (1.6) on the bed, pins up, 4.0 total, no overhang faces in review.
+**ebox_tray**: PCB bosses d7 -> d8; 3 mm c_in on floor/wall and boss/floor inside the box only (post/wall corners, panel cut-out zone and tabs protected); USB window now z zb+3..zb+19, 14 wide, 4 mm chamfered top corners; rocker hole top corners chamfered only 0.3 mm (a larger chamfer clashes with the rocker body corners: 1.5 gave 2.6 mm3, 0.6 gave 0.16 mm3), so the 19.2 mm bridge stays: test-print a wall strip / ream (as wave 1 advised). Not done: tie-wrap strain-relief slots (low), countersink on tabs (BOM: use pan heads).
+**ebox_lid**: E-stop now for a 22 mm 2-pole button: hole 22.5 (22.3 + 0.2 print shrink) with a 3 x 1.4 anti-rotation notch toward +Y, 0.5 lead-in on the bed face, boss 28 -> 32 (panel 4 mm), button moved to ES_X 60, ES_Y -10 (the 40 mm head stays on the lid), STOP label moved to +28 mm, vitamin button updated (head d40, nut d30, 26 x 22 x 18 contact block, ES_BELOW 24 so the lead still clears the PCB). 1 mm c_in at the boss root only (lip root stays sharp).
+
+Remaining sharp inside edges (must stay): serration roots (mating), sleeve wall/lip (film seat), tray post/wall corners + panel rims (lid lip), lid lip root, bore mouth/nut seats. Review's overhang faces left: bore teardrop roofs (45 deg), lid hole lead-in cone (0.5 mm at 45 deg), tray cable-entry notches.
+
+Other modules / docs: rig.py light foot aim: the light centre is now 8 mm further -x in the post frame (was -8 -> -16), so re-aim/pan; ebox y-range comment in rig.py is wrong (-180..-77). assembly.md/bom.md: post raise (set at +15 nominal, range -15/+8), film 84 x 70 with four 3.2 holes, 4x14 light feet / 4x12 ebox tabs wood screws, 22 mm 2-pole E-stop with the nut on the lid boss, M3 knurled thumbscrew.
+
+Final lines: lights build "all parts valid and fit the bed", no warnings; clash lights: "no clashes"; clash electronics: "no clashes"; review: lights 0 flat-topped holes, electronics 0 flat-topped holes.

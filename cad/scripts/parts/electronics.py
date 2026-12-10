@@ -23,6 +23,7 @@ import os
 import FreeCAD as App
 import Part
 
+from lib import body as B
 from lib.body import cyl, engrave, hex_prism, text_solid
 
 V = App.Vector
@@ -48,11 +49,15 @@ JACK_X, JACK_D, JACK_FLAT = 10.0, 11.2, 4.7          # flat 4.7 from centre = 10
 # per side); the clips want a 1.5-2 mm panel, so the 2.4 wall is thinned to 1.8 by a
 # pocket inside. If yours is the larger KCD1 (21.2 x 15 hole), change SW_CUT.
 SW_X, SW_CUT, SW_WALL, SW_POCKET = 32.0, (19.2, 13.0), 1.8, 2.5
-# 16 mm latching mushroom E-stop on the lid, over the bay; a 2 mm boss under the
-# lid stiffens the 2 mm lid and gives the nut a seat (panel 4 mm at the button)
-ES_X, ES_Y, ES_D = 64.0, -13.0, 16.2
-ES_BOSS_D, ES_BOSS_H = 28.0, 2.0
-ES_BELOW = 22.0            # contact block + terminals below the boss (~19 + lugs)
+# 22 mm 2-pole latching mushroom E-stop on the lid, over the bay (cuts the +12 V lead,
+# wiring.md); a 2 mm boss under the lid stiffens it and gives the nut a seat (panel 4 mm
+# at the button). 22.3 hole + 0.2 for print shrink, anti-rotation notch toward +Y.
+ES_X, ES_Y, ES_D = 60.0, -10.0, 22.5
+ES_NOTCH_W, ES_NOTCH_D = 3.0, 1.4
+ES_BOSS_D, ES_BOSS_H = 32.0, 2.0
+ES_BELOW = 24.0            # contact block + terminals below the boss
+ES_LABEL_DX = 28.0
+USB_Z0, USB_Z1, USB_CH = 3.0, 19.0, 4.0     # above the board top
 TEXT_H, TEXT_D = 5.0, 0.4  # debossed labels
 
 
@@ -92,12 +97,27 @@ def _wall_text(text, x, z, y_face):
     return t
 
 
+def _prism_x(yc, zb, w, z0, z1, ch, x, length):
+    """Window in a wall facing X: width w about yc, z zb+z0..zb+z1, top corners chamfered ch (print roof)."""
+    a, b = zb + z0, zb + z1
+    pts = [V(x, yc - w / 2.0, a), V(x, yc + w / 2.0, a), V(x, yc + w / 2.0, b - ch), V(x, yc + w / 2.0 - ch, b),
+           V(x, yc - w / 2.0 + ch, b), V(x, yc - w / 2.0, b - ch)]
+    return Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(length, 0, 0))
+
+
+def _prism_y(xc, zlo, w, h, ch, y, length):
+    """Window in a wall facing Y: x width w about xc, z zlo..zlo+h, top corners chamfered ch."""
+    pts = [V(xc - w / 2.0, y, zlo), V(xc + w / 2.0, y, zlo), V(xc + w / 2.0, y, zlo + h - ch), V(xc + w / 2.0 - ch, y, zlo + h),
+           V(xc - w / 2.0 + ch, y, zlo + h), V(xc - w / 2.0, y, zlo + h - ch)]
+    return Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(0, length, 0))
+
+
 def ebox_tray(P):
     o, w, h, x0, y0, x1, y1, zt = _box(P)
     s = Part.makeBox(x1 - x0, y1 - y0, zt + FLOOR, V(x0, y0, -FLOOR))
     s = s.cut(Part.makeBox(x1 - x0 - 2 * WALL, y1 - y0 - 2 * WALL, zt + 1, V(x0 + WALL, y0 + WALL, 0)))
     for cx, cy in o["fixing_holes"]["centres"]:
-        s = s.fuse(cyl(7.0, BOSS_H, cx, cy, -0.01))
+        s = s.fuse(cyl(8.0, BOSS_H, cx, cy, -0.01))
         s = s.cut(cyl(P.insert_d, P.insert_l, cx, cy, BOSS_H - P.insert_l + 0.01))
     for cx, cy in _posts(x0, y0, x1, y1):
         post = Part.makeBox(POST, POST, zt, V(cx, cy, 0))
@@ -111,7 +131,7 @@ def ebox_tray(P):
     s = s.cut(Part.makeBox(WALL + 2, yhi - ylo, zt - zb + 1, V(x0 - 1, ylo, zb)))
     # right: USB
     yu = ea["usb"]["y"]
-    s = s.cut(Part.makeBox(WALL + 2, 14.0, 10.0, V(x1 - WALL - 1, yu - 7.0, zb + 2.0)))
+    s = s.cut(_prism_x(yu, zb, 14.0, USB_Z0, USB_Z1, USB_CH, x1 - WALL - 1, WALL + 2))
     # top edge: sensor leads
     s = s.cut(Part.makeBox(30.0, WALL + 2, 10.0, V(w / 2.0 - 15.0, y1 - WALL - 1, zt - 10.0)))
     # power panel on the -Y wall: jack, rocker (wall thinned from inside), labels
@@ -119,7 +139,7 @@ def ebox_tray(P):
     cw, ch = SW_CUT
     s = s.cut(Part.makeBox(cw + 2 * SW_POCKET, WALL - SW_WALL + 1, ch + 2 * SW_POCKET,
                            V(SW_X - cw / 2.0 - SW_POCKET, y0 + SW_WALL, PANEL_Z - ch / 2.0 - SW_POCKET)))
-    s = s.cut(Part.makeBox(cw, WALL + 2, ch, V(SW_X - cw / 2.0, y0 - 1, PANEL_Z - ch / 2.0)))
+    s = s.cut(_prism_y(SW_X, PANEL_Z - ch / 2.0, cw, ch, 0.3, y0 - 1, WALL + 2))
     for txt, x in (("12V", JACK_X), ("O/I", SW_X)):
         t = _wall_text(txt, x, LABEL_Z, y0)
         if t is not None:
@@ -155,7 +175,9 @@ def ebox_lid(P):
     # E-stop: boss under the lid (prints lip-side up, no support), hole, label
     s = s.fuse(cyl(ES_BOSS_D, ES_BOSS_H + 0.01, ES_X, ES_Y, zt - ES_BOSS_H))
     s = s.cut(cyl(ES_D, LID_T + ES_BOSS_H + 2, ES_X, ES_Y, zt - ES_BOSS_H - 1))
-    s = engrave(s, "STOP", TEXT_H, TEXT_D, ES_X + 26.0, ES_Y, zt + LID_T)
+    s = s.cut(Part.makeBox(ES_NOTCH_W, ES_D / 2.0 + ES_NOTCH_D, LID_T + ES_BOSS_H + 2, V(ES_X - ES_NOTCH_W / 2.0, ES_Y, zt - ES_BOSS_H - 1)))   # anti-rotation key (+Y)
+    s = s.cut(Part.makeCone(ES_D / 2.0 + 0.5, ES_D / 2.0, 0.5, V(ES_X, ES_Y, zt + LID_T - 0.5)))      # lead-in on the bed face
+    s = engrave(s, "STOP", TEXT_H, TEXT_D, ES_X + ES_LABEL_DX, ES_Y, zt + LID_T)
     return s.removeSplitter()
 
 
@@ -201,12 +223,12 @@ def _rocker(y0):
 def _estop(zt):
     """16 mm latching mushroom E-stop through the lid at (ES_X, ES_Y)."""
     top, zb = zt + LID_T, zt - ES_BOSS_H
-    e = cyl(20.0, 12.0, ES_X, ES_Y, top)                                     # collar
-    e = e.fuse(cyl(30.0, 10.0, ES_X, ES_Y, top + 12.0))                      # mushroom head
-    e = e.fuse(cyl(15.8, top - zb + 1.0, ES_X, ES_Y, zb - 1.0))              # thread in the hole
-    e = e.fuse(cyl(24.0, 3.0, ES_X, ES_Y, zb - 3.0))                         # nut (round = any angle)
-    e = e.fuse(Part.makeBox(18.0, 18.0, 16.0, V(ES_X - 9.0, ES_Y - 9.0, zb - 19.0)))   # contact block
-    e = e.fuse(Part.makeBox(12.0, 8.0, ES_BELOW - 19.0, V(ES_X - 6.0, ES_Y - 4.0, zb - ES_BELOW)))  # terminals
+    e = cyl(30.0, 10.0, ES_X, ES_Y, top)                                     # collar / bezel
+    e = e.fuse(cyl(40.0, 12.0, ES_X, ES_Y, top + 10.0))                      # mushroom head
+    e = e.fuse(cyl(22.0, top - zb + 1.0, ES_X, ES_Y, zb - 1.0))              # thread in the hole
+    e = e.fuse(cyl(30.0, 4.0, ES_X, ES_Y, zb - 4.0))                         # nut (round = any angle)
+    e = e.fuse(Part.makeBox(26.0, 22.0, 18.0, V(ES_X - 13.0, ES_Y - 11.0, zb - 22.0)))   # 2-pole contact block
+    e = e.fuse(Part.makeBox(16.0, 10.0, ES_BELOW - 22.0, V(ES_X - 8.0, ES_Y - 5.0, zb - ES_BELOW)))  # terminals
     return e.removeSplitter()
 
 
@@ -246,9 +268,27 @@ def _tray_keep(P):
 
 def _lid_keep(P):
     _, w, h, x0, y0, x1, y1, zt = _box(P)
-    return [Part.makeBox(24.0, 10.0, 2.0, V(ES_X + 14.0, ES_Y - 5.0, zt + LID_T - 1.0))]
+    return [Part.makeBox(20.0, 10.0, 2.0, V(ES_X + ES_LABEL_DX - 10.0, ES_Y - 5.0, zt + LID_T - 1.0))]
 
 
 # edge finishing (lib/soften.py): the tray sits in a ply pocket
-SOFTEN = {"ebox_tray": {"r_foot": 6.0, "r_v": 6.0, "r_top": 2.0, "protect": _tray_keep},
-          "ebox_lid": {"r_v": 6.0, "r_top": 2.0, "protect": _lid_keep}}
+def _tray_keep2(P):
+    _, w, h, x0, y0, x1, y1, zt = _box(P)
+    k = _tray_keep(P)
+    for cx, cy in _posts(x0, y0, x1, y1):                  # post/wall corners stay square (lid lip)
+        k.append(Part.makeBox(POST + 1.0, POST + 1.0, zt + 1.0, V(cx - 0.5, cy - 0.5, 0)))
+    return k
+
+
+def _tray_zone(P):
+    _, w, h, x0, y0, x1, y1, zt = _box(P)               # inside the box only (tabs and outside stay as they are)
+    return [Part.makeBox(x1 - x0 - 2 * WALL + 0.2, y1 - y0 - 2 * WALL + 0.2, 8.0, V(x0 + WALL - 0.1, y0 + WALL - 0.1, -0.1))]
+
+
+def _lid_zone(P):
+    _, w, h, x0, y0, x1, y1, zt = _box(P)
+    return [cyl(ES_BOSS_D + 4.0, 4.0, ES_X, ES_Y, zt - 3.0)]
+
+
+SOFTEN = {"ebox_tray": {"r_foot": 6.0, "r_v": 6.0, "r_top": 2.0, "c_in": 3.0, "protect": _tray_keep2, "in_zone": _tray_zone},
+          "ebox_lid": {"r_v": 6.0, "r_top": 2.0, "c_in": 1.0, "protect": _lid_keep, "in_zone": _lid_zone}}
