@@ -57,7 +57,47 @@ def socket_tool(P, depth_extra=0.0, detent=None):
             bumps.append(_sector(r_lug - detent, r_lug + 0.1, ab - 1.0, ab + 1.0, gz0 - 0.1, gz1 + 0.1))
     for b in bumps:
         tool = tool.cut(b)
+    for i in range(P.bay_lug_n):
+        wd = _wedge(P, i * 360.0 / P.bay_lug_n, r, r_lug, gz1, w)
+        if wd is not None:
+            tool = tool.cut(wd)
     return tool.removeSplitter()
+
+
+def _wedge(P, a, r, r_lug, gz1, w, seg=4.0):
+    """Material left under the groove ceiling at the end of the turn: a ramp
+    of bay_wedge_deg (measured at the lug's mid radius) that meets the lug top
+    a couple of degrees before the turn ends and then sits bay_wedge_int below
+    it, so the last of the twist clamps the plug down on the socket floor.
+    Returns None when bay_wedge_deg is 0 (older params)."""
+    deg = getattr(P, "bay_wedge_deg", 0.0)
+    if not deg:
+        return None
+    rm = (r + r_lug) / 2.0
+    slope = math.tan(math.radians(deg)) * rm * math.pi / 180.0     # mm of drop per degree of turn
+    lug_top = P.bay_lug_z + P.bay_lug_h
+    z_low = lug_top - getattr(P, "bay_wedge_int", 0.05)
+    a_end = a + P.bay_turn + w / 2.0                                # groove end (hard stop)
+    a_touch = a + P.bay_turn + P.bay_lug_w / 2.0 - 2.0              # lug leading edge 2 deg before the stop
+    a_start = a_touch - (gz1 - lug_top) / slope
+
+    def zc(ang):
+        return max(z_low, gz1 - (ang - a_start) * slope)
+
+    def face(ang, z):
+        c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        pts = [V(rr * c, rr * s, zz) for rr, zz in ((r, z), (r_lug + 0.2, z), (r_lug + 0.2, gz1 + 0.2),
+                                                   (r, gz1 + 0.2))]
+        return Part.makePolygon(pts + [pts[0]])
+
+    out = None
+    angs = [a_start]
+    while angs[-1] < a_end - 1e-6:
+        angs.append(min(a_end, angs[-1] + seg))
+    for a0, a1 in zip(angs[:-1], angs[1:]):
+        piece = Part.makeLoft([face(a0, min(zc(a0), gz1 + 0.1)), face(a1, zc(a1))], True, True)
+        out = piece if out is None else out.fuse(piece)
+    return out.removeSplitter() if out is not None else None
 
 
 def socket_boss_d(P, wall=3.0):

@@ -56,6 +56,8 @@ bay_turn,45,deg,bayonet,twist to lock
 bay_detent,0.5,mm,bayonet,radial bump on the groove outer wall (nub interference = this - 0.25; coupon v2 tests 0.4/0.5/0.6)
 bay_relief,0.6,mm,bayonet,lug radial relief except the nub (must exceed detent - 0.25 + 0.15)
 bay_nub_w,5,deg,bayonet,width of the full-height nub at each lug's trailing end
+bay_wedge_deg,3,deg,bayonet,groove ceiling ramp at the end of the turn: pulls the plug down onto the socket floor (stops ~1 deg rock); 0 = off
+bay_wedge_int,0.05,mm,bayonet,ceiling below the lug top at the end of the turn (light clamp)
 # --- turntable (yaw) ---
 nema_shaft_l,24,mm,motor,shaft length beyond the motor face
 yaw_gap,3.2,mm,turntable,two M8 washers between deck and the lower 608 (sets the gear band height; 3.2 clears button-head motor screws under the 60T rim)
@@ -107,3 +109,14 @@ arca_t,10,mm,camera,printed Arca plate thickness
 phone,pixel_8a_bare,,camera,phone file in cad/phones/ (the cradle + clip are built for it)
 phone_alt,pixel_8a,,camera,second phone file: its jaws + clip are built too, named *_cased (the spine fits both)
 case_allowance,0,mm,camera,added all round for a phone case
+base_ch_w,14,mm,base,top-face cable channel width (2 motor cables + switch leads; read by tools/gen_base.py and parts/base_clips.py)
+base_ch_d,6,mm,base,channel depth from the top (leaves 6 of the 12 mm ply)
+base_seat_d,12,mm,base,round clip seat (counterbore) diameter
+base_seat_depth,2,mm,base,clip seat depth: the clip feet sit flush
+base_seat_clear,0.2,mm,base,radial clearance clip foot to seat
+base_seat_web,3,mm,base,wood left between a seat and the channel edge
+base_clip_top,2.5,mm,base,clip height above the ply top (bridge thickness over the channel)
+base_clip_pitch,125,mm,base,max distance between clips along a channel
+base_screw_d,3.5,mm,base,wood screw (3.5x12 countersunk) for clips: shank diameter
+base_screw_head,7,mm,base,countersunk head diameter
+base_screw_len,12,mm,base,screw length (12 mm ply: never through)
