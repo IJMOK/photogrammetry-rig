@@ -614,3 +614,134 @@ Verdict: needs fix (wave 1 flip stands)
   (rate maybe 20-30 % lower, stress unchanged per unit deflection): preload 3.5 mm would then be about 2.2 N, still
   above the phone's weight.
 - The "knob underside at zst+8" assumes the M4 head sits on the base top as in `knob_m4` (0.5 mm lift).
+
+
+---
+
+## Wave 3 (fixes)
+
+Files: `cad/scripts/parts/cradle.py`, `cad/scripts/parts/polariser.py`. No `params.csv` rows changed
+(the module constants live in the scripts). Interfaces kept: `mount_x`, the Arca plate, `uni_arm_mount`,
+`_frame`/`_lens`. Spring and flexure numbers come from `cradle.flexure_rate()` / `cradle.leaf_strain()`.
+
+### Print orientations (changed, with the reason)
+- All six jaws now print **on their side, front (+Y) face down** (`ROT_SIDE = (1,0,0,-90)`): base, wall,
+  front lip (and the uni leaf) on the bed. This fixes the LOW bed contact (100 mm2 -> 506-1407 mm2) and the
+  16-17 mm wall bridges of the end-wall-down prints, and it is the orientation where the new flexure bends in
+  its layers. The wall and front lip now reach the spine's +Y face so they sit on the bed.
+- `pol_clip(_cased)`: `(0,1,0,90)`, +X end down: the new end stop is the bed face, the C profile in the layers.
+- `pol_arm_post_uni`: `(1,0,0,90)`, flat (upright's back face on the bed): every hole and slot is vertical
+  (the old on-edge print had the two 67 mm slots as horizontal slits).
+- Coordinator's rotations confirmed: cradle_spine `(1,0,0,180)` (top down), pol_ring `(1,0,0,90)` and
+  pol_retainer `(1,0,0,-90)` (both flange on the bed, checked with `B.up_for`), pol_arm_bar_uni `(1,0,0,-90)`
+  (groove face down, the finger points up: bed contact 502 mm2, no finger on the bed).
+
+### Spring jaws (cradle_jaw_spring, _cased, _uni): flexure redrawn
+- Zigzag is now in the X-Z plane: `SP_NV` 10 upright strips, `SP_T` 1.6 (4 lines of 0.4), `SP_GAP` 1.0
+  (pitch 2.6), free length `SP_L` 20, U-turn blocks 2.5, the full 22 mm spine width deep, slit ends round
+  (r 0.5). Both ends root on bottom blocks (jaw base, anchor). Printed on the side the strips are upright
+  walls and their bending stress runs in the layers.
+- `flexure_rate()`: k = E h t^3 / (N l^3) = 2.25 N/mm; preload `SP_PRELOAD` 2.0 mm -> 4.5 N, 4.8 MPa sustained;
+  **hard stop** when the slits' open ends close: travel N*g/2 = **5.0 mm** -> 11.3 N, **12.0 MPa** (the most a
+  strip can ever see; PETG fatigue ~20). Old: 0.2 mm slits (a solid block); if open, 23 MPa across layers.
+  Note: wave 2's "10 x 0.9 = 9 mm stop" is not right for a zigzag: a slit's open end closes by 2*D/N, so the
+  stop is N*g/2. The stress at the stop is 3*E*t*(g/2)/l^2 whatever N is, so I kept gap 1.0 and thinned the
+  strips to 1.6 rather than taking the brief's pitch 2.8 (t 1.8 gives 13.5 MPa and k 3.2 N/mm).
+- Drop-in: 2 mm preload leaves 3 mm to the stop; a 3 mm x 45 deg ramp on the wall's inner edge below the USB
+  slot pushes the jaw back when the phone is pressed down.
+- Flexure top is 23.9 mm above the phone's lower edge: clear of the USB-C plug (bare port zp+36.4, cased
+  +41.4, uni 32-40: checked with a 20 x 12 x 6.5 plug box, no overlap).
+- `ANCHOR_L` 20 -> 28 (M4 in the middle) so the 26 mm knob clears the strips (1 mm); checked, no overlap.
+- Thumb tab: now a wing only on the +Y side (y 8..11 from the axis: a 16 mm notch, the plug passes), 12 x 6,
+  on the bed in print, with a 3 mm chamfer under it at the wall.
+- USB slot: 2 mm chamfers in its bottom corners; its -Y edge through the wall is 45 deg (no flat ceiling in
+  the side print; leaves >= 2 mm of column). Wall made spine-wide both sides at the spring end (stronger
+  columns, nothing there to hit).
+- M4 holes: teardrops (`B.teardrop`, up from `B.up_for(ROT_SIDE)`). 3 mm chamfer wall outer face / base top.
+- **Spine length 289.6 -> 306.6 mm** (longer spring stack: +7 flexure, +8 anchor). Fits the bed in the
+  top-down print (build says fits; (306.6+40)/sqrt2 = 245 < 256 on the diagonal).
+
+### Universal leaf (cradle_jaw_uni, cradle_jaw_spring_uni): redrawn
+- The old leaf was fused to the end wall along its whole side (a plate fixed on two edges, not a spring) and
+  was a 10 deg ramp in the spring jaw's side print. Now: a flat 2.0 x 10 mm plate on the jaw's +Y face (on
+  the bed in print), 1.0 mm clear of the wall, free from the ledge top to a contact bump 12 mm below the
+  narrowest phone's top edge, with a 45 deg flare above it as the lead-in. LEAF_PRE 1.0 -> 1.5.
+- `leaf_strain()`: free length 52 (was 35): 0.72 % / **14.4 MPa** at a 12 mm phone (was 1.48 % / 30 MPa);
+  force 0.43 N (7 mm phone) to 1.85 N (12 mm). It stands to zp+59 (above the 38 mm wall, on the screen side,
+  over the first 11 mm of the screen). Ledge widened to 11 mm under it.
+- cradle_jaw_uni: back lip relieved to 1 mm deep above zp+18 (corner camera islands); M3 inserts via
+  `B.cut_checked`; wall/base 3 mm and wall-back/base 2.5 mm chamfers; leaf root fillet no longer needed (root
+  is the ledge block).
+
+### Fixed jaws (cradle_jaw, _cased, _uni)
+- M4 teardrop; 3 mm chamfer wall outer face / base top (knob edge 1 mm clear); 2.5 mm chamfer wall back
+  face / base top; 1 mm fillers in the lip/wall pocket corners (phone edge radius 2.5); 2 mm x 45 deg lead-ins
+  on the lips' and wall's top inner edges. `LIP_BACK` stays 2.5 (wave 2: the camera bar margin), no brim
+  needed now (bed 506-909 mm2). The 16 mm cased wall bridge is gone with the side print.
+- Not done: ledge vs corner radius (wave 2: the phone sits on the spine top, the ledge is inert). Harmless;
+  widening it changes the lens height by 1.5 mm, needs the real phone first.
+
+### cradle_spine
+- 45 deg plate/spine chamfers: **8 mm** on both long sides (x = mount_x +-14.5, 1 mm land left at the plate
+  end), **2.5 mm** across both neck ends (y +-11). Dovetail flanks untouched. Checked against the current
+  head_block + arca_jaw: no overlap, the end chamfer zone is 1.0 mm over the jaw tops.
+- SOFTEN `r_top` 2.0 -> 0: in the top-down print the "top" is the dovetail's bottom face and the round would
+  eat the gripped bevel flank. Bed 0.4 chamfer stays (also a lead-in on the slot mouth).
+- 1/4"-20 cut stops at the spine (no blind dimple). Lens scale: ticks every 5 mm (+-60, longer every 10,
+  0 at the dovetail centre, 0.4 deep) on both side faces, replacing the 1 mm notch. Read the fixed jaw's
+  wall inner face at 0 + lens_from_top + 0.3.
+- Remaining: Arca knob only 1 mm under the spine (camera's knob, not mine); 45 deg dovetail bevels print as
+  45 deg overhang-free faces in this orientation.
+
+### pol_clip / pol_clip_cased
+- Index finger joined: carried on a tab with 45 deg flanks when the arm top is below it (bare 8a); STL is one
+  body. **X end stop** at the phone's +X end face (4 mm, 12 mm down from the top edge, 2 mm onto the back),
+  so the clip is located along X by the same datum as the jaws. The clip is 2 mm wider (32) for a 1.85 mm wall
+  over the bore roof.
+- Ring bore d26.3 and retainer relief d30: truncated teardrops (45 deg roof, flat 1.0 above the circle,
+  flat < 10 mm). 1.5 mm chamfers in the C's two inside corners (pad/bridge, front drop/bridge).
+- Not done (needs the real phone): power-button relief in the bridge (0.4 mm overlap on estimates); measure
+  the lens before cutting film.
+
+### pol_ring / pol_retainer
+- Retainer flange 0.8 -> **1.0** (`RET_FL`): 0.3 mm left to the camera bar behind the clip (1.2 would rub).
+  0.5 mm lead-in on the retainer's press-in end and on the ring's film pocket mouth. Flange-to-body corner of
+  the ring stays sharp (it seats against the clip bore edge).
+
+### Polariser arm (polariser.py)
+- `Y_IN_OFF` 1.0 -> 1.4 (room for the 1.0 retainer flange), `FOOT_T` 5.0 -> 5.4 (the bar slides on the
+  upright's face). The bar and upright move 0.4 mm -Y; mount points unchanged.
+- pol_arm_post_uni: upright now runs down to the foot bottom (one solid L), the foot bolt heads sit in 6.1 mm
+  counterbores through the upright, **notch in the foot for the jaw bolt's 26 mm knob** (wave 2 [high]: it
+  overlapped the foot by 2 mm; checked clear with a 26 x 10 disc). 1 mm chamfer at the foot top / upright.
+- pol_arm_bar_uni: 3 mm fillers where the tongue leaves the housing disc (top and bottom).
+
+### Remaining sharp inside edges (must stay, or harmless)
+- Spine: T-channel and slot corners along the full length (the nut slides, the slot guides the tongues),
+  dovetail bevel/neck edges (gripped by the clamp), the 1 mm land at the long chamfers' toe.
+- Jaws: tongue roots (they ride in the 4.6 slot), the flexure strips/slits (the spring, protected from soften
+  too), the ledge/wall and leaf-root corners under the phone, M4/insert hole edges.
+- pol_clip: the bore-to-face edges and the pad face (phone/bar contact). pol_ring: flange/body (seat) and
+  knurl scallops. pol_retainer: flange/body (it holds the ring). Bar: nut-groove corners (nut seat).
+  Post: slot and counterbore edges.
+
+### Other modules / docs
+- **Nothing for camera.py** (the uni knob clash is solved in the post). Spine plate and mount_x unchanged.
+- bom.md: jaw bolts **M4x14** (base 7.5 + skin 3.0 + nut 3.2 = 13.7; x16 jacks on the channel floor), x3
+  (fixed jaw, spring anchor; plus the uni pair). Carriage lock stays x16. Polariser foot bolts M3x10 now give
+  4.6 mm in the insert (fine). Film disc 22 mm (parts.csv still says 20).
+- assembly.md: spring jaw: slide the anchor until the jaw just touches the phone, then 2 mm more, tighten
+  (5 mm of travel to the stop). Jaws now print front face down; pol_clip +X end down; arm post flat.
+- print plates (`cad/out/plates`): re-slice the cradle plates for the new orientations; spine is 306.6 long.
+
+### Final output
+- `python tools/cad.py cradle`: all 11 parts OK, `all parts valid and fit the bed`, no warnings.
+- `python tools/cad.py polariser`: both OK, `all parts valid and fit the bed`, no warnings.
+- `python tools/cad.py clash cradle`: `no clashes`; `clash polariser`: `no clashes`.
+- `python tools/cad.py review cradle polariser`: no LOW/FLOATING parts;
+  `cradle: 261 sharp inside edges, 0 flat-topped holes, 36 overhang faces`;
+  `polariser: 13 sharp inside edges, 0 flat-topped holes, 3 overhang faces`. Widest overhang spans:
+  jaws 3.5-5.5 (tongue sides 2.5, back lip 2.5), spine 9.6 (the channel roof bridge), clip 4.0, bar 7.4 (nut
+  groove roof bridge), post 6.0 (counterbore roofs).
+- Renders checked: `cad/out/review/<part>.png` for all 13 parts. What's still red: the 2.5 mm back-lip
+  overhang and the tongues' 2.5 mm side ledge (jaws), small bridges, the ring's 0.41 mm tick grooves.
