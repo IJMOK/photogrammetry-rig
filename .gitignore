@@ -25,3 +25,6 @@ desktop.ini
 
 # scan output from tools/scan.py (photos)
 scans/
+
+# OpenMVS drops logs in the working folder
+*-[0-9]*.log

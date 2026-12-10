@@ -8,19 +8,21 @@ Bluetooth keyboard and presses Volume Up to take each photo.
 First job: scanning the surviving wing of a Timemaster toucan alarm clock so
 the lost one can be mirrored and printed.
 
-> Status (7 Dec 2026): every part is drawn, checked and sliced, and the
-> firmware builds and passes its tests. Nothing is assembled or flashed yet.
+> Status (10 Dec 2026): every part is drawn, checked and sliced, the
+> firmware builds and passes its tests, and the processing pipeline has been run
+> end to end on a synthetic scan. Nothing is assembled or flashed yet.
 > Photos will follow once there is hardware.
 
 | Part of the rig | State |
 |---|---|
-| Turntable (yaw, 4:1 herringbone), 140 + 250 mm textured platters | CAD done, sliced |
+| Turntable (yaw, 4:1 herringbone, hall/KW11 home), 140 + 250 mm textured platters with ArUco scale targets + yaw-0 arrow, keyed disc screws | CAD done, sliced |
 | Pitch stage (5:1 printed planetary, cradle clears the 250 disc) | CAD done, sweep −45…90 clear, balance checked |
 | Camera post (rail, column, sliding head, 15° tilt, Arca clamp) | CAD done, sliced |
-| Pixel 8a cradle + rotating polariser disc | CAD done; lens position still estimated |
-| Holders (hex key, cup, collets, clamp) on a 3-lug bayonet | CAD done; bayonet v2 test strip to print |
+| Pixel 8a cradle (lens on the yaw axis) + any-phone sprung jaws, rotating 22 mm polariser disc / polariser arm | CAD done; Pixel lens position still estimated, portrait offset open |
+| Holders (hex key, cup, collets, clamp, centring gauge, level plug) on a 3-lug bayonet | CAD done; bayonet v2 test strip to print |
 | Light stands + polariser frames for 2× Ulanzi VL49 | CAD done |
-| Firmware (ESP32, TMC2209 UART, BLE shutter, web UI, pitch + optional yaw homing) | 0.2.0 builds, 13 native tests pass, PC simulator |
+| Firmware (ESP32, TMC2209 UART, BLE shutter, web UI, pitch + yaw homing) | 0.3.0 builds, 14 native tests pass, PC simulator; not flashed |
+| Processing (`tools/process.py`: COLMAP + OpenMVS on the CPU, pose priors, ArUco scale, report) | synthetic scan: 100 % aligned, 0.30 px, textured mesh in 19 min |
 | Controller PCB (milled on the PrintNC) + box | G-code ready (V-bit, 2mm, 1mm drill + fixture pocket), 52 checks pass; box drawn |
 
 Start here:

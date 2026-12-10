@@ -143,7 +143,7 @@ In `scans/<name>/`:
    "phone": {"profile": "pixel_8a_bare", "name": "...", "model": "Pixel 8a", "serial": "...",
              "app": "opencamera", "camera": {"hfov_deg": 67.7, "vfov_deg": 53.4, ...}},
    "profile": {the rig profile used},
-   "rig": {"url": "...", "fw": "0.2.0", "yaw_home": false, "pitch_min": -45, "pitch_max": 90,
+   "rig": {"url": "...", "fw": "0.3.0", "yaw_home": false, "pitch_min": -45, "pitch_max": 90,
            "camera_distance_mm": 180, "yaw_positive": "anticlockwise seen from above",
            "pitch_zero": "camera level with the object", "angles": "degrees"}}
   ```

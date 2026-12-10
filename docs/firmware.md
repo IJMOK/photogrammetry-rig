@@ -182,7 +182,7 @@ The web page lives in `firmware/web/index.html`. Each build runs
 `firmware/tools/gen_web.py`, which gzips it into
 `firmware/include/web_index.h` (commit both).
 
-Last build (9 Dec 2026, 0.2.0): RAM 19.6 % (64 KB of 320 KB), flash 63.4 %
+Last build (10 Dec 2026, 0.3.0): RAM 19.6 % (64 KB of 320 KB), flash 63.6 %
 (1.25 MB of 1.9 MB OTA slot). 13 unit tests pass.
 
 ## Flashing
@@ -236,7 +236,7 @@ updates `pitch_home_deg`), a `pitch_home_deg` change clearing homed, and status
 Do these with the motors free to turn and nothing on the platter.
 
 1. **Serial.** Open the monitor at 115200. You should see
-   `ScanRig 0.2.0 starting` and the Wi-Fi result. Type `help`.
+   `ScanRig 0.3.0 starting` and the Wi-Fi result. Type `help`.
 2. **Drivers over UART.** With 12 V on, type `drivers`. Both should show
    `"comm": true`, `"configured": true`, version 33 (0x21). If not: check
    12 V, the 1 kΩ resistor, the MS1/MS2 address straps and the RX wire.
