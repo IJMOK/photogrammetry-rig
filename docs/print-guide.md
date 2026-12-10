@@ -144,9 +144,9 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | home_parts | hall_home_pitch, yaw_switch_mount | 40m 26s | about 9 g | [home_parts.gcode.3mf](../cad/out/plates/home_parts.gcode.3mf) |
 | lights | light_foot, light_foot, light_post, light_post, light_plate, light_plate, polariser_sleeve, polariser_sleeve, polariser_bezel, polariser_bezel | 3h 43m 28s | about 118 g | [lights.gcode.3mf](../cad/out/plates/lights.gcode.3mf) |
 | pitch_arms | cradle_arm_r, cradle_arm_l | 3h 36m 29s | about 149 g | [pitch_arms.gcode.3mf](../cad/out/plates/pitch_arms.gcode.3mf) |
-| platter_250 | platter_disc_250 | 3h 40m 7s | about 136 g | [platter_250.gcode.3mf](../cad/out/plates/platter_250.gcode.3mf) |
+| platter_250 | platter_disc_250, platter_inlay_250 | 4h 18m 18s | about 125 g | [platter_250.gcode.3mf](../cad/out/plates/platter_250.gcode.3mf) |
 | polariser_arm | pol_arm_post_uni, pol_arm_bar_uni, pol_ring, pol_retainer | 40m 38s | about 13 g | [polariser_arm.gcode.3mf](../cad/out/plates/polariser_arm.gcode.3mf) |
-| turntable | yaw_housing, yaw_pinion, platter_hub_gear, platter_disc, holder_hex_key | 4h 20m 20s | about 148 g | [turntable.gcode.3mf](../cad/out/plates/turntable.gcode.3mf) |
+| turntable | yaw_housing, yaw_pinion, platter_hub_gear, platter_disc, platter_inlay, socket_boss, holder_hex_key | 4h 46m 2s | about 153 g | [turntable.gcode.3mf](../cad/out/plates/turntable.gcode.3mf) |
 | upright_drive | upright_drive | 3h 14m 33s | about 140 g | [upright_drive.gcode.3mf](../cad/out/plates/upright_drive.gcode.3mf) |
 | upright_idle | upright_idle | 2h 56m 12s | about 123 g | [upright_idle.gcode.3mf](../cad/out/plates/upright_idle.gcode.3mf) |
 

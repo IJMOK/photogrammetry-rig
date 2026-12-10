@@ -37,7 +37,7 @@ Board 660 × 500 mm from 12 mm ply, 5 mm end mill. 6 pockets, 9 through cuts, 2 
 | wall keyhole: tool fits | pass |  |
 | channels leave 6 mm of ply | pass |  |
 | two flip dowels found | pass | y -195, y 435 |
-| nothing overhangs the board (15 mm clear) | pass | rig extent 442 x 603 |
+| nothing overhangs the board (15 mm clear) | pass | rig extent 451 x 603 |
 | board fits the PrintNC (900 x 600) | pass | 500 x 660 mm |
 
 | File | Cut length | Time |
