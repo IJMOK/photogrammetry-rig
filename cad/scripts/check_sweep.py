@@ -33,6 +33,7 @@ moving = {
                                 V(0, 0, tt._disc_z(P) + P.disc_t + P.obj_centre_h - P.obj_len / 2.0)),
 }
 OVERTRAVEL = 95
+FW_PITCH_MAX = 92        # firmware settings.cpp caps pitch_max at 92: contact past it is the hard stop, reported, not failed
 vit = pt.vitamins(P)
 fixed = {
     "upright_drive": pt.upright_drive(P),
@@ -105,12 +106,18 @@ for d in dists:
     res = sweep(moving, fx, angles)
     bad = 0
     print(f"--- cam_dist {d:g}")
+    stop = None
     for a in angles:
         hits = res[a]
-        bad += bool(hits)
+        if a > FW_PITCH_MAX:
+            if hits and stop is None:
+                stop = a
+        else:
+            bad += bool(hits)
         tag = " (overtravel)" if a > P.pitch_max else ""
         print(f"pitch {a:4d}{tag}: " + ("clear" if not hits else "; ".join(f"{m} x {f}: {v:.1f}" for m, f, v in hits)))
-    print(f"cam_dist {d:g}: " + ("sweep clear" if not bad else f"{bad} angles with clashes"))
+    print(f"cam_dist {d:g}: " + ("sweep clear" if not bad else f"{bad} angles with clashes")
+          + (f"; first hard contact at {stop} deg ({stop - FW_PITCH_MAX} past the firmware cap)" if stop else ""))
     if not bad:
         clear_dists.append(d)
     elif d == P.cam_dist:

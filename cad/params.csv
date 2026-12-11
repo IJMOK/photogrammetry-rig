@@ -78,6 +78,7 @@ scale_mm,50,mm,turntable,spacing of the scale crosshairs
 obj_len,120,mm,object,largest object to scan
 obj_w,60,mm,object,object width
 obj_centre_h,70,mm,object,object centre above platter top (pitch axis height)
+up_extra,20,mm,object,uprights this much taller than the tilt sweep needs (11 Dec: lens adjustment below the object centre for other phones / cases; base clearance 4 -> 24)
 hex_af,5.0,mm,object,hex key across flats (IKEA L-key on the wing; measured 5.00; socket 5.2 = hex_af + tol_hole best on coupon)
 platter_d,140,mm,motion,small platter diameter (small objects like the wing)
 platter_max_d,250,mm,motion,large platter diameter: the yoke and base clear this (fills the P1S bed)
@@ -94,7 +95,7 @@ cam_dist,250,mm,camera,carriage position along the rail (preview)
 col_w,24,mm,camera,square column outer size
 col_len,135,mm,camera,column length (135 on 10 Dec: the lens never needs to go more than ~45 above the sleeve bottom stop; 200 gave ~140 of unused travel)
 col_wall,2.4,mm,camera,column wall
-head_z,66,mm,camera,tilt axis above the table/base board (66 = lowest the sleeve goes; with the bare 8a buttons-up the lens is then ~4 above the pitch axis. Was 104 for buttons-down)
+head_z,86,mm,camera,head height above the base board in the preview (86 = 66 lowest sleeve stop + up_extra 20: the bare 8a lens level with the pitch axis; the lowest stop puts it 20 below)
 tilt_deg,0,deg,camera,camera tilt (preview; + looks down)
 ear_d,32,mm,camera,tilt joint ear diameter
 ear_t,8,mm,camera,tilt joint ear thickness

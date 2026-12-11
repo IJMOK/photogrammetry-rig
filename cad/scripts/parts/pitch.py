@@ -85,7 +85,9 @@ def swing_r(P):
 
 
 def base_z(P):
-    return axis_z(P) - swing_r(P) - 4.0
+    """Base board top: 4 mm under the tilt sweep, plus up_extra (taller uprights:
+    room for the lens below the object centre, and for bigger builds)."""
+    return axis_z(P) - swing_r(P) - 4.0 - P.up_extra
 
 
 def _xs(P):
@@ -213,19 +215,6 @@ def cradle_arm_l(P):
 
 
 # ---------------------------------------------------------------- uprights
-def _diamond_cone(r0, r1, h, p, axis, up):
-    """Countersink with a diamond (vertex up) section: 45 deg roof when the axis is horizontal in print."""
-    a, u, sd = B._frame(axis, up)
-    if u is None:
-        return Part.makeCone(r0, r1, h, p, a)
-
-    def ring(r, at):
-        c = V(p) + a * at
-        k = r
-        return Part.makePolygon([c + u * k, c + sd * k, c - u * k, c - sd * k, c + u * k])
-    return Part.makeLoft([ring(r0, 0.0), ring(r1 * 1.2, h)], True, True)
-
-
 def _upright(P, drive):
     az = axis_z(P)
     bz = base_z(P)
@@ -261,9 +250,11 @@ def _upright(P, drive):
     s = s.fuse(wedge.common(outline))
     up = V(1, 0, 0)                                   # print +Z in this (pre-mirror) frame: outer face up, inner face on the bed
     for y in (-hw_b + 10, hw_b - 10):
-        for x in (x1 + 12.0, x1 + foot_l - 10.0):
+        # inner screw clear of the 8 mm foot/plate chamfer (x1..x1+7): seat r 4.75 + 1.25 web
+        for x in (x1 + 13.0, x1 + foot_l - 10.0):
             s = B.cut_checked(s, B.teardrop(4.5, 10, V(x, y, bz - 1), V(0, 0, 1), up), "upright wood screw")
-            s = B.cut_checked(s, _diamond_cone(2.25, 4.75, 2.5, V(x, y, bz + 8.0 - 2.5), V(0, 0, 1), up), "upright countersink", 0.3)
+            # 90 deg countersink, round so the csk head seats all round, teardrop roof (horizontal in print)
+            s = B.cut_checked(s, B.teardrop_cone(2.25, 4.75 + 0.01, 2.51, V(x, y, bz + 8.0 - 2.5), V(0, 0, 1), up), "upright countersink", 0.3)
     # ribs between upright and foot: a 10 mm centre rib and two 6 mm side ribs
     # (clear of the wood screws at y +-35)
     for yc_, t_, h_ in ((0.0, 10.0, 90.0), (-22.0, 6.0, 70.0), (22.0, 6.0, 70.0)):

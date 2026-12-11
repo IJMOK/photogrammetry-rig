@@ -216,6 +216,27 @@ def teardrop(d, h, p=V(0, 0, 0), axis=V(0, 0, 1), up=V(0, 0, 1), flat=1.08):
     return c.fuse(roof).removeSplitter()
 
 
+def _roof_wire(r, c, u, s, flat):
+    k = r * _m.sqrt(0.5)
+    tip = r * _m.sqrt(2.0)
+    top = min(flat * r, tip)
+    w = max(tip - top, 0.0)
+    return Part.makePolygon([c + s * k + u * k, c + s * w + u * top, c - s * w + u * top,
+                             c - s * k + u * k, c + s * k + u * k])
+
+
+def teardrop_cone(r0, r1, h, p=V(0, 0, 0), axis=V(0, 0, 1), up=V(0, 0, 1), flat=1.08):
+    """Countersink: a true cone (r0 at p to r1 at p + h*axis, so a round head
+    seats all round) with a 45 deg teardrop roof toward `up`, for a hole that is
+    horizontal in print. Plain cone when the axis is vertical in print."""
+    a, u, s = _frame(axis, up)
+    c = Part.makeCone(r0, r1, h, V(p), a)
+    if u is None:
+        return c
+    roof = Part.makeLoft([_roof_wire(r0, V(p), u, s, flat), _roof_wire(r1, V(p) + a * h, u, s, flat)], True, True)
+    return c.fuse(roof).removeSplitter()
+
+
 def hex_pocket(af, depth, p=V(0, 0, 0), axis=V(0, 0, 1), up=None, lead=0.6, through=1.0, clear=0.2):
     """Nut pocket: hex across-flats af (+clear) and depth from p (the mouth, on
     the part's surface) along axis into the part, with a `lead` 45 deg lead-in
