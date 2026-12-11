@@ -175,7 +175,7 @@ apply only if yaw homes on the KW11-3Z.
 | Thread-locker, medium | 1 small tube | M8 bolt and nut threads in the pitch stage |
 | Retaining compound (e.g. Loctite 641) | 1 small tube | 608 seats in the hub and uprights |
 | Wood screws 4×20 countersunk | 8 | uprights 8 |
-| Wood screws 4×16 countersunk | 4 | camera rail |
+| Wood screws 3.5×16 pan or countersunk (head ≤ 7 mm) | 4 | camera rail (7.4 counterbores) |
 | Wood screws 4×14 countersunk | 8 | light feet (4 each) |
 | Wood screws 4×12 pan head | 2 | electronics box tabs |
 | Wood screws 3.5×12 countersunk | 14 | cable clips on the base board (2 per clip, 7 clips; they must not go through the 12 mm board) |

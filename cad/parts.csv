@@ -19,7 +19,7 @@ P16,pl_carrier,pitch,1,PETG,M8x35 head captive (output shaft) + 1.6 mm steel was
 P17,pl_carrier_cap,pitch,1,PETG,3x M3x10 self-tapped into the pins,
 P18,pl_ring_a / pl_ring_b,pitch,2,PETG,4x M3x40 through both into the upright; pitch NEMA17: 4x M3x8,48T ring split at the herringbone apex
 P19,KW11-3Z home switch,pitch,1 (option),bought,2x M3x16 into the bracket inserts,choose one per axis: this or P40; arm leg presses the roller at pitch ~88-90
-P20,camera_rail,camera,1,PETG,4x wood screw 4x16 csk,prints on the bed diagonal
+P20,camera_rail,camera,1,PETG,4x wood screw 3.5x16 (head <= 7),prints on the bed diagonal
 P21,camera_carriage,camera,1,PETG,M4x16 + M4 nut in the rail channel; knob; 2x M3x10 to the column,
 P22,camera_column,camera,1,PETG,2x insert,200 mm
 P23,head_block,camera,1,PETG,height lock M4x20 + nut + knob,"Arca clamp body is part of head_block (no tilt joint, no serrations)"

@@ -31,3 +31,4 @@ scans/
 
 # review renders (regenerate: python tools/render_part.py <parts>)
 cad/out/review/*.png
+cad/out/review/holes/

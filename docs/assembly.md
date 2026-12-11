@@ -161,7 +161,7 @@ Order matters: build the gearbox on the upright before the cradle goes in.
    feet and the electronics box drop into a 2 mm locating pocket, so they're
    square and in the right place with no measuring. Stand each part in its
    pocket, drill 3 mm pilots through its screw holes, then fit the wood
-   screws (uprights 4×20, rail 4×16, light feet 4×14, box tabs 4×12 pan head).
+   screws (uprights 4×20, rail 3.5×16, light feet 4×14, box tabs 4×12 pan head).
    The cables lie in the channels in the **top** face, and printed
    `cable_clip`s screw over them: each clip's two feet sit flush in a pair of
    round seats beside the channel, held by 2× 3.5×12 countersunk wood screws

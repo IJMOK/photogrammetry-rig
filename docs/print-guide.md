@@ -92,7 +92,7 @@ features, so it prints the same either way.
 
 ## 3. Camera post
 
-Rail: 4× 4×16 wood screws into the base board (or leave it loose on the table for
+Rail: 4× 3.5×16 wood screws into the base board (or leave it loose on the table for
 yaw-only). Carriage: M4×16 down into an M4 nut slid into the rail channel from
 an end, knob on the head. Column: 2× M3 inserts in its foot, 2× M3×10
 through the carriage boss. Head block: M4 nut in the back pocket + M4×20

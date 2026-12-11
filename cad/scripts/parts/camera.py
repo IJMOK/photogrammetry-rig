@@ -254,10 +254,12 @@ def camera_rail(P):
     top = zt + P.rail_h
     s = s.cut(Part.makeBox(slot_w, P.rail_len + 2, skin + 1, V(-slot_w / 2.0, y0 - 1, top - skin)))
     s = s.cut(Part.makeBox(ch_w, P.rail_len + 2, ch_h, V(-ch_w / 2.0, y0 - 1, top - skin - ch_h)))
-    for y in (y0 + 8.0, y0 + P.rail_len - 8.0):   # 4x16 wood screws into the base board, beside the slot
+    for y in (y0 + 8.0, y0 + P.rail_len - 8.0):   # 3.5x16 wood screws into the base board, beside the slot
         for sx in (-1, 1):
-            s = s.cut(cyl(4.5, P.rail_h + 2, sx * 9.5, y, zt - 1))
-            s = s.cut(cyl(8.4, P.rail_h - 6.0 + 1, sx * 9.5, y, zt + 6.0))   # 8.4: pan/csk heads run 7.5-8.2; walls 1.3 / 1.5
+            s = s.cut(cyl(4.0, P.rail_h + 2, sx * 9.5, y, zt - 1))
+            # 7.4: 3.5 mm pan/csk heads are 6.5-7.0. Walls 1.8 outside / 2.0 to the nut channel
+            # (11 Dec: was 8.4 for 4 mm screws, 1.3 wall, and the r2 top round broke into it)
+            s = s.cut(cyl(7.4, P.rail_h - 6.0 + 1, sx * 9.5, y, zt + 6.0))
     s = s.cut(rail_scale(P))
     return s.removeSplitter()
 
@@ -499,7 +501,7 @@ def _head_zone(P):
 
 
 SOFTEN = {
-    "camera_rail": {"r_foot": 3.0, "r_v": 4.0, "r_top": 2.0, "protect": _rail_keep},
+    "camera_rail": {"r_foot": 3.0, "r_v": 4.0, "r_top": 1.0, "protect": _rail_keep},   # r_top 1 < the 1.8 counterbore wall
     "camera_carriage": {"r_v": 5.0, "r_top": 2.0, "protect": _carriage_keep},
     "camera_column": {"protect": _column_keep},
     "head_block": {"r_v": 4.0, "r_top": 0.0, "c_in": 4.0, "protect": _head_keep, "in_zone": _head_zone},
