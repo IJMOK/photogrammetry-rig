@@ -19,23 +19,33 @@ The gear has the magnet pocket and the fin either way. See
 
 1. **Microswitch only:** fit 2 inserts in `yaw_switch_mount`'s wall plate.
    Hold the plate against the outside of the housing's −X wall and fix it
-   with 2× M3×8 countersunk from inside; the heads sit flush. Do this
+   with 2× M3×10 countersunk from inside; the heads sit flush. Do this
    **before the yaw motor goes in**: the motor covers the screw heads.
 2. **Hall only:** bend the A3144's legs down 90°, close to the body. Lay it
    **face up** (branded face) in the deck pocket, legs down through the slot
    into the housing. Glue the magnet into the pocket under the hub gear
    (polarity: see section 5).
-3. Press the two 608s into the hub gear from below until they stop on the lip.
+3. Press the two 608s into the hub gear from below until they stop on the lip,
+   with a thin smear of retaining compound (e.g. Loctite 641) on the seats.
 4. Fit 3 inserts in the hub flange.
-5. Fit the pinion to the yaw motor's D-shaft: M3 nut in the collar trap, M3×4
-   grub onto the flat. Leave about 1 mm between the pinion and the motor face.
-6. Fix the motor under the deck: 4× M3×10 through the slots, finger tight.
-7. Put the M8×45 bolt head-up through the hub's bearings. Add a washer, then
-   the deck and the axle boss, then a nyloc underneath. Tighten until the hub
-   turns freely with no rock.
-8. Slide the motor along its slots until the gears mesh with a hair of
-   backlash. Tighten the 4 screws, then turn the platter by hand through a
-   full turn: it should be smooth everywhere.
+5. **Motor first.** Fix the yaw motor under the deck with 4× M3×8 button head
+   + M3 washer through the slots. Leave the screws **loose**. The pinion is not
+   on yet.
+6. **Set the mesh with the jig.** Put the M8×45 bolt through the deck (head up,
+   nyloc underneath) **without washers**. Lay `yaw_mesh_jig` on the deck, its
+   large hole over the bolt and its small hole over the motor shaft. This holds
+   the motor exactly the gear centre distance from the axle. Tighten the 4
+   motor screws, then remove the jig (and the bolt, if you need it out to add
+   the washers).
+7. Put 2× 1.6 mm M8 steel washers on the deck over the axle, then the hub on
+   top, with the bolt head-up through the hub's bearings, the washers, the deck
+   and a nyloc underneath. Tighten until the hub turns freely with no rock.
+8. **Pinion.** Slide it onto the motor's D-shaft from above, with the M3 nut in
+   the collar trap (nut **corners up**) and the M3×6 grub onto the flat. The
+   pinion's bottom must sit level with the hub gear's bottom: lay one of the
+   1.6 mm washers on the deck beside it as a feeler. Tighten the grub, then
+   turn the platter by hand through a full turn: it should be smooth
+   everywhere.
 9. **Microswitch only:** M3 nuts into the two traps under the mount's
    platform. Lay the KW11-3Z on the platform, roller towards the axis, and
    fix it with 2× M3×16 down through the switch and the radial slots into the
@@ -43,12 +53,25 @@ The gear has the magnet pocket and the fin either way. See
    roller, then tighten. Turn the gear by hand through a full turn: it should
    click at the lobe and be clear everywhere else. Do this before the disc
    goes on: the disc covers the switch.
-10. Disc: 3× M3×10 through `socket_boss` and the disc into the hub inserts.
+10. Disc: 3× M3×12 through `socket_boss` and the disc into the hub inserts.
 11. Holder: insert + M3×10 thumbscrew; the hex key goes in and the screw
     holds it. Push the plug into the disc socket and twist about 45° until it
     clicks.
 
 For yaw-only scans, the housing stands on the table on its own.
+
+### Holders
+
+The holders all have the same bayonet plug and twist into the disc's socket
+about 45° until they click.
+
+- `holder_clamp` is a **push-in** tweezer clamp, with no tabs. Push a card or
+  leaf straight down between the two prong tips: the prongs spring open and
+  grip it on their pads. Pull it out to release. Its grip band is 52.5-60.5 mm
+  above the plug's bottom, so a card's centre lands near the pitch axis. It
+  must be PETG: PLA would crack.
+- `collet_collar` takes M3×16 + an M3 nut (teardrop hole, nut pocket vertex up)
+  and fits all three collets.
 
 ## 2. Camera post
 
@@ -60,13 +83,11 @@ For yaw-only scans, the housing stands on the table on its own.
    with 2× M3×10.
 4. Head block: M4 nut into the back pocket, M4×20 with a knob through it
    (height lock). Slide it onto the column.
-5. Tilt: M4 nut in the head block ear's outer pocket, M4×25 with a knob from
-   the clamp side through both ears. The teeth lock every 15°. It tilts down
-   only: the column blocks tilting up.
-6. Arca: drop an M4 nut into the clamp's slot from the top, then M4×40 with a
-   knob through the jaw into it. Try the test plate.
+5. Arca: the clamp body is built into `head_block` (there is no tilt joint).
+   Drop an M4 nut into the clamp's slot from the top, then M4×40 with a knob
+   through the jaw into it. Try the test plate.
 
-Height for the full rig: tilt axis about 104 mm above the base board puts
+Height for the full rig: the camera axis about 104 mm above the base board puts
 the Pixel lens level with the object (`head_z`). For yaw-only, use about 76 mm.
 
 ## 3. Cradle and phone
@@ -75,13 +96,18 @@ Cradle v2 (8 Dec): the phone drops in from the top and a printed spring holds it
 
 1. Slide an M4 nut into each end of the spine's channel. Fit the fixed jaw
    (camera end, +X) and the spring jaw's anchor block (USB end), each with an
-   M4×16 and a knob, loosely.
+   M4×14 and a knob, loosely.
 2. Set it once for the phone. Push the phone (back towards the object; the bare
    8a goes buttons edge UP, the cased 8a buttons edge down) into the fixed jaw,
    slide it until the main lens is level with the **lens mark** (the groove on
    both sides of the spine, over the dovetail) and tighten that knob. Slide the
-   spring jaw's anchor in until the jaw touches the phone, then about 3 mm more,
+   spring jaw's anchor in until the jaw touches the phone, then 2 mm more,
    so the zigzag closes a little. Tighten the anchor knob.
+   *Spring preload (wave 3):* the jaw's spring is a printed zigzag of 10
+   upright flexure strips. The design preload is 2 mm (about 4.5 N), and there
+   is 5 mm of travel to the hard stop, where the slits close. So slide the
+   anchor until the jaw just touches the phone, then 2 mm more (not much
+   beyond that), and tighten. Drop-in then leaves 3 mm of spare travel.
 3. Use: pull the thumb tab on the spring jaw outwards, drop the phone into
    both U-channels, and let go.
 4. Landscape only: there is no portrait plate (it put the lens ~60 mm off the
@@ -105,7 +131,7 @@ it there.
    lowest stop leaves the lens ~4 mm above the tilt axis for a lens near the top edge, and it can't go
    lower. Lens edge down, you raise the column instead (up to ~75 mm).
 3. Slide the phone and both jaws until the main lens is over the lens mark, tighten the fixed jaw,
-   then set the spring jaw's anchor about 3 mm past touching, as above.
+   then set the spring jaw's anchor about 2 mm past touching, as above.
 4. Push the phone in from the top: the leaf's flared top guides it; it opens 7 → 12 mm.
 5. Any USB-C cable goes through the tall slot in the spring jaw's end wall.
 6. Measure the phone first (length, width, thickness, the main lens's distance from the top and side
@@ -134,10 +160,17 @@ Order matters: build the gearbox on the upright before the cradle goes in.
    [base-board.md](base-board.md). Each upright, the camera rail, both light
    feet and the electronics box drop into a 2 mm locating pocket, so they're
    square and in the right place with no measuring. Stand each part in its
-   pocket, drill 3 mm pilots through its screw holes, then fit the 4×20 wood
-   screws. The cables run in the underside channels to the box.
+   pocket, drill 3 mm pilots through its screw holes, then fit the wood
+   screws (uprights 4×20, rail 4×16, light feet 4×14, box tabs 4×12 pan head).
+   The cables lie in the channels in the **top** face, and printed
+   `cable_clip`s screw over them: each clip's two feet sit flush in a pair of
+   round seats beside the channel, held by 2× 3.5×12 countersunk wood screws
+   (they stop short of the underside: never through). See
+   [base-board.md](base-board.md).
 2. **Uprights.** Press two 608s into each upright, one from each face; they
-   stop on the middle lip. Fit 4 inserts in the drive upright's outer face
+   stop on the middle lip. Put a 1.6 mm M8 steel washer between the inner
+   races (it is the stop: each 608 then stands 0.1 mm proud). Retaining
+   compound on the seats. Fit 4 inserts in the drive upright's outer face
    (ring bolts) and 2 in the idle upright's switch bracket.
    **Arms:** 2 inserts in each arm's root pad (the face that meets the
    housing). For the pitch hall, glue the magnet into the pocket in
@@ -151,21 +184,27 @@ Order matters: build the gearbox on the upright before the cradle goes in.
    2. Ring half A goes against the upright's outer face, with the carrier
       inside it and the bolt through the bearings. Two M3×40 hold it loosely
       for now.
-   3. Drop an M8 nut into the drive arm's hex pocket. Spin the arm onto the
+   3. Put a 1.6 mm M8 steel washer between the carrier and the bearing's
+      inner race, and a drop of medium thread-locker on the bolt thread. Drop
+      an M8 nut into the drive arm's hex pocket (from above, with the arm
+      lying so the pocket faces up). Spin the arm onto the
       bolt from the inside while you hold the carrier's pins with pliers.
       Tighten it using the arm as a lever. The stack clamps solid: carrier,
       bearing inner races, arm. Its angle doesn't matter yet.
    4. Planets: the three 18T planets go on the pins.
-   5. Sun: M3 nut in its collar trap, M3×4 grub. Push it onto the pitch
-      motor's shaft, flat to the grub, about 0.5 mm off the motor boss.
+   5. Sun: push it onto the pitch motor's shaft, flat to the grub, about
+      0.5 mm off the motor boss, and **tighten the M3×4 grub here on the
+      bench** (there is no nut trap; the grub self-taps a pilot hole). Later,
+      to reach it, turn the sun until the grub faces the 6 mm access hole in
+      ring half B.
    6. Ring half B goes on from the outside, twisting as it meshes with the
       planets' herringbone teeth. Turn it a tooth at a time until it closes
       flat on half A.
    7. Carrier cap: on the pin tips, 3× M3×10 screwed straight into the pins.
    8. Motor onto ring B: 4× M3×8. The sun slides in among the planets.
-      Tighten the grub through the gap between the cap and ring B.
    9. All 4× M3×40 through both ring halves into the upright inserts.
-4. **Idle side.** Drop an M8 nut into the idle arm's pocket. Push an
+4. **Idle side.** Drop an M8 nut into the idle arm's pocket from above (lay
+   the arm so the pocket faces up). Push an
    M8×35 + washer from the outside through the idle upright's bearings, and
    tighten it into the arm while you hold the arm.
 5. **Join.** Stand the turntable between the two uprights (the uprights are
@@ -174,7 +213,9 @@ Order matters: build the gearbox on the upright before the cradle goes in.
    Reach in from the open underside with a short hex key.
 6. **Base.** With the cradle level, screw both uprights to the board
    (4 wood screws each). Check the cradle swings freely by hand from −45° to
-   +90° before powering anything.
+   +90° before powering anything. Stick a 2 mm rubber bumper on the idle arm's
+   leg face where it meets the upright's bracket at +90°: it is a soft stop
+   behind the firmware's 92° limit.
 7. **Home (choose one).**
    - **Microswitch:** screw the KW11-3Z to the idle upright's bracket
      (2× M3×16 into the inserts), roller hanging down. Tilt the cradle to
@@ -222,7 +263,10 @@ Leave `yaw_home` at 0 if yaw has no home sensor.
 ## 6. Lights
 
 Screw the feet down at about ±45° on the camera side, about 220 mm from the
-yaw axis. Post into the foot, with the thumbscrew locking height and pan.
+yaw axis (4× 4×14 wood screws each). Post into the foot, with the thumbscrew
+locking height and pan. The post sits **+15 mm** above the bore floor at
+nominal; the range is −15 to about +8 mm before the thumbscrew reaches the end
+of the tube.
 Plate onto the post's teeth: M4×25 + nut + knob. Light onto the plate:
 1/4"-20 × 3/8" from below. Film frame over the front.
 
@@ -232,16 +276,20 @@ The power panel is on the box's −Y wall (the side away from the camera), in a
 bay in front of the board; the E-stop is in the lid over that bay.
 
 1. **Board:** 4 inserts in the bosses, board copper side down, 4× M3×8.
-   4 inserts in the corner posts for the lid.
+   4 inserts in the corner posts for the lid. The two tabs take 4×12 pan head
+   wood screws into the base board.
 2. **Jack** (`12V`): from outside, flat on the thread at the top; nut inside.
    **Rocker** (`O/I`): snap it in from outside (the wall is thinned to 1.8 mm
    inside for its clips).
 3. **12 V:** jack centre pin (+) → rocker → J1 +12V (top pin); jack sleeve →
    J1 GND. Run the pair along the bay and up the gap left of the board into
    J1's wire entries. Keep the 3 A blade fuse in the PSU lead.
-4. **E-stop** (`STOP`): through the lid from the top, nut on the boss
-   underneath. Its NC contacts → J5 (IO18, GND) with a 2-pin Dupont lead,
-   over the ESP32 under the lid. Pressed (or a broken wire) = stop.
+4. **E-stop** (`STOP`): a 22 mm 2-pole button through the lid from the top
+   (hole 22.5, with a small notch toward +Y to stop it turning), nut on the
+   boss underneath. Wiring summary: pole 1 (NC) breaks the +12 V lead between
+   the fuse and J1; pole 2 (NC) goes to J5 (IO18, GND) with a 2-pin Dupont
+   lead, over the ESP32 under the lid. Pressed (or a broken wire) = stop. Full
+   detail in [wiring.md](wiring.md).
 5. Motor leads out through the left slot, USB on the right, sensor leads
    through the top-edge slot. Lid on with 4× M3×8.
 

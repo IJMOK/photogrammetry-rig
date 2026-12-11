@@ -21,7 +21,7 @@ project, cut with V-bits.
 | Mini560 5 V buck | 1 | tree project (2 spare) |
 | 608 bearings | **6** | *check the count* |
 | M3 heat-set inserts | ~41 | tree project: 800 twill-knurled M2 + M3 (fit for a 4.0 hole, checked on the coupon) |
-| M3 / M4 screws, nuts, nylocs, washers | ~45 M3, 6 M4 | tree project stock: *check you have 8/10/12/16/20 mm M3 and 4× M3×40* |
+| M3 / M4 screws, nuts, nylocs, washers | ~45 M3, 7 M4 | tree project stock: *check you have 6/8/10/12/16/20 mm M3, 4× M3×40 and a few M3 washers* |
 | 10 kΩ and 1 kΩ resistors | 3 + 2 | tree project (10 k) + Rob's 1 k (7 Dec) |
 | 0.1 µF ceramic | 2 | tree project (20): decoupling at each driver's VIO |
 | 5.08 mm 2-way screw terminals (KF2EDG) | 4 | tree project: 12 V in + 2 per motor, or use JST-XH |
@@ -59,7 +59,7 @@ packs above cover any mix (10 switches, 10 halls, a pack of magnets).
 | Axis | Microswitch option | Hall option |
 |---|---|---|
 | Pitch (J4) | KW11-3Z on the idle upright, 2× M3×16 into its inserts | `hall_home_pitch` carrier in the same place (2× M3×16) + A3144 + magnet in `cradle_arm_l`'s leg |
-| Yaw (J7) | `yaw_switch_mount` (2 inserts, 2× M3×8 countersunk) + KW11-3Z on 2× M3×16 + 2× M3 nut | A3144 in the housing deck + magnet in the hub gear's underside |
+| Yaw (J7) | `yaw_switch_mount` (2 inserts, 2× M3×10 countersunk) + KW11-3Z on 2× M3×16 + 2× M3 nut | A3144 in the housing deck + magnet in the hub gear's underside |
 
 The gear's fin and both magnet pockets are always printed, so you can change
 your mind later without a reprint (apart from the two small printed parts).
@@ -142,30 +142,46 @@ textured platter. Grams per part come from Bambu Studio once the CAD exists.
   - 37 mm CPL: a linear film disc in a printed rotating holder over the Pixel lens does the same cross-polarisation;
   - spring assortment: printed PETG flexures in the spring clamp and the generic cradle.
 
-## Hardware count from the CAD (9 Dec 2026)
+## Hardware count from the CAD (11 Dec 2026)
 
-Recounted from [`cad/parts.csv`](../cad/parts.csv) after the 9 Dec changes:
-the arm inserts moved from the housing into the arms, the home sensor options
-were added, and the stale disc and polariser-arm screws were corrected (the
-disc screws are M3×10 through `socket_boss`; cradle v2 has no screwed
-polariser arm). **Check these against stock**, especially the M4 bolts and
-the M8 lengths. "Yaw switch" lines apply only if yaw homes on the KW11-3Z.
+Recounted from [`cad/parts.csv`](../cad/parts.csv) after the 9 Dec changes and
+the wave 3 part fixes (10-11 Dec): the arm inserts moved from the housing into
+the arms, the home sensor options were added, the camera tilt joint was dropped
+(the Arca clamp is part of `head_block`), and screw lengths changed on
+several parts. **Check these
+against stock**, especially the M4 bolts and the M8 lengths. "Yaw switch" lines
+apply only if yaw homes on the KW11-3Z.
 
 | Item | Qty | Where |
 |---|---|---|
 | M3 heat-set inserts | 18 (+2 yaw switch, +8 electronics box) | cradle arms 4 (2 each), hub 3, hex holder 1, column 2, drive upright 4, idle upright 2, light feet 2; yaw switch mount 2 |
-| M3×4 grub + M3 nut | 2 + 2 | yaw pinion, sun gear |
+| M3×6 grub + M3 nut | 1 + 1 | yaw pinion (nut slot, corners up) |
+| M3×4 grub | 1 | pitch sun gear (self-tapped into a pilot; no nut trap now) |
 | M3×8 socket cap | 4 (+8 box) | pitch motor 4 |
-| M3×8 countersunk | 2 (yaw switch) | `yaw_switch_mount` through the housing's −X wall |
-| M3×10 | 15 | yaw motor 4, disc 3, hex thumbscrew 1, column 2, carrier cap 3 (self-tapped), light thumbscrews 2 |
+| M3×8 button head + M3 washer | 4 + 4 | yaw motor, through the deck slots |
+| M3×10 countersunk | 2 (yaw switch) | `yaw_switch_mount` through the housing's −X wall (about 2 mm longer than before: the wall pad is thicker, see `docs/review/turntable.md`) |
+| M3×10 | 8 | hex thumbscrew 1, column 2, carrier cap 3 (self-tapped), light thumbscrews 2 |
+| M3×12 | 3 | platter disc, through `socket_boss` into the hub inserts (was M3×10) |
 | M3×14 | 4 | housing to the cradle arms (from inside the housing; ~5.6 mm into the insert, M3×16 would bottom out) |
 | M3×16 + M3 nut | 3 + 1 (+2 + 2 yaw switch) | collet collar 1 (+ nut), pitch home 2 (KW11-3Z or `hall_home_pitch`); yaw KW11-3Z 2 + 2 nuts |
 | Home sensing, per axis | 1 KW11-3Z, or 1 A3144 + 1 magnet 6×3 | pitch and yaw; see "Home sensors" above |
 | M3×40 | 4 | gearbox ring halves into the drive upright |
-| **M4 socket cap + nut** | **8 + 8** | ×16: carriage lock, 2 cradle jaws; ×20: head height lock; ×25: head tilt, 2 light tilts; ×40: Arca jaw |
-| M8 bolts | 1× M8×45, 2× M8×35 | yaw axle; two pitch pivots (35–40 fine) |
-| M8 nuts / washers | 1 nyloc + 2 plain / ~6 | the pivot nuts sit captive in the cradle arms |
+| **M4 socket cap + nut** | **7 + 7** | ×14: 2 cradle jaws; ×16: carriage lock; ×20: head height lock; ×25: 2 light tilts; ×40: Arca jaw |
+| Knobs (`knob_m4`) | 7 | carriage, height lock, Arca jaw, 2 cradle, 2 lights (the tilt joint is gone) |
+| M8 socket-cap screw | 1× M8×45 | yaw hub axle, head up in the hub |
+| M8 bolts | 2× M8×35 | two pitch pivots (35–40 fine) |
+| M8 nuts | 1 nyloc + 2 plain | nyloc under the yaw axle; the pivot nuts sit captive in the cradle arms (the arm nut drops in from above) |
+| M8 washers, steel, 1.6 mm thick, OD 14 max | 3 (pitch) + 2 (yaw stack) | pitch: one between the inner races in each upright, one under the carrier; yaw: 2 in the stack under the hub (`yaw_gap` 3.2). Allow a few spare |
+| Thread-locker, medium | 1 small tube | M8 bolt and nut threads in the pitch stage |
+| Retaining compound (e.g. Loctite 641) | 1 small tube | 608 seats in the hub and uprights |
+| Wood screws 4×20 countersunk | 8 | uprights 8 |
+| Wood screws 4×16 countersunk | 4 | camera rail |
+| Wood screws 4×14 countersunk | 8 | light feet (4 each) |
+| Wood screws 4×12 pan head | 2 | electronics box tabs |
+| Wood screws 3.5×12 countersunk | 14 | cable clips on the base board (2 per clip, 7 clips; they must not go through the 12 mm board) |
+| Stick-on rubber bumper, 2 mm thick | 1 | on the pitch arm's leg face: soft stop behind the firmware's 92° limit |
+| Polariser film, 84×70 mm | 2 | one piece per light (sleeve and bezel) |
+| Polariser film disc, 22 mm | 1 | cradle CPL (`pol_ring`) |
 | 608 bearings | 6 | hub 2, uprights 2 each |
-| Wood screws 4×20 countersunk | 20 | uprights 8, light feet 8, camera rail 4 |
 | 1/4"-20 × 3/8" socket cap | 2 | light plates into the VL49 feet (ordered) |
-| Base board | 1 | any ~450 × 550 ply/MDF offcut, 12 mm or thicker |
+| Base board | 1 | any ~450 × 550 ply/MDF offcut, 12 mm or thicker (the routed board is 660 × 500, see [base-board.md](base-board.md)) |

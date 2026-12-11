@@ -13,6 +13,17 @@ arms now print **lying on their flat side**, C-channel open upwards (they used
 to stand on their bottom). Two new small parts aren't on a plate yet:
 `hall_home_pitch` and `yaw_switch_mount` (see "Home sensor parts" below).
 
+**10-11 Dec wave 3 CAD fixes: re-slice again.** Print orientations changed for
+`upright_drive`, `upright_idle`, `cradle_spine`, `pol_ring`, `pol_retainer`,
+`yaw_switch_mount`, `polariser_bezel`, `pol_arm_bar_uni`, `pol_arm_post_uni`,
+`pol_clip` and every cradle jaw: see "Print orientations" below. The camera
+tilt joint is gone (the Arca clamp is part of `head_block`, so there is no
+`arca_clamp`), and the `cable_clip` and `yaw_mesh_jig` parts are new. The
+`camera_post`, `cradle`, `cradle_spine`, `cradle_uni`, `polariser_arm`,
+`turntable`, `home_parts`, `lights`, `pitch_arms`, `upright_drive` and
+`upright_idle` plates, and the times and weights in the sliced table at the
+bottom, are out of date.
+
 ## Print order
 
 | # | Plate | Why now | Needs first |
@@ -65,45 +76,45 @@ Claude (sets `bay_detent`: 0.4 / 0.5 / 0.6).
 
 ## 2. Turntable (yaw)
 
-Hardware: NEMA17 + 4× M3×10 through the deck slots, M8×45 bolt head-up + 2
-washers + nyloc, 2× 608 pressed into the hub from below, 3× M3 inserts in the
-hub flange + 3× M3×10 socket caps through `socket_boss` and the platter, M3×4 grub + M3 nut in
-the pinion collar, 1× M3 insert + M3 thumbscrew in the hex-key holder. The
+Hardware: NEMA17 + 4× M3×8 button head + M3 washers through the deck slots
+(set with `yaw_mesh_jig`), M8×45 socket-cap screw head-up + 2× 1.6 mm washers +
+nyloc, 2× 608 pressed into the hub from below (retaining compound), 3× M3
+inserts in the hub flange + 3× M3×12 socket caps through `socket_boss` and the
+platter, M3×6 grub + M3 nut in the pinion collar, 1× M3 insert + M3 thumbscrew in the hex-key holder. The
 housing's side bosses take no inserts now: the cradle arms carry them, and
 4× M3×14 go in from inside the housing.
 
 Yaw home, choose one: an A3144 face up in the deck pocket + a 6×3 mm magnet in
 the pocket under the hub gear (r 30, 300°); or `yaw_switch_mount` (2 inserts,
-2× M3×8 countersunk through the −X wall) with a KW11-3Z on 2× M3×16 + nuts,
+2× M3×10 countersunk through the −X wall) with a KW11-3Z on 2× M3×16 + nuts,
 pressed by the fin's ramped lobe on the gear (245°). The gear has both
 features, so it prints the same either way.
 
 ## 3. Camera post
 
-Rail: 4× wood screws into the base board (or leave it loose on the table for
+Rail: 4× 4×16 wood screws into the base board (or leave it loose on the table for
 yaw-only). Carriage: M4×16 down into an M4 nut slid into the rail channel from
 an end, knob on the head. Column: 2× M3 inserts in its foot, 2× M3×10
 through the carriage boss. Head block: M4 nut in the back pocket + M4×20
-with knob (height lock); M4×25 + nut + knob through the serrated ears
-(tilt, 15° steps; it tilts down only, the column blocks tilting up). Arca
-jaw: M4 nut dropped into the slot from the top, M4×40 from the jaw side with
-a knob. Knobs: push the bolt head into the pocket (the hex pin drives the
-socket); a drop of glue if loose.
+with knob (height lock). The Arca clamp is built into the head block (there is
+no tilt joint now). Arca jaw: M4 nut dropped into the slot from the top, M4×40
+from the jaw side with a knob. Knobs: push the bolt head into the pocket (the
+hex pin drives the socket); a drop of glue if loose.
 
 ## 4. Cradle
 
-The jaws slide on the spine: one M4×16 + nut (in the spine channel) + knob
+The jaws slide on the spine: one M4×14 + nut (in the spine channel) + knob
 each. The phone goes in buttons edge **down**: it rests on small ledges in
 the jaws and floats 1.5 mm above the spine, so nothing presses the buttons.
-Cut a 30 mm disc of polariser film, drop it into the ring and press the
-retainer in. The arm fixes to the camera-end jaw with 2× M3×8 (inserts), with
-±8 mm of slot to line the ring up with the lens.
+Cut a 22 mm disc of polariser film, drop it into the ring and press the
+retainer in. The clip hooks over the phone's top edge and slides along to
+line the ring up with the lens.
 
 ## 5. Lights
 
-Feet: 4 wood screws each, insert + M3 thumbscrew to lock the post (height and
+Feet: 4× 4×14 wood screws each, insert + M3 thumbscrew to lock the post (height and
 pan). Tilt: M4×25 + nut + knob. The light screws onto the plate with a
-1/4"-20 × 3/8" socket cap from below. Cut film to about 76 × 62 mm, lay it in
+1/4"-20 × 3/8" socket cap from below. Cut film to 84 × 70 mm, lay it in
 the sleeve and press the bezel's pins in.
 
 ## 6. Pitch stage
@@ -118,10 +129,40 @@ in the root pad. Both legs have a 6×3 magnet pocket; only `cradle_arm_l`'s
 | Part | For | Print | Hardware |
 |---|---|---|---|
 | `hall_home_pitch` | A3144 pitch home in place of the KW11-3Z | as modelled: the 0.4 mm sensor skin on the bed, shaft open upwards | A3144, 2× M3×16 into the idle upright's inserts |
-| `yaw_switch_mount` | KW11-3Z yaw home | wall face down, platform standing up | 2 inserts, 2× M3×8 countersunk, 2× M3×16 + 2× M3 nut for the switch |
+| `yaw_switch_mount` | KW11-3Z yaw home | upside down: switch seat on the bed, plate standing up | 2 inserts, 2× M3×10 countersunk, 2× M3×16 + 2× M3 nut for the switch |
 
 Both are small PETG parts: add them to the `upright_idle` and `turntable`
 plates when those are re-sliced.
+
+## Other new parts (not on a plate yet)
+
+| Part | Print | Qty | Hardware |
+|---|---|---|---|
+| `cable_clip` | top face down (feet up), no supports; `(1, 0, 0, 180)` | 7 (plus a spare) | 2× 3.5×12 countersunk wood screws each |
+| `yaw_mesh_jig` | flat, any face down; 14 × 71.5 × 3 mm | 1 | none. Workshop jig for setting the yaw motor, not part of the finished rig |
+
+## Print orientations (wave 3)
+
+Each is the part's `PARTS` entry in `cad/scripts/parts/*.py` (orientation text,
+then the print rotation about an axis, in degrees). The STLs are already
+rotated, so this is for checking the slicer.
+
+| Part | Orientation | Rotation |
+|---|---|---|
+| `upright_drive` | on its inner face (608 seat down) | `(0, 1, 0, -90)` |
+| `upright_idle` | on its inner face (608 seat down) | `(0, 1, 0, 90)` |
+| `cradle_arm_r`, `cradle_arm_l` | lying on the flat side, C-channel open upwards | `(1, 0, 0, -90)` |
+| `cradle_spine` | top face (jaw seat) down, dovetail up | `(1, 0, 0, 180)` |
+| `cradle_jaw`, `cradle_jaw_spring` (and `_cased`, `_uni`) | on the side, front (+Y) face down: base, wall and front lip on the bed; the spring's flexure strips are upright walls, bending in their layers | `(1, 0, 0, -90)` |
+| `pol_clip` (and `_cased`) | on its +X end (the end stop on the bed): the C profile in the layers | `(0, 1, 0, 90)` |
+| `pol_ring` | flange down | `(1, 0, 0, 90)` |
+| `pol_retainer` | flange down | `(1, 0, 0, -90)` |
+| `pol_arm_post_uni` | flat: the upright's back face on the bed, foot on top; holes and slots vertical | `(1, 0, 0, 90)` |
+| `pol_arm_bar_uni` | back face down, front (scale) up | `(1, 0, 0, -90)` |
+| `yaw_switch_mount` | upside down: switch seat on the bed, plate standing up | `(1, 0, 0, 180)` |
+| `polariser_bezel` | flat, pins up | `(1, 0, 0, -90)` |
+| `head_block` | sleeve upright as modelled (Arca seat up, 45° wedge under the clamp body, no supports) | none |
+| `arca_jaw` | upside down (tongue up) | `(1, 0, 0, 180)` |
 
 <!-- sliced -->
 
@@ -132,7 +173,7 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | Plate | Parts | Time | PETG | File |
 |---|---|---|---|---|
 | bayonet_v2 | coupon_bay_test, coupon_bay_plug | 51m 39s | about 25 g | [bayonet_v2.gcode.3mf](../cad/out/plates/bayonet_v2.gcode.3mf) |
-| camera_post | camera_carriage, camera_column, head_block, arca_clamp, arca_jaw, knob_m4, knob_m4, knob_m4, knob_m4 | 3h 30m 5s | about 121 g | [camera_post.gcode.3mf](../cad/out/plates/camera_post.gcode.3mf) |
+| camera_post | camera_carriage, camera_column, head_block, arca_jaw, knob_m4, knob_m4, knob_m4 | 3h 30m 5s | about 121 g | [camera_post.gcode.3mf](../cad/out/plates/camera_post.gcode.3mf) |
 | camera_rail | camera_rail | 1h 58m 36s | about 75 g | [camera_rail.gcode.3mf](../cad/out/plates/camera_rail.gcode.3mf) |
 | coupon | coupon_bay_plug, coupon_gear15, coupon_gear20, coupon_plate | 1h 42m 5s | about 45 g | [coupon.gcode.3mf](../cad/out/plates/coupon.gcode.3mf) |
 | cradle | cradle_jaw, cradle_jaw_spring, pol_clip, pol_ring, pol_retainer | 1h 12m 34s | about 22 g | [cradle.gcode.3mf](../cad/out/plates/cradle.gcode.3mf) |
