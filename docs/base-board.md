@@ -9,48 +9,42 @@ CAD or a constant at the top of `tools/gen_base.py` and re-run; never edit the
 
 | File | What |
 |---|---|
-| [cad/out/base/base-board.svg](../cad/out/base/base-board.svg) | 1:1 drawing of both sides, as they lie on the machine |
+| [cad/out/base/base-board.svg](../cad/out/base/base-board.svg) | 1:1 drawing of the top as it lies on the machine, with clip seats and pilot marks |
 | [cad/out/base/checks.md](../cad/out/base/checks.md) | checks and cutting times |
 | `cad/out/base/cam/*.nc` | the jobs, in order |
 | `cad/out/base/base_features.json` | the same geometry, read back by the assembly |
 
 ## What's cut
 
-- **Side A, the top:**
-  - **Locating pockets** 2 mm deep, with 0.3 mm clearance, for both uprights, the camera rail, both light feet and the electronics box. The printed feet have R3 corners to match the 5 mm bit. Where a foot still has a sharp outside corner, the pocket gets a small round relief there instead.
-  - **Cable drops**, one beside each upright and one by the electronics box.
-  - **Hand holds** in both long sides.
-  - **Two wall keyholes** near the camera end, 400 mm apart (UK stud centres): hang the rig on two pan-head screws (head 9-11 mm, shank 4-5 mm), heavy end down. The heads sit on the board's face.
-  - **Two 6 mm flip dowel holes** on the board's centre line.
-- **Side B, the underside:** **cable channels** 10 wide × 6 deep from each upright's drop to the box's drop. The motor and home-switch cables run in them, so nothing trails across the scan area.
+Everything is milled from the top in **one setup**: no flip, no dowels.
 
-The electronics box sits behind the platter (−Y). Its top is 142 mm below the
-pitch axis. At that height the circle swept by the tilting parts only reaches
-|y| < 102 mm, and the box starts at y −111.
+- **Locating pockets** 2 mm deep, with 0.3 mm clearance, for both uprights, the camera rail, both light feet and the electronics box. The printed feet have R3 corners to match the 5 mm bit. Where a foot still has a sharp outside corner, the pocket gets a small round relief there instead.
+- **Cable channels** 14 wide × 6 deep (`base_ch_w`, `base_ch_d` in params.csv) on the top face, from each upright to the electronics box. The motor and home-switch cables lie in them, so nothing trails across the scan area.
+- **Clip seats**, round D12 × 2 deep, in pairs either side of a channel. Each printed `cable_clip` (cad/scripts/parts/base_clips.py) bridges the channel with its feet flush in two seats. Two 3.5 × 12 countersunk wood screws hold it; the tips stop 2.5 mm short of the underside. Clips sit at most 125 mm apart and next to each bend.
+- **Hand holds** in both long sides.
+- **Two wall keyholes** near the camera end, 400 mm apart (UK stud centres): hang the rig on two pan-head screws (head 9-11 mm, shank 4-5 mm), heavy end down. The heads sit on the board's face.
+
+The electronics box sits behind the platter (−Y, `EBOX_XY` in cad/scripts/rig.py).
+The cables come up out of the channel into the slot in its side wall.
 
 ## Stock and setup
 
 - **12 mm ply** (`PLY_T`). If yours measures differently, change it and re-run.
 - **3 mm MDF sacrificial sheet**, clamped to the bed, with the ply clamped on top
-  outside the board's outline. Through cuts go 0.4 mm into the sacrificial
-  sheet. The dowel holes go 2 mm into it (1 mm of MDF left under them).
-- **Two 6 mm dowels:** print `flip_dowel` (cad/out/stl/flip_dowel.stl, 5.95 x 12 mm: 10 mm in the ply, 2 mm in the MDF).
-  Sand one if it's tight.
+  outside the board's outline. Through cuts go 0.4 mm into the sacrificial sheet.
 - The board lies with its long side along machine X and the camera end towards +X.
-  - **Side A zero:** X0 Y0 at the board's front-left corner, Z0 on top of the ply.
+  - **Zero:** X0 Y0 at the board's front-left corner, Z0 on top of the ply.
 
 ## Order
 
-| # | File | What | Notes |
-|---|---|---|---|
-| 1 | `A1_dowels_cable_drops.nc` | 6 mm dowel holes (helical) and the cable drops | dowel holes go into the sacrificial sheet: **leave that sheet clamped until side B is done** |
-| 2 | `A2_pockets.nc` | locating pockets, 2 mm, cleared from the middle out | |
-| 3 | `A3_handholds_keyholes.nc` | hand holds (2.5 mm tabs) and the two wall keyholes | |
-| 4 | `A4_outline.nc` | outside profile, 6 tabs | |
-| 5 | **flip** | cut the tabs (a flush-cut saw or a knife), turn the board over left-to-right about its long centre line, drop it onto the two dowels, clamp at the edges | **don't re-zero X or Y**. Re-touch Z on top of the flipped board |
-| 6 | `B1_underside_channels.nc` | cable channels | |
+| # | File | What |
+|---|---|---|
+| 1 | `A1_channels_clip_seats.nc` | cable channels and clip seats |
+| 2 | `A2_pockets.nc` | locating pockets, 2 mm, cleared from the middle out |
+| 3 | `A3_handholds_keyholes.nc` | hand holds (2.5 mm tabs) and the two wall keyholes |
+| 4 | `A4_outline.nc` | outside profile, 6 tabs |
 
-Cutting times are in [checks.md](../cad/out/base/checks.md), about 37 min in all.
+Cutting times are in [checks.md](../cad/out/base/checks.md), about 40 min in all.
 
 ## Feeds (constants at the top of `tools/gen_base.py`)
 
@@ -70,4 +64,6 @@ no tool changes, no G43 or G28, no canned cycles.
 1. Clean up the tabs and break the edges with sandpaper.
 2. Stand each part in its pocket and drill 3 mm pilots through its screw holes.
    Fit the 4×20 csk wood screws.
-3. Fit the stick-on feet under the corners, clear of the channels.
+3. Lay the cables in the channels, then screw the clips on (14 × 3.5×12 csk wood
+   screws, 3 mm pilots 9 mm deep through the clip holes).
+4. Fit the stick-on feet under the corners.

@@ -17,7 +17,7 @@ V = App.Vector
 # electronics box: on the base behind the platter (-Y), long side along X. Its top is
 # 142 mm below the pitch axis, where the 175.3 mm swing circle reaches only |y| < 102,
 # so y -111..-189 stays clear of everything that tilts (python tools/cad.py sweep)
-EBOX_XY = (64.0, -150.0)      # tray x -24..122 in its frame: x >= 40, clear of the yaw housing (x +-28) as it swings
+EBOX_XY = (64.0, -164.0)      # (-150 -> -164, 11 Dec: room for cable clips beside the drive foot; gen_base hugs the channel to the foot) tray x -24..122 in its frame: x >= 40, clear of the yaw housing (x +-28) as it swings
 EBOX_ROT = 0.0
 
 # which modules' parts tilt with the platter (rotate about the pitch axis)

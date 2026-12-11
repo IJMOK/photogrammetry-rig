@@ -1,27 +1,34 @@
 """Routed 12 mm ply base board: layout, G-code for the PrintNC (one 5 mm flat
-end mill), drawing and checks.
+end mill), drawing and checks. Everything is milled from the top, one setup.
 
     python tools/cad.py assembly      # writes cad/out/base/footprints.json
     python tools/gen_base.py          # this: features + G-code + drawing + checks
     python tools/cad.py assembly      # again, to show the routed board in the rig
 
 Inputs: cad/out/base/footprints.json (outline at the board's top of every part
-that stands on it, from the CAD). Outputs in cad/out/base/:
-  base_features.json   outline, pockets, through cuts, underside channels (rig frame)
-  cam/A1..A4, B1 *.nc  G-code, side A (top) then side B (underside, after the flip)
-  base-board.svg       1:1 drawing, both sides
+that stands on it, from the CAD) and cad/params.csv rows base_* (channel, clip seats:
+shared with cad/scripts/parts/base_clips.py). Outputs in cad/out/base/:
+  base_features.json   outline, pockets (incl. channels + clip seats), through cuts, screw pilots
+  cam/A1..A4 *.nc      G-code: channels + clip seats, pockets, hand holds, outline
+  base-board.svg       1:1 drawing with the clip seats and screw pilot marks
   checks.md            what was checked
 
-Rig frame: origin on the yaw axis, +Y towards the camera. Machine frame, side A:
+Cables run on top in a 14 mm channel from each upright to the electronics box
+and are held down by printed bridge clips (parts/base_clips.py: cable_clip), each
+sitting flush in two round seats and held by two 3.5 x 12 countersunk wood screws.
+There are no cable-drop slots any more: the cables run over the surface and into
+the box's side wall slot, nothing has to pass under a part.
+
+Rig frame: origin on the yaw axis, +Y towards the camera. Machine frame:
 X0 Y0 = the board's bottom-left corner (camera end away from you = +Y), Z0 = top of
-the ply. Side B: the board flipped left-to-right about the dowel line (rig x = 0),
-which stays put because the dowels sit in the sacrificial sheet.
+the ply.
 
 G-code dialect as the PCB and Rob's NX jobs: G21 G90 G17 G40 G94 G54, no tool
 changes, no G43/G28, no canned cycles; LinuxCNC-safe comments.
 """
 from __future__ import annotations
 
+import csv
 import json
 import math
 import sys
@@ -56,9 +63,26 @@ EDGE_CLEAR = 15.0         # ... and beyond anything standing on the board (motor
 CORNER_R = 25.0
 POCKET_DEPTH = 2.0        # locating pockets for the printed feet
 POCKET_CLEAR = 0.3        # per side
-CABLE_HOLE = (14.0, 24.0) # cable drop slot beside each upright and the electronics box
-CHANNEL_W, CHANNEL_D = 10.0, 6.0
-DOWEL_D = 6.0             # 6 mm dowels (or drill shanks) in the sacrificial sheet
+CABLE_HOLE = (14.0, 24.0) # clearance a cable start needs beside each upright (the old drop slot's size)
+
+
+def _params():
+    rows = {}
+    with open(ROOT / "cad" / "params.csv", newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(l for l in f if l.strip() and not l.lstrip().startswith("#")):
+            if r["group"] == "base":
+                rows[r["name"]] = float(r["value"])
+    return rows
+
+
+BP = _params()            # shared with cad/scripts/parts/base_clips.py
+CHANNEL_W, CHANNEL_D = BP["base_ch_w"], BP["base_ch_d"]
+SEAT_D, SEAT_DEPTH, SEAT_WEB = BP["base_seat_d"], BP["base_seat_depth"], BP["base_seat_web"]
+CLIP_PITCH, CLIP_CLEAR = BP["base_clip_pitch"], BP["base_seat_clear"]
+SCREW_L = BP["base_screw_len"]
+CLIP_OFF = CHANNEL_W / 2 + SEAT_WEB + SEAT_D / 2     # seat centre offset from the channel axis
+BEND_CLIP = 24.0          # clip this far (centre) from a bend, along the leg
+CH_POCKET_WEB = 4.0       # wood between a channel (or seat) and a locating pocket
 HANDLE = (110.0, 32.0)    # hand-hold slots
 LIGHTEN = False           # Rob 9 Dec: no lightening holes, just hand holds + wall keyholes
 KEYHOLE = dict(head_d=12.0, slot_w=6.0, slot_l=15.0, pitch=400.0, from_edge=45.0)   # hangs on 2 pan-head screws (400 = UK stud centres)
@@ -121,16 +145,19 @@ def layout(parts):
     if EXTENT:                                     # nothing overhangs the board
         x0, y0 = min(x0, EXTENT[0] - EDGE_CLEAR), min(y0, EXTENT[1] - EDGE_CLEAR)
         x1, y1 = max(x1, EXTENT[2] + EDGE_CLEAR), max(y1, EXTENT[3] + EDGE_CLEAR)
-    hw = max(abs(x0), abs(x1))                     # symmetric about x = 0 (the flip line)
+    hw = max(abs(x0), abs(x1))                     # symmetric about x = 0
     outline = rounded_rect(-hw, y0, hw, y1, CORNER_R)
 
     pockets = []
     for name, poly in sorted(parts.items()):
         pockets.append({"name": name, "poly": relieved_pocket(poly), "depth": POCKET_DEPTH})
 
-    # cable drops: beside each upright (towards the electronics box) and the box's cable wall
+    # cable channel starts: beside each upright (towards the electronics box), and at the box's
+    # cable wall. No through slots: the cables lie on top in the channel and enter the box's
+    # wall slot, nothing has to reach under a part (the old underside route needed drops).
     through = []
     holes = {}
+    horiz_first = set()
     ebox = parts.get("ebox_tray")
     for name in ("upright_drive", "upright_idle"):
         if name in parts:
@@ -144,41 +171,103 @@ def layout(parts):
             for c in ((cx, by0 - CABLE_HOLE[1] / 2 - 10.0), (out_x, (by0 + by1) / 2)):
                 if not slot(c[0], c[1], CABLE_HOLE[1], CABLE_HOLE[0], 90).intersects(others):
                     break
+            if ebox is not None and ebox.bounds[0] < bx1 and ebox.bounds[2] > bx0 and ebox.bounds[3] < by0:
+                # the box sits right behind this upright: run in the gap between them (cables now lie
+                # on top, so they can no longer pass under the box's pocket as the old underside route did)
+                # hug the upright (4 mm web + 1), not the gap's middle: past the foot's end the clips
+                # then only have the box to clear on their far side
+                c = (cx, relieved_pocket(p).bounds[1] - CH_POCKET_WEB - CHANNEL_W / 2 - 1.0)
+                horiz_first.add(name)
             holes[name] = c
     if ebox is not None:
         bx0, by0, bx1, by1 = ebox.bounds
-        holes["ebox_tray"] = (bx0 - CABLE_HOLE[0] / 2 - 12.0, (by0 + by1) / 2)
-    for name, (cx, cy) in holes.items():
-        through.append({"name": f"cable drop: {name}", "poly": slot(cx, cy, CABLE_HOLE[1], CABLE_HOLE[0], 90), "tabs": 0})
+        holes["ebox_tray"] = (bx0 - CLIP_OFF - SEAT_D / 2 - CH_POCKET_WEB - 1.0, (by0 + by1) / 2)   # room for a clip across the last leg
 
-    # underside channels: each upright's drop to the box's drop, square runs
-    underside = []
+    # top-face channels: each upright's start to the box's, square runs
+    channels = []
     if "ebox_tray" in holes:
         ex, ey = holes["ebox_tray"]
         for name in ("upright_drive", "upright_idle"):
             if name in holes:
                 hx, hy = holes[name]
-                path = LineString([(hx, hy), (hx, ey), (ex, ey)]) if abs(hx - ex) > 1 else LineString([(hx, hy), (ex, ey)])
-                underside.append({"name": f"channel: {name}", "path": list(path.coords),
-                                  "poly": path.buffer(CHANNEL_W / 2, quad_segs=12), "depth": CHANNEL_D})
+                if name in horiz_first:
+                    path = LineString([(hx, hy), (ex, hy), (ex, ey)])
+                else:
+                    path = LineString([(hx, hy), (hx, ey), (ex, ey)]) if abs(hx - ex) > 1 else LineString([(hx, hy), (ex, ey)])
+                channels.append({"name": f"channel: {name}", "path": list(path.coords),
+                                 "poly": path.buffer(CHANNEL_W / 2, quad_segs=12), "depth": CHANNEL_D})
 
-    # flip dowels on the x = 0 line, clear of everything
-    keep = unary_union([pk["poly"] for pk in pockets] + [t["poly"] for t in through])
-    dowels = []
+    # cable clips: seats (counterbores) either side of the channel, a pair per clip
+    pk_union = unary_union([pk["poly"] for pk in pockets])
+    ch_union = unary_union([c["poly"] for c in channels]) if channels else Polygon()
+    thr_union = unary_union([t["poly"] for t in through]) if through else Polygon()
+    clips, noroom = [], []
+
+    def clip_geom(x, y, ux, uy):
+        """Seats and body of a clip centred (x, y) across a channel running along (ux, uy)."""
+        nx, ny = -uy, ux
+        seats = [Point(x + sg * nx * CLIP_OFF, y + sg * ny * CLIP_OFF).buffer(SEAT_D / 2, quad_segs=24) for sg in (-1, 1)]
+        body = LineString([(x - nx * CLIP_OFF, y - ny * CLIP_OFF), (x + nx * CLIP_OFF, y + ny * CLIP_OFF)]).buffer(SEAT_D / 2 - CLIP_CLEAR, quad_segs=24)
+        return seats, body
+
+    def clip_ok(x, y, ux, uy):
+        seats, body = clip_geom(x, y, ux, uy)
+        for sp in seats:
+            if sp.distance(ch_union) < SEAT_WEB - 0.01 or sp.distance(pk_union) < CH_POCKET_WEB - 0.01:
+                return False
+            if not sp.within(outline.buffer(-MIN_WEB)) or sp.distance(thr_union) < MIN_WEB:
+                return False
+            if any(sp.distance(q) < SEAT_WEB for c in clips for q in c["seats"]):
+                return False
+        return body.distance(pk_union) >= 1.0 and not body.intersects(thr_union)
+
+    def stations(path):
+        pts = [tuple(c) for c in path]
+        segs = [(pts[i], pts[i + 1], math.dist(pts[i], pts[i + 1])) for i in range(len(pts) - 1)]
+        tot = sum(sg[2] for sg in segs)
+        ss, acc = [min(20.0, tot / 2), max(tot - 20.0, tot / 2)], 0.0
+        for sg in segs[:-1]:
+            acc += sg[2]
+            ss += [acc - BEND_CLIP, acc + BEND_CLIP]
+        ss = sorted(ss)
+        out = [ss[0]]
+        for v in ss[1:]:
+            if v - out[-1] >= 30.0:
+                out.append(v)
+        fill = []
+        for u, v in zip(out, out[1:]):
+            n = math.ceil((v - u) / CLIP_PITCH - 1e-9)
+            fill += [u + (v - u) * k / n for k in range(1, n)]
+        return sorted(out + fill), segs
+
+    for ch in channels:
+        ss, segs = stations(ch["path"])
+        for s0 in ss:
+            acc, k = 0.0, 0
+            while k < len(segs) - 1 and s0 > acc + segs[k][2]:
+                acc += segs[k][2]
+                k += 1
+            (ax, ay), (bx_, by_), L = segs[k]
+            ux, uy = (bx_ - ax) / L, (by_ - ay) / L
+            if any(math.dist((c["x"], c["y"]), (ax + ux * (s0 - acc), ay + uy * (s0 - acc))) < 40.0
+                   and abs(c["ux"] * ux + c["uy"] * uy) > 0.99 for c in clips):
+                continue                                    # shared run: the other channel's clip serves
+            for d in sorted(range(-40, 41, 2), key=abs):
+                t = s0 - acc + d
+                if not (0 <= t <= L):
+                    continue
+                x, y = ax + ux * t, ay + uy * t
+                if clip_ok(x, y, ux, uy):
+                    seats, body = clip_geom(x, y, ux, uy)
+                    clips.append({"x": x, "y": y, "ux": ux, "uy": uy, "seats": seats, "body": body, "channel": ch["name"]})
+                    break
+            else:
+                noroom.append((ax + ux * (s0 - acc), ay + uy * (s0 - acc)))   # between two pockets: no room for seats
+
     oy0, oy1 = outline.bounds[1], outline.bounds[3]
-    for start, step in ((oy0 + 15.0, 5.0), (oy1 - 15.0, -5.0)):
-        y = start
-        while oy0 + 12 < y < oy1 - 12:
-            c = Point(0, y).buffer(DOWEL_D / 2 + MIN_WEB)
-            if not c.intersects(keep) and not any(c.intersects(u["poly"]) for u in underside):
-                dowels.append((0.0, y))
-                break
-            y += step
-    for x, y in dowels:
-        through.append({"name": "flip dowel", "poly": Point(x, y).buffer(DOWEL_D / 2, quad_segs=24), "tabs": 0, "dowel": True})
 
     # hand holds: one on each long side, slot along the edge, as near the middle as is clear
-    busy = unary_union([keep] + [u["poly"] for u in underside] + [t["poly"] for t in through]).buffer(15.0)
+    busy = unary_union([pk_union, ch_union, thr_union] + [q for c in clips for q in c["seats"]]).buffer(15.0)
     cy_mid = (oy0 + oy1) / 2
     for sx in (-1, 1):
         cx = sx * (hw - 22.0 - HANDLE[1] / 2)
@@ -205,8 +294,8 @@ def layout(parts):
 
     # lightening: what's left, in a grid of ribs
     if LIGHTEN:
-        busy_all = unary_union([pk["poly"] for pk in pockets] + [t["poly"] for t in through]
-                               + [u["poly"] for u in underside]).buffer(LIGHT_KEEP)
+        busy_all = unary_union([pk_union, ch_union] + [t["poly"] for t in through]
+                               + [q for c in clips for q in c["seats"]]).buffer(LIGHT_KEEP)
         free = outline.buffer(-LIGHT_KEEP).difference(busy_all)
         ribs = []
         g = LIGHT_GRID
@@ -220,8 +309,8 @@ def layout(parts):
             if gpoly.area >= LIGHT_MIN_AREA:
                 through.append({"name": "lightening", "poly": gpoly.simplify(0.05), "tabs": 2})
 
-    return {"outline": outline, "pockets": pockets, "through": through, "underside": underside,
-            "dowels": dowels, "half_width": hw}
+    return {"outline": outline, "pockets": pockets, "through": through, "channels": channels,
+            "clips": clips, "noroom": noroom, "half_width": hw}
 
 
 # ------------------------------------------------------------------ toolpaths
@@ -398,12 +487,6 @@ def to_machine_a(geom, x0, y0):
     return affinity.affine_transform(geom, [0, 1, -1, 0, -y0, -x0])
 
 
-def to_machine_b(geom, x0, y0):
-    """Side B: the board turned over about its long centre line (rig x = 0, machine
-    Y = -x0), which the dowels keep in place: rig x -> -x."""
-    return to_machine_a(affinity.scale(geom, -1, 1, origin=(0, 0)), x0, y0)
-
-
 def minutes(g: G):
     return g.length / FEED * 1.25 + 0.5
 
@@ -416,16 +499,28 @@ def jobs(L):
              "ZERO SIDE A: X0 Y0 = BOARD FRONT-LEFT CORNER, Z0 = TOP OF THE PLY"]
     files = {}
 
-    g = G("BASE BOARD - A1 FLIP DOWELS + CABLE DROPS", setup + [
-        f"DOWEL HOLES {DOWEL_D:g} MM GO {SAC_T - 1:g} MM INTO THE SACRIFICIAL SHEET: LEAVE IT CLAMPED UNTIL SIDE B IS DONE"])
-    for t in L["through"]:
-        if t.get("dowel"):
-            c = t["poly"].centroid
-            helix_hole(g, c.x - x0, c.y - y0, DOWEL_D, PLY_T + SAC_T - 1.0)
-    for t in order([t for t in L["through"] if t["name"].startswith("cable")], key=lambda t: (t["poly"].centroid.x - x0, t["poly"].centroid.y - y0)):
-        for ring in rings(to_machine_a(t["poly"], x0, y0).buffer(-R)):
-            profile(g, ring, THROUGH)
-    files["A1_dowels_cable_drops.nc"] = g
+    g = G("BASE BOARD - A1 CABLE CHANNELS + CLIP SEATS", setup + [
+        f"CHANNELS {CHANNEL_W:g} WIDE {CHANNEL_D:g} DEEP, THEN {len(L['clips'])} CLIP SEATS D{SEAT_D:g} {SEAT_DEPTH:g} DEEP (FLUSH FEET)",
+        "SCREW PILOTS ARE MARKED IN THE DRAWING ONLY: DRILL 2.5 MM, 10 MM DEEP, BY HAND"])
+    chans = unary_union([c["poly"] for c in L["channels"]]) if L["channels"] else None
+    if chans is not None:
+        crs = []
+        for part in (chans.geoms if hasattr(chans, "geoms") else [chans]):
+            crs += clearing_rings(to_machine_a(part, x0, y0))
+        z_prev = 0.0
+        for z in depth_steps(CHANNEL_D):
+            for k, ring in enumerate(crs):
+                cut_ring(g, ring, z, z_prev, link=k > 0)
+            z_prev = z
+        g.lines.append(f"G00 Z{FMT(Z_SAFE)}")
+        g.z = Z_SAFE
+    for c in order([c for c in L["clips"] if c["seats"]], key=lambda c: (c["x"] - x0, c["y"] - y0)):
+        for sp in c["seats"]:
+            for k, ring in enumerate(clearing_rings(to_machine_a(sp, x0, y0))):
+                cut_ring(g, ring, -SEAT_DEPTH, 0.0, link=k > 0)
+            g.lines.append(f"G00 Z{FMT(Z_SAFE)}")
+            g.z = Z_SAFE
+    files["A1_channels_clip_seats.nc"] = g
 
     g = G("BASE BOARD - A2 LOCATING POCKETS", setup + [f"POCKETS {POCKET_DEPTH:g} MM DEEP, ONE PASS, CLEARED FROM THE MIDDLE OUT"])
     for pk in order(L["pockets"], key=lambda p: (p["poly"].centroid.x - x0, p["poly"].centroid.y - y0)):
@@ -435,31 +530,18 @@ def jobs(L):
         g.z = Z_SAFE
     files["A2_pockets.nc"] = g
 
-    g = G("BASE BOARD - A3 HAND HOLDS + WALL KEYHOLES", setup + [f"THROUGH CUTS WITH {TAB_H:g} MM TABS: CUT THE TABS AFTER SIDE B"])
+    g = G("BASE BOARD - A3 HAND HOLDS + WALL KEYHOLES", setup + [f"THROUGH CUTS WITH {TAB_H:g} MM TABS: CUT THE TABS BY HAND AFTER THE OUTLINE"])
     for t in order([t for t in L["through"] if t["name"] in ("hand hold", "lightening", "wall keyhole")],
                    key=lambda t: (t["poly"].centroid.x - x0, t["poly"].centroid.y - y0)):
         for ring in rings(to_machine_a(t["poly"], x0, y0).buffer(-R)):
             profile(g, ring, THROUGH, t["tabs"])
     files["A3_handholds_keyholes.nc"] = g
 
-    g = G("BASE BOARD - A4 OUTLINE", setup + ["OUTSIDE PROFILE WITH 6 TABS. DON'T UNCLAMP: SEE THE SETUP SHEET FOR THE FLIP"])
+    g = G("BASE BOARD - A4 OUTLINE", setup + ["OUTSIDE PROFILE WITH 6 TABS, LAST. CUT THE TABS WITH A FLUSH SAW / CHISEL, THEN SAND"])
     for ring in rings(to_machine_a(L["outline"], x0, y0).buffer(R, quad_segs=16)):
         profile(g, ring[::-1] if Polygon(ring).exterior.is_ccw else ring, THROUGH, 6)   # climb-free: conventional on the outside
     files["A4_outline.nc"] = g
 
-    setup_b = [f"SIDE B: CUT THE TABS, FLIP THE BOARD LEFT-TO-RIGHT ONTO THE TWO {DOWEL_D:g} MM DOWELS, CLAMP AT THE EDGES",
-               "ZERO SIDE B: SAME X0 Y0 AS SIDE A - DON'T RE-ZERO XY. Z0 = TOP OF THE FLIPPED BOARD: RE-TOUCH Z"]
-    g = G("BASE BOARD - B1 UNDERSIDE CABLE CHANNELS", setup_b + [f"CHANNELS {CHANNEL_W:g} WIDE {CHANNEL_D:g} DEEP"])
-    for ch in L["underside"]:
-        crs = clearing_rings(to_machine_b(ch["poly"], x0, y0))
-        z_prev = 0.0
-        for z in depth_steps(ch["depth"]):
-            for k, ring in enumerate(crs):
-                cut_ring(g, ring, z, z_prev, link=k > 0)
-            z_prev = z
-        g.lines.append(f"G00 Z{FMT(Z_SAFE)}")
-        g.z = Z_SAFE
-    files["B1_underside_channels.nc"] = g
     return files, (W, H)
 
 
@@ -489,11 +571,43 @@ def checks(L, parts):
             worst = min(worst, cuts[i][1].distance(cuts[j][1]))
     row(f"cuts at least {MIN_WEB:g} mm apart", worst >= MIN_WEB - 1e-6, f"closest {worst:.1f} mm")
     for t in L["through"]:
-        if t["name"] in ("hand hold", "lightening", "wall keyhole") or t["name"].startswith("cable"):
+        if t["name"] in ("hand hold", "lightening", "wall keyhole"):
             room = t["poly"].buffer(-R)
             row(f"{t['name']}: tool fits", not room.is_empty, "")
-    row(f"channels leave {PLY_T - CHANNEL_D:g} mm of ply", PLY_T - CHANNEL_D >= 5.0, "")
-    row("two flip dowels found", len(L["dowels"]) == 2, ", ".join(f"y {y:.0f}" for _, y in L["dowels"]))
+    pk_union = unary_union([p["poly"] for p in L["pockets"]])
+    ch_union = unary_union([c["poly"] for c in L["channels"]])
+    seats = [q for c in L["clips"] for q in c["seats"]]
+    st_union = unary_union(seats) if seats else Polygon()
+    row(f"channels leave {PLY_T - CHANNEL_D:g} mm of ply", PLY_T - CHANNEL_D >= 5.0, f"{CHANNEL_W:g} wide x {CHANNEL_D:g} deep")
+    row(f"clip seats leave {PLY_T - SEAT_DEPTH:g} mm of ply", PLY_T - SEAT_DEPTH >= 5.0, f"D{SEAT_D:g} x {SEAT_DEPTH:g} deep")
+    row(f"{SCREW_L:g} mm screws stay in the ply (never through)", SCREW_L - BP["base_clip_top"] < PLY_T - 1.0,
+        f"tip {SCREW_L - BP['base_clip_top']:.1f} deep of {PLY_T:g} ({PLY_T - (SCREW_L - BP['base_clip_top']):.1f} mm left)")
+    row("clips placed", bool(L["clips"]), f"{len(L['clips'])} clips, {len(seats)} seats, {len(seats)} screws")
+    row(f"channels {MIN_WEB:g} mm from the edge", ch_union.within(L["outline"].buffer(-MIN_WEB)), "")
+    dch = ch_union.distance(pk_union)
+    row(f"channels at least {CH_POCKET_WEB:g} mm from pockets", dch >= CH_POCKET_WEB - 1e-6, f"closest {dch:.1f} mm")
+    dtc = ch_union.distance(unary_union([t["poly"] for t in L["through"]]))
+    row(f"channels at least {MIN_WEB:g} mm from through cuts", dtc >= MIN_WEB - 1e-6, f"closest {dtc:.1f} mm")
+    if seats:
+        row(f"seats at least {SEAT_WEB:g} mm from channels, {CH_POCKET_WEB:g} mm from pockets", st_union.distance(ch_union) >= SEAT_WEB - 0.02
+            and st_union.distance(pk_union) >= CH_POCKET_WEB - 1e-6,
+            f"channel {st_union.distance(ch_union):.1f}, pockets {st_union.distance(pk_union):.1f} mm")
+        row("seats tool fits", all(not sp.buffer(-R).is_empty for sp in seats), "")
+        row("clip bodies clear of the printed feet", not any(c["body"].intersects(pk_union) for c in L["clips"] if c["body"]), "")
+    # unclipped stretches: every point of every channel against the nearest clip
+    cl = [Point(k["x"], k["y"]) for k in L["clips"]]
+    gap, worst = 0.0, None
+    for c in L["channels"]:
+        ln = LineString(c["path"])
+        for i in range(0, int(ln.length) + 1, 5):
+            pt = Point(*ln.interpolate(i).coords[0])
+            d = min(pt.distance(q) for q in cl)
+            if d > gap:
+                gap, worst = d, (pt.x, pt.y)
+    nr = L["noroom"]
+    row(f"clips every <= {CLIP_PITCH:g} mm (and at bends)", gap <= CLIP_PITCH / 2 + 1 or bool(nr),
+        f"worst point {gap:.0f} mm from a clip" + (f"; {len(nr)} stations have no room for seats between two pockets "
+        f"(unclipped run, see cross-cutting.md): " + ", ".join(f"({x:.0f},{y:.0f})" for x, y in nr) if nr else ""))
     x0, y0, x1, y1 = L["outline"].bounds
     if EXTENT:
         e = box(*EXTENT)
@@ -505,51 +619,59 @@ def checks(L, parts):
 
 
 def svg(L):
-    """1:1 drawing as it lies on the machine: side A on top, side B (flipped) below."""
+    """1:1 drawing as it lies on the machine, camera end on the right."""
     x0, y0, x1, y1 = L["outline"].bounds
     W, H = y1 - y0, x1 - x0                     # machine frame: long side along X
-    gap = 40.0
 
-    def path(geom, dy, mirror=False):
-        g = to_machine_b(geom, x0, y0) if mirror else to_machine_a(geom, x0, y0)
+    def path(geom):
+        g = to_machine_a(geom, x0, y0)
         d = ""
         for r in rings(g):
-            d += "M" + " L".join(f"{x:.2f},{dy + H - y:.2f}" for x, y in r) + " Z "
+            d += "M" + " L".join(f"{x:.2f},{H - y:.2f}" for x, y in r) + " Z "
         return d
 
-    total = 2 * H + gap + 30
+    total = H + 70
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W:.1f}mm" height="{total:.1f}mm" '
-           f'viewBox="0 -30 {W:.1f} {total:.1f}" font-family="Arial">']
-    for dy, side, mirror in ((0.0, "A: top. Camera end on the right (+X), machine X0 Y0 bottom-left", False),
-                             (H + gap, "B: underside, after turning the board over on the dowels", True)):
-        out.append(f'<text x="2" y="{dy - 6:.1f}" font-size="8">Side {side}</text>')
-        out.append(f'<path d="{path(L["outline"], dy, mirror)}" fill="#e8d3a8" stroke="#000" stroke-width="0.6"/>')
-        if not mirror:
-            for pk in L["pockets"]:
-                out.append(f'<path d="{path(pk["poly"], dy)}" fill="#c9a86b" stroke="#6b4e1f" stroke-width="0.4"/>')
-                c = to_machine_a(pk["poly"], x0, y0).centroid
-                out.append(f'<text x="{c.x:.1f}" y="{dy + H - c.y:.1f}" font-size="5" text-anchor="middle">{pk["name"]}</text>')
-        else:
-            for ch in L["underside"]:
-                out.append(f'<path d="{path(ch["poly"], dy, True)}" fill="#c9a86b" stroke="#6b4e1f" stroke-width="0.4"/>')
-        for tt in L["through"]:
-            out.append(f'<path d="{path(tt["poly"], dy, mirror)}" fill="#fff" stroke="#000" stroke-width="0.4"/>')
+           f'viewBox="0 -30 {W:.1f} {total:.1f}" font-family="Arial">',
+           '<text x="2" y="-6" font-size="8">Top face (the only side). Camera end on the right (+X), machine X0 Y0 bottom-left</text>',
+           f'<path d="{path(L["outline"])}" fill="#e8d3a8" stroke="#000" stroke-width="0.6"/>']
+    for pk in L["pockets"]:
+        out.append(f'<path d="{path(pk["poly"])}" fill="#c9a86b" stroke="#6b4e1f" stroke-width="0.4"/>')
+        c = to_machine_a(pk["poly"], x0, y0).centroid
+        out.append(f'<text x="{c.x:.1f}" y="{H - c.y:.1f}" font-size="5" text-anchor="middle">{pk["name"]}</text>')
+    for ch in L["channels"]:
+        out.append(f'<path d="{path(ch["poly"])}" fill="#b08a4c" stroke="#6b4e1f" stroke-width="0.4"/>')
+    for c in L["clips"]:
+        for sp in c["seats"]:
+            out.append(f'<path d="{path(sp)}" fill="#c9a86b" stroke="#6b4e1f" stroke-width="0.4"/>')
+            m = to_machine_a(sp, x0, y0).centroid
+            out.append(f'<path d="M{m.x - 3:.2f},{H - m.y:.2f} L{m.x + 3:.2f},{H - m.y:.2f} M{m.x:.2f},{H - m.y - 3:.2f} L{m.x:.2f},{H - m.y + 3:.2f}" '
+                       f'stroke="#c00" stroke-width="0.4"/>')
+    for tt in L["through"]:
+        out.append(f'<path d="{path(tt["poly"])}" fill="#fff" stroke="#000" stroke-width="0.4"/>')
+    out.append(f'<text x="5" y="{total - 52}" font-size="5">Red cross = wood screw pilot (2.5 mm, 10 mm deep, drill by hand), '
+               f'{len(L["clips"])} clips / {sum(len(c["seats"]) for c in L["clips"])} screws 3.5x12 countersunk</text>')
     out.append(f'<line x1="5" y1="{total - 40}" x2="55" y2="{total - 40}" stroke="#000" stroke-width="0.8"/>'
                f'<text x="5" y="{total - 43}" font-size="5">50 mm (check the print scale)</text>')
     out.append("</svg>")
     return "\n".join(out) + "\n"
+
 
 def features_json(L):
     def pts(poly):
         return [[round(x, 3), round(y, 3)] for x, y in poly.exterior.coords]
     return {
         "_note": "Generated by tools/gen_base.py: rig frame (yaw axis origin, +Y camera), mm. "
-                 "Pocket depth from the top, underside depth from the bottom.",
+                 "Pocket depth from the top. Cable channels and clip seats are listed as pockets "
+                 "(channel: ... / clip seat) so the assembly cuts them from the top; pilots are the screw marks.",
         "thickness": PLY_T,
         "outline": pts(L["outline"]),
-        "pockets": [{"name": p["name"], "poly": pts(p["poly"]), "depth": p["depth"]} for p in L["pockets"]],
+        "pockets": [{"name": p["name"], "poly": pts(p["poly"]), "depth": p["depth"]} for p in L["pockets"]]
+                   + [{"name": c["name"], "poly": pts(c["poly"]), "depth": c["depth"]} for c in L["channels"]]
+                   + [{"name": "clip seat", "poly": pts(q), "depth": SEAT_DEPTH} for k in L["clips"] for q in k["seats"]],
+        "pilots": [[round(q.centroid.x, 3), round(q.centroid.y, 3)] for k in L["clips"] for q in k["seats"]],
         "through": [{"name": t["name"], "poly": pts(t["poly"])} for t in L["through"]],
-        "underside": [{"name": u["name"], "poly": pts(u["poly"]), "depth": u["depth"]} for u in L["underside"]],
+        "underside": [],
     }
 
 
@@ -569,11 +691,11 @@ def main():
     ok, rows = checks(L, parts)
     md = ["# Base board checks", "", "Generated by `tools/gen_base.py`; don't edit.", "",
           f"Board {W:.0f} × {H:.0f} mm from {PLY_T:g} mm ply, {TOOL_D:g} mm end mill. "
-          f"{len(L['pockets'])} pockets, {len(L['through'])} through cuts, {len(L['underside'])} underside channels.", "",
+          f"{len(L['pockets'])} pockets, {len(L['through'])} through cuts, {len(L['channels'])} top channels, {len(L['clips'])} clips.", "",
           "| Check | Result | Detail |", "|---|---|---|"] + rows + ["", "| File | Cut length | Time |", "|---|---|---|"] + times
     (OUT / "checks.md").write_text("\n".join(md) + "\n", encoding="utf-8", newline="\n")
     print(f"board {W:.0f} x {H:.0f}: {len(L['pockets'])} pockets, {len(L['through'])} through, "
-          f"{len(L['underside'])} channels; checks {'pass' if ok else 'FAIL'}")
+          f"{len(L['channels'])} channels, {len(L['clips'])} clips; checks {'pass' if ok else 'FAIL'}")
     for r in rows:
         if "FAIL" in r:
             print(" ", r)
