@@ -14,6 +14,7 @@ turns those into locating pockets. So after moving anything on the base:
     python tools/cad.py assembly && python tools/gen_base.py && python tools/cad.py assembly
 """
 import json
+import math
 import os
 import sys
 
@@ -147,6 +148,21 @@ def main():
         b.addProperty("App::PropertyString", "Module", "Rig").Module = "base"
         b.addProperty("App::PropertyBool", "Bought", "Rig").Bought = False
         print(f"base board: valid {b.Shape.isValid()}, {b.Shape.BoundBox.XLength:.0f} x {b.Shape.BoundBox.YLength:.0f}")
+        # cable clips over the channels (parts/base_clips.py: channel along local Y, z 0 = ply top)
+        cpath = os.path.join(CAD, "parts", "base_clips.FCStd")
+        if feat.get("clips") and os.path.exists(cpath):
+            src = App.openDocument(cpath)
+            clip = next(o.Shape.copy() for o in src.Objects if o.TypeId == "PartDesign::Body" and o.Label == "cable_clip")
+            App.closeDocument(src.Name)
+            for i, k in enumerate(feat["clips"]):
+                s = clip.copy()
+                ang = math.degrees(math.atan2(k["uy"], k["ux"])) - 90.0
+                s.Placement = App.Placement(V(k["x"], k["y"], pt.base_z(P)), App.Rotation(V(0, 0, 1), ang)).multiply(s.Placement)
+                f = doc.addObject("Part::Feature", f"base_clips_cable_clip_{i + 1}")
+                f.Shape = s
+                f.addProperty("App::PropertyString", "Module", "Rig").Module = "base_clips"
+                f.addProperty("App::PropertyBool", "Bought", "Rig").Bought = False
+            print(f"cable clips: {len(feat['clips'])}")
     else:
         print("no base_features.json yet: run python tools/gen_base.py")
 

@@ -197,7 +197,7 @@ step, the photo count and the time, then the profile JSON.
   tilts about its middle, so that's the most it can show), and the distance
   makes that sphere fill `--fill` (default 70 %) of the frame's short side.
   It is kept within the rail (`rail_min`/`rail_max` from `cad/params.csv`,
-  150-400 mm) and the close focus; a WARN says when that costs fill, and
+  213-349 mm since 11 Dec) and the close focus; a WARN says when that costs fill, and
   suggests `--zoom 2`. `--distance` plans for a distance you've already set.
 - **Overlap** (`--overlap`, default 0.75): each surface point should appear in
   1/(1 - overlap) neighbouring photos, all within about 48 deg of view change

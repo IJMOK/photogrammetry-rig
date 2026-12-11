@@ -200,6 +200,8 @@ def _arm(P, nut=True):
     # home magnet (6x3) in the leg face that meets the switch roller / hall at pitch +90
     s = B.cut_checked(s, Part.makeCylinder(MAG_D / 2.0, MAG_H, V((lx0 + lx1) / 2.0, -h - 0.01, az + HOME_SW_Y), V(0, 1, 0)), "arm magnet")
     s = B.cut_checked(s, B.teardrop(P.m8_clear, LEG_T + 3, V(lx0 - 1, 0, az), V(1, 0, 0), up), "arm M8")
+    for c in _arm_tie_tools(P)[0]:
+        s = B.cut_checked(s, c, "arm cable tie", 0.3)
     if nut:
         s = B.cut_checked(s, _nut_pocket(P, 1), "arm nut pocket", 0.4)
     return s.removeSplitter()
@@ -214,15 +216,99 @@ def cradle_arm_l(P):
     return B.cut_checked(s, _nut_pocket(P, -1), "arm nut pocket", 0.4).removeSplitter()
 
 
+# ---------------------------------------------------------------- cable ties
+# 11 Dec (Rob: "nothing to clip the cables down"): cable-tie anchors for up to
+# 4.8 mm ties. A pair of slots through a wall; the tie goes in one, round the
+# cable, out the other. Where the tie's band crosses a face that something
+# moves past (the arm leg 1 mm from the upright's inner face), it runs in a
+# 1.6 mm groove so it sits below the face.
+TIE_W, TIE_T, TIE_GROOVE = 5.0, 2.2, 1.6
+TIE_PAIR = 6.0            # slot centres either side of the cable
+TIE_EDGE = 11.0           # pair centre this far in from the upright's edge (4 mm wall outside the outer slot)
+UP_HW_B = 45.0            # upright half width at the foot
+IDLE_HW_T, IDLE_TOP = 30.0, 32.0   # idle plate: half width at/above the axis, top above the axis (was 24 / 24)
+YAW_SLOT_Y, YAW_SLOT_Z, YAW_SLOT_W = 16.0, 20.0, 8.0   # idle upright: open slot from the +Y edge for the yaw cables
+LEG_TIE_Z = (28.0, 75.0)  # arm leg ties: this far below the pitch axis, cable on the leg's flat +Y face
+LEG_TIE_WALL = 3.5        # leg wall between the slot and the +Y face
+BEAM_TIE_X = (60.0, 100.0)   # arm beam ties (cable inside the C-channel): x stations
+BEAM_HOLE_X, BEAM_HOLE_D = 122.0, 8.0   # hole through the beam web: cable from the channel to the leg's +Y face
+
+
+def _up_hw(P, drive, z):
+    az, bz = axis_z(P), base_z(P)
+    hw_t = RING_OD / 2.0 if drive else IDLE_HW_T
+    if z >= az:
+        return hw_t
+    return UP_HW_B + (hw_t - UP_HW_B) * (z - bz) / (az - bz)
+
+
+def _up_tie_zs(P, drive):
+    """Tie heights on the upright's -Y edge (towards the base channel): pitch motor /
+    home switch (+ yaw) cables down the outer face to the foot."""
+    az, bz = axis_z(P), base_z(P)
+    top = [az - 52.0, az - 100.0] if drive else [az + 6.0, az - 40.0, az - 86.0]
+    return top + [bz + 60.0, bz + 25.0]
+
+
+def _up_tie_tools(P, drive):
+    """(cuts, keep-sharp regions) for the upright's tie slots, in the +X (pre-mirror) frame."""
+    x0 = up_x0(P)
+    x1 = x0 + UP_T
+    cuts, keep = [], []
+    for z in _up_tie_zs(P, drive):
+        yc = -(_up_hw(P, drive, z) - TIE_EDGE)
+        for sy in (-1, 1):
+            cuts.append(Part.makeBox(UP_T + 2, TIE_T, TIE_W, V(x0 - 1, yc + sy * TIE_PAIR - TIE_T / 2, z - TIE_W / 2)))
+        # band groove across the inner face (the arm leg passes 1 mm away)
+        cuts.append(Part.makeBox(TIE_GROOVE + 1, 2 * TIE_PAIR + TIE_T, TIE_W, V(x0 - 1, yc - TIE_PAIR - TIE_T / 2, z - TIE_W / 2)))
+        keep.append(Part.makeBox(UP_T + 4, 2 * TIE_PAIR + TIE_T + 4, TIE_W + 4, V(x0 - 2, yc - TIE_PAIR - TIE_T / 2 - 2, z - TIE_W / 2 - 2)))
+    if not drive:
+        az = axis_z(P)
+        z0 = az + YAW_SLOT_Z
+        slot = Part.makeBox(UP_T + 2, IDLE_HW_T - YAW_SLOT_Y + 1, YAW_SLOT_W, V(x0 - 1, YAW_SLOT_Y, z0 - YAW_SLOT_W / 2))
+        slot = slot.fuse(_xcyl(YAW_SLOT_W, x0 - 1, x1 + 1, YAW_SLOT_Y, z0))
+        cuts.append(slot)
+        keep.append(Part.makeBox(UP_T + 4, IDLE_HW_T - YAW_SLOT_Y + 8, YAW_SLOT_W + 4, V(x0 - 2, YAW_SLOT_Y - YAW_SLOT_W / 2 - 2, z0 - YAW_SLOT_W / 2 - 2)))
+    return cuts, keep
+
+
+def _arm_tie_tools(P):
+    """(cuts, keep-sharp regions) for the arm's tie slots, +X arm frame. The yaw cables
+    lie in the beam's C-channel (open -Y), go through the web near the leg, then up the
+    leg's flat +Y face; they leave the leg about 28 mm below the pivot and loop up to
+    the idle upright's slot above the axis, a region the leg never sweeps."""
+    az = axis_z(P)
+    lx0 = leg_x0(P)
+    lx1 = lx0 + LEG_T
+    h = ARM_HW
+    cuts, keep = [], []
+    for dz in LEG_TIE_Z:
+        z = az - dz
+        y0 = h - LEG_TIE_WALL - TIE_T
+        cuts.append(Part.makeBox(LEG_T + 2, TIE_T, TIE_W, V(lx0 - 1, y0, z - TIE_W / 2)))
+        # band grooves on both X faces, slot to the +Y edge (outer: the upright is 1 mm away)
+        for gx in (lx0 - 1, lx1 - TIE_GROOVE):
+            cuts.append(Part.makeBox(TIE_GROOVE + 1, LEG_TIE_WALL + TIE_T + 1, TIE_W, V(gx, y0, z - TIE_W / 2)))
+        keep.append(Part.makeBox(LEG_T + 4, LEG_TIE_WALL + TIE_T + 4, TIE_W + 4, V(lx0 - 2, y0 - 2, z - TIE_W / 2 - 2)))
+    zc = ARM_ZB + BEAM_H / 2.0
+    for x in BEAM_TIE_X:
+        for sz in (-1, 1):
+            cuts.append(Part.makeBox(TIE_W, CH_WEB + 2, TIE_T, V(x - TIE_W / 2, h - CH_WEB - 1, zc + sz * TIE_PAIR - TIE_T / 2)))
+        keep.append(Part.makeBox(TIE_W + 4, CH_WEB + 4, 2 * TIE_PAIR + TIE_T + 4, V(x - TIE_W / 2 - 2, h - CH_WEB - 2, zc - TIE_PAIR - TIE_T / 2 - 2)))
+    cuts.append(Part.makeCylinder(BEAM_HOLE_D / 2.0, CH_WEB + 2, V(BEAM_HOLE_X, h - CH_WEB - 1, zc), V(0, 1, 0)))
+    keep.append(Part.makeCylinder(BEAM_HOLE_D / 2.0 + 2, CH_WEB + 4, V(BEAM_HOLE_X, h - CH_WEB - 2, zc), V(0, 1, 0)))
+    return cuts, keep
+
+
 # ---------------------------------------------------------------- uprights
 def _upright(P, drive):
     az = axis_z(P)
     bz = base_z(P)
     x0 = up_x0(P)
     x1 = x0 + UP_T
-    top = az + RING_OD / 2.0 if drive else az + 24.0
+    top = az + RING_OD / 2.0 if drive else az + IDLE_TOP
     # tapered plate in YZ, extruded along X
-    hw_b, hw_t = 45.0, (RING_OD / 2.0 if drive else 24.0)
+    hw_b, hw_t = UP_HW_B, (RING_OD / 2.0 if drive else IDLE_HW_T)
     pts = [V(x0, -hw_b, bz), V(x0, hw_b, bz), V(x0, hw_t, az), V(x0, hw_t, top),
            V(x0, -hw_t, top), V(x0, -hw_t, az), V(x0, -hw_b, bz)]
     s = Part.Face(Part.makePolygon(pts)).extrude(V(UP_T, 0, 0))
@@ -277,6 +363,8 @@ def _upright(P, drive):
         for dy in (-SW_HOLES / 2.0, SW_HOLES / 2.0):
             s = s.cut(_xcyl(P.insert_d, x0 - 1, x0 + P.insert_l, HOME_SW_Y + dy, az + HOME_SW_Z))
             s = s.cut(Part.makeCone(P.insert_d / 2.0 + 0.4, P.insert_d / 2.0, 0.4, V(x0 - 0.01, HOME_SW_Y + dy, az + HOME_SW_Z), V(1, 0, 0)))
+    for c in _up_tie_tools(P, drive)[0]:
+        s = B.cut_checked(s, c, "upright cable tie", 0.3)
     return s.removeSplitter()
 
 
@@ -553,6 +641,8 @@ def _up_protect(P):
         for k in range(4):
             a = math.radians(90 * k)
             out.append(_xcyl(8.0, x0 - 2, x0 + UP_T + 2, RING_BOLT_R * math.cos(a), az + RING_BOLT_R * math.sin(a)))
+    out += _up_tie_tools(P, True)[1] + _up_tie_tools(P, False)[1]
+    out += [k.mirror(V(0, 0, 0), V(1, 0, 0)) for k in _up_tie_tools(P, False)[1]]
     return [o if True else o for o in out] + [_xcyl(REG_D + 4.0, x0 + UP_T - 1, x0 + UP_T + REG_H + 1, 0, az).cut(_xcyl(REG_D - 4.0, x0, x0 + UP_T + 5, 0, az))]
 
 
@@ -560,5 +650,6 @@ def _up_protect(P):
 SOFTEN = {"pl_sun": False, "pl_planet": False, "pl_ring_a": False, "pl_ring_b": False,
           "upright_drive": {"r_v": 0.0, "r_top": 2.5, "c_in": 4.0, "protect": _up_protect},
           "upright_idle": {"r_v": 0.0, "r_top": 2.5, "c_in": 4.0, "protect": _up_protect},
-          "cradle_arm_r": {"r_v": 5.0, "r_top": 2.0}, "cradle_arm_l": {"r_v": 5.0, "r_top": 2.0},
+          "cradle_arm_r": {"r_v": 5.0, "r_top": 2.0, "protect": lambda P: _arm_tie_tools(P)[1]},
+          "cradle_arm_l": {"r_v": 5.0, "r_top": 2.0, "protect": lambda P: [k.mirror(V(0, 0, 0), V(1, 0, 0)) for k in _arm_tie_tools(P)[1]]},
           "hall_home_pitch": {"r_v": 1.5, "r_top": 0.8}}

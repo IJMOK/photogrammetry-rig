@@ -62,6 +62,8 @@ def placements(P, module, part, pitch_deg=0.0):
         return []
     if part.endswith("_cased") or part.endswith("_uni"):
         return []                         # cradle parts for the other phone / any phone
+    if part == "yaw_mesh_jig":
+        return []                         # setting jig, not part of the rig
     if part.startswith("hall_home"):
         return []                         # alternatives to the KW11-3Z switches shown
     if module == "lights":

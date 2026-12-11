@@ -83,7 +83,7 @@ PROFILE_DEFAULTS = {             # rigcore Profile defaults (the built-in "stand
     "post_shot_ms": 1500, "shots": 1, "serpentine": True, "yaw_speed": 30.0, "yaw_accel": 60.0,
     "pitch_speed": 15.0, "pitch_accel": 30.0}
 PITCH_LIMITS = (-45.0, 90.0)     # firmware settings pitch_min / pitch_max defaults
-RAIL = (150.0, 400.0)            # cad/params.csv rail_min / rail_max: lens-to-object distance range
+RAIL = (213.0, 349.0)            # cad/params.csv rail_min / rail_max: lens-to-object distance range
 PHOTO_MB = 6.0                   # rough JPEG size, for the disk-space check
 
 # Camera facts for phones whose profile doesn't carry measured values yet. Spec

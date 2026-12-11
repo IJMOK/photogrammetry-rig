@@ -8,7 +8,7 @@ about +X through the pitch axis.
 Also swept (10 Dec review): the object's envelope (a d obj_w x obj_len
 cylinder centred obj_centre_h above the platter), angles past pitch_max up to
 OVERTRAVEL (home switch overtravel), and the camera post + phone at several
-rail positions (CAD_SWEEP_DIST, default 250,200,170,145 mm): the closest
+rail positions (CAD_SWEEP_DIST = carriage centre positions, default the preview and the rail's near end): the closest
 clear one is the minimum to mark on the rail scale.
     python tools/cad.py sweep"""
 import os, sys
@@ -95,7 +95,7 @@ def sweep(moving, fixed, angles):
 print(f"pitch axis z {az:.1f}, base board top z {pt.base_z(P):.1f}, swing r {pt.swing_r(P):.1f}")
 angles = list(range(int(P.pitch_min), int(P.pitch_max) + 1, 5))
 angles += [a for a in range(int(P.pitch_max) + 1, OVERTRAVEL + 1, 2)]
-dists = [float(x) for x in os.environ.get("CAD_SWEEP_DIST", "").split(",") if x] or [P.cam_dist, 200.0, 170.0, 145.0]
+dists = [float(x) for x in os.environ.get("CAD_SWEEP_DIST", "").split(",") if x] or [P.cam_dist, P.rail_y0 + cam.CAR_L / 2.0]   # carriage centres: preview, near end of the rail
 bad_total = 0
 clear_dists = []
 for d in dists:

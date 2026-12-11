@@ -44,6 +44,6 @@ Board 674 × 502 mm from 12 mm ply, 5 mm end mill. 6 pockets, 4 through cuts, 2 
 | File | Cut length | Time |
 |---|---|---|
 | A1_channels_clip_seats.nc | 7.2 m | ~6 min |
-| A2_pockets.nc | 23.7 m | ~20 min |
+| A2_pockets.nc | 22.2 m | ~19 min |
 | A3_handholds_keyholes.nc | 3.4 m | ~3 min |
 | A4_outline.nc | 11.8 m | ~10 min |

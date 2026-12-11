@@ -227,6 +227,39 @@ Order matters: build the gearbox on the upright before the cradle goes in.
      carrier to the bracket with 2× M3×16 into the inserts. At +90° its
      underside clears the leg face (and magnet) by about 1.5 mm.
 
+### Cable routing (cable ties)
+
+Use ties up to 4.8 mm wide (3.6 mm is ideal). Every tie point is a pair of
+slots: the tie goes in one slot, round the cable, and out the other. Where a
+tie's band crosses a face that something moves past, it sits in a shallow
+groove, so it stays below that face.
+
+- **Pitch motor (drive upright).** From the motor, take the cable down the
+  upright's outer face along its **−Y edge** (the side away from the camera).
+  There are tie points at 4 heights. At the foot, run it off the −Y end into
+  the base channel.
+- **Pitch home (idle upright).** Take the cable from the switch or hall down
+  the idle upright's −Y edge. There are 5 tie points, the top one just above
+  the axis. Then into the other base channel.
+- **Yaw motor + yaw home (across the tilt axis).**
+  1. Both cables leave the housing through the slot in its back wall.
+  2. They run along the inside of `cradle_arm_l`'s C-channel, with 2 tie
+     points through the web.
+  3. They go through the 8 mm hole in the web near the leg, then up the leg's
+     flat **+Y face** (camera side), with 2 tie points.
+  4. They leave the leg about 28 mm below the pivot and loop up into the
+     **open slot in the idle upright above the axis** (+Y side). The leg never
+     sweeps that region at any pitch.
+  5. Tie them in the slot, then run them across the outer face to the −Y
+     edge and down with the pitch-home cable.
+  6. Leave about **90 mm of free loop** between the last leg tie and the
+     upright slot. Jog the full −45…+90° range with the cables tied and watch
+     that the loop doesn't snag or pull tight.
+- **Base.** The cables lie in the top-face channels under the `cable_clip`s,
+  then go into the box's side wall slot.
+
+About 16 ties in all, including the 2 on the housing's yaw switch notch.
+
 ## 5. Home sensors
 
 Choose one per axis: KW11-3Z microswitch or A3144 hall + 6×3 mm magnet.

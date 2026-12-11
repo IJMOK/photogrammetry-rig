@@ -85,10 +85,10 @@ platter_max_d,250,mm,motion,large platter diameter: the yoke and base clear this
 pitch_min,-45,deg,motion,pitch soft limit min
 pitch_max,90,deg,motion,pitch soft limit max
 # --- camera ---
-rail_min,150,mm,camera,camera distance min (approx.)
-rail_max,400,mm,camera,camera distance max (approx.)
-rail_y0,110,mm,camera,rail near end from the yaw axis
-rail_len,310,mm,camera,rail length (prints diagonally on the P1S)
+rail_min,213,mm,camera,lens-to-axis distance at the near end of the rail (11 Dec: was 150; lens 109-204 hit the left light stand: python tools/cad.py rail)
+rail_max,349,mm,camera,lens-to-axis distance at the far end of the rail
+rail_y0,214,mm,camera,rail near end from the yaw axis (11 Dec: 110 -> 214, the near 104 mm only reached the light stands)
+rail_len,206,mm,camera,rail length (11 Dec: 310 -> 206; far end unchanged)
 rail_w,30,mm,camera,rail width
 rail_h,18,mm,camera,rail height
 cam_dist,250,mm,camera,carriage position along the rail (preview)

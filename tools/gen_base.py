@@ -672,6 +672,8 @@ def features_json(L):
         "pilots": [[round(q.centroid.x, 3), round(q.centroid.y, 3)] for k in L["clips"] for q in k["seats"]],
         "through": [{"name": t["name"], "poly": pts(t["poly"])} for t in L["through"]],
         "underside": [],
+        "clips": [{"x": round(k["x"], 3), "y": round(k["y"], 3), "ux": round(k["ux"], 6), "uy": round(k["uy"], 6)}
+                  for k in L["clips"]],       # cable_clip centres + channel direction (the assembly places them)
     }
 
 

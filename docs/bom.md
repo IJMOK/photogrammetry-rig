@@ -167,6 +167,7 @@ apply only if yaw homes on the KW11-3Z.
 | Home sensing, per axis | 1 KW11-3Z, or 1 A3144 + 1 magnet 6×3 | pitch and yaw; see "Home sensors" above |
 | M3×40 | 4 | gearbox ring halves into the drive upright |
 | **M4 socket cap + nut** | **7 + 7** | ×14: 2 cradle jaws; ×16: carriage lock; ×20: head height lock; ×25: 2 light tilts; ×40: Arca jaw |
+| Cable ties ≤ 4.8 mm wide (3.6 mm ideal) | ~16 | uprights 9, cradle arm 4, housing 2, spare; see assembly.md "Cable routing" |
 | Knobs (`knob_m4`) | 7 | carriage, height lock, Arca jaw, 2 cradle, 2 lights (the tilt joint is gone) |
 | M8 socket-cap screw | 1× M8×45 | yaw hub axle, head up in the hub |
 | M8 bolts | 2× M8×35 | two pitch pivots (35–40 fine) |
