@@ -141,18 +141,32 @@ import math as _m
 WARN = []        # warnings from checked cuts; build.py prints them and writes them to cad-checks.md
 
 
+def _tight_z(s, sign):
+    """Exact extreme z of a shape (sign -1 = lowest, +1 = highest). BoundBox is
+    loose on curved faces (up to 1.4 mm), which left STLs floating over the bed.
+    Vertices give an exact bound; only faces whose loose box goes past it are
+    measured with distToShape (doing the whole shape took 15-40 min on gears)."""
+    vz = [v.Point.z for v in s.Vertexes]
+    best = (max(vz) if sign > 0 else min(vz)) if vz else None
+    for f in s.Faces:
+        fb = f.BoundBox
+        lo = fb.ZMax if sign > 0 else fb.ZMin
+        if best is not None and (lo - best) * sign <= 1e-6:
+            continue
+        zp = (fb.ZMax + 5) if sign > 0 else (fb.ZMin - 5)
+        pl = Part.makePlane(fb.XLength + 20, fb.YLength + 20, V(fb.XMin - 10, fb.YMin - 10, zp))
+        z = zp - sign * f.distToShape(pl)[0]
+        if best is None or (z - best) * sign > 0:
+            best = z
+    return best
+
+
 def tight_zmin(s):
-    """Exact lowest point of a shape (BoundBox is loose on curved faces: up to
-    1.4 mm on some parts, which left exported STLs floating over the bed)."""
-    bb = s.BoundBox
-    pl = Part.makePlane(bb.XLength + 20, bb.YLength + 20, V(bb.XMin - 10, bb.YMin - 10, bb.ZMin - 5))
-    return bb.ZMin - 5 + s.distToShape(pl)[0]
+    return _tight_z(s, -1)
 
 
 def tight_zmax(s):
-    bb = s.BoundBox
-    pl = Part.makePlane(bb.XLength + 20, bb.YLength + 20, V(bb.XMin - 10, bb.YMin - 10, bb.ZMax + 5))
-    return bb.ZMax + 5 - s.distToShape(pl)[0]
+    return _tight_z(s, +1)
 
 
 def up_for(rot):

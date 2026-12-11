@@ -31,6 +31,7 @@ import Part
 ROOT = os.environ["CAD_ROOT"]
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 V = App.Vector
+from lib import body as B  # noqa: E402
 STEP = os.path.join(ROOT, "out", "step")
 DOC = os.path.join(os.path.dirname(ROOT), "docs", "print-review.md")
 
@@ -47,9 +48,7 @@ BED_MIN = 100.0          # mm2 of flat bed contact below which a part is flagged
 
 def bed_contact(s):
     """(flat area on the bed in mm2, exact lowest z)."""
-    pl = Part.makePlane(s.BoundBox.XLength + 20, s.BoundBox.YLength + 20,
-                        V(s.BoundBox.XMin - 10, s.BoundBox.YMin - 10, -5))
-    zmin = -5 + s.distToShape(pl)[0]
+    zmin = B.tight_zmin(s)
     area = 0.0
     for f in s.Faces:
         if f.Surface.TypeId != "Part::GeomPlane":

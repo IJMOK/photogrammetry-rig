@@ -8,6 +8,8 @@ with CAD_MODULES set in os.environ, or call build_module("coupon").
 Options come from environment variables, because freecadcmd passes no argv:
   CAD_MODULES   comma list of modules in cad/scripts/parts (default: all)
   CAD_NO_EXPORT set to skip STEP/STL
+  CAD_PARTS     comma list of part names: rebuild only these, swapping their
+                Bodies into the module's existing .FCStd (the rest is kept)
 """
 import importlib
 import os
@@ -76,14 +78,28 @@ def build_module(mod_name, export=True, P=None, save=True):
     mod = importlib.import_module("parts." + mod_name)
     importlib.reload(mod)
 
+    only = [n for n in os.environ.get("CAD_PARTS", "").split(",") if n]
+    path = os.path.join(PARTS_DIR, mod_name + ".FCStd")
+    partial = bool(only) and os.path.exists(path)
     doc_name = mod_name
     if doc_name in App.listDocuments():
         App.closeDocument(doc_name)
-    doc = App.newDocument(doc_name)
-    params.to_sheet(doc)
+    if partial:                     # keep the other parts: drop and rebuild only the named Bodies
+        doc = App.openDocument(path)
+        for n in only:
+            for o in [o for o in doc.Objects if o.Name in (n, n + "_src")]:
+                if o.TypeId == "PartDesign::Body":
+                    o.removeObjectsFromDocument()
+                doc.removeObject(o.Name)
+        doc.recompute()
+    else:
+        doc = App.newDocument(doc_name)
+        params.to_sheet(doc)
     place = mod.preview_placements(P) if hasattr(mod, "preview_placements") else {}
     results = []
     for name, entry in mod.PARTS.items():
+        if only and name not in only:
+            continue
         fn, material, note = entry[:3]
         rot = entry[3] if len(entry) > 3 else None      # modules in assembly pose give a print rotation
         t0 = time.time()
@@ -108,7 +124,7 @@ def build_module(mod_name, export=True, P=None, save=True):
               f"{'fits' if r['fits_bed'] else 'TOO BIG'} ({r['seconds']:.1f} s) {r['soften']}")
         for w in r["warn"]:
             print(f"    WARNING {w}")
-    if hasattr(mod, "vitamins"):                        # bought parts, preview only
+    if hasattr(mod, "vitamins") and not partial:        # bought parts, preview only
         for vname, vshape in mod.vitamins(P).items():
             o = doc.addObject("Part::Feature", "vit_" + vname)
             o.Shape = vshape
@@ -116,7 +132,7 @@ def build_module(mod_name, export=True, P=None, save=True):
     doc.recompute()
     if save:
         os.makedirs(PARTS_DIR, exist_ok=True)
-        doc.saveAs(os.path.join(PARTS_DIR, mod_name + ".FCStd"))
+        doc.save() if partial else doc.saveAs(path)
     return doc, results
 
 
