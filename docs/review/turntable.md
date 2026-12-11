@@ -208,3 +208,51 @@ Verdict: needs fix
 - yaw_housing "d12 bosses + 4 mm wall patch": check it stays 5 mm from the motor (boss y -25 +-6 vs motor face y -35.2 leaves 4.2 mm; fine) and that the cable tie slots above do not sit in the thickened area.
 - yaw_switch_mount wave 1 "re-export": not enough, the rotation itself must change (see above). Its "2-insert mouth chamfer 0.5" still applies, but on a vertical plate face now (insert side), not the bed.
 - yaw_pinion nut slot / yaw_housing wall pads / platter_hub_gear skirt (r 20 z 15 to r 28.5 z 23): checked, no conflict (skirt clears the fin wall, which fuses into it, and everything else on the hub).
+
+
+## Wave 3 (fixes), 11 Dec 2026 (turntable.py only; no params.csv rows changed)
+
+Status: all of turntable.py is rewritten and builds valid; `clash turntable`: **no clashes**. The two big
+parts that the build needs `B.tight_zmin()` for (platter_disc/_inlay/_250, hub gear) take 15-40+ minutes each
+to export with the new `tight_zmin` (distToShape on 1000+ faces), so a full `python tools/cad.py turntable` run
+was not finished: housing, pinion, hub gear, socket_boss, hex key, switch mount, jig, platter_disc built and exported
+valid; platter_inlay and the two 250 parts were not re-exported (see "needs the coordinator").
+
+### Per part
+- **yaw_housing** (print rot kept): deck/wall inside chamfer modelled as a lofted pocket, 3 mm on both long walls and the far
+  end, 1.5 mm at the motor-side end wall (motor face is 2.0 away); the motor footprint (|x| < 21.15) is untouched. Yoke bosses d9 -> d12
+  on a 4.0 mm wall patch (2.4 + 1.6, y -33..13, z -33..-11, both sides). All 4 yoke holes and the 2 switch-bracket holes are teardrops
+  (up = print +Z). Switch-bracket countersinks: d10 x 2 inside pad, head seat moved 2 mm inwards (2.75 mm of material under the head, was 0.75).
+  New: 2.5 mm KW11 wire hole (teardrop) in the -X wall at y -42, z -14; two 3 x 1.5 tie-wrap slots either side of the cable notch (x +-12.5, z -30).
+  Left: 1.5 mm chamfer at boss bases (low, the d12 boss on the patch is stiff enough); 5 mm brim advice stays. Sharp edges left in `review` are the
+  135 deg chamfer-to-deck edges (counted as concave by the scanner) and the bosses.
+- **yaw_pinion**: grub hole teardrop; nut slot moved in to x 4.2..6.9 (corner wall 1.5 mm, was 1.1); 0.6 mm lead where the collar meets the gear top
+  (1 mm would touch the hub rim tip at r 46.5). Gear z follows yaw_gap automatically (z 3.2): pinion bottom level with the hub gear bottom.
+  Grub is M3x6 (BOM). Collar top 18.2 abs; the lobe underside still clears it by 1.35 mm.
+- **platter_hub_gear** (HUB_H 29, gap 3.2): 45 deg skirt under the flange and bosses (r 20 at z 17.5 -> r 28.5 at z 26, hub-local); 3 mm 45 deg chamfers at
+  web/hub and web/rim wall (kept off the 6 windows); 0.5 mm lead-in at the bearing seat mouth; fin wall beyond the rim now has a 45 deg underside
+  (r 40 -> 44, z 9.5 -> 13.5) instead of a flat; FIN_R2 53 -> 52 (KW11 lever travel). Lip ring (bearing stop) stays flat and sharp on purpose.
+  NOT done: the 9-10 mm bearing spacer. With a 14 mm bearing stack + spacer 9 + washer + 8 mm socket-cap head the hub would need ~36 mm (HUB_H 29 gives 4.2 mm
+  head room above the top washer today); recommend retaining compound on the 608 seats instead. Fin lobe slope left at 45.
+- **yaw_switch_mount** (print rot (1,0,0,180) kept): both insert holes are teardrops with a 0.5 mm lead-in cone at the mouth; 6 mm 45 deg root fillets
+  (wedges) on both plate faces under the platform, trimmed so the nut slots and screw slots stay open; `YS_ZB` 16.2 -> 17.8 (the switch and fin must follow the
+  1.6 mm that yaw_gap grew, otherwise the roller is 1.6 below the fin); KW11 top now 28.1, disc underside 32.2: **4.1 mm head room**.
+  Bed contact 549 mm2 (was 0/LOW). Remaining small roofs (<= 7.5 mm span, 50 mm2) are the nut slots' 45 deg lead edges.
+- **socket_boss** (print rot kept): flange now 4.0..11.0 (SB_FL_T 7.0, flush with the socket mouth, so it sits flat on the bed: bed contact 2014 mm2);
+  spigot lifted 0.2 (SB_LIFT) so the flange, not the spigot, clamps the disc; socket floor/bayonet z unchanged (abs +2.0). Counterbore floor 7.8 -> 3.8 mm under the
+  head. Left: the 24 mm socket-floor bridge (2 mm, existing wave 1 [med], print with slow bridges); underside spigot/flange corner stays sharp (mates the disc hole).
+- **platter_disc / _250**: 0.3 mm lead-ins (faceted frusta) on the bore and the 3 screw holes at the bed face; label text 4 -> 5 mm. Not done: disc_t 6 / ribs for the 250
+  (shared param, Rob's call), the notch apex radius (low), slicer notes (prime tower placement) are advice only.
+- **platter_inlay / _250**: unchanged except the label size.
+- **holder_hex_key**: both thumbscrew holes teardrops; hex socket through `B.hex_pocket` with 0.8 mm 45 deg lead-in (6 edges); 1.5 mm chamfer at the column/plug step.
+- **yaw_mesh_jig** (NEW, in PARTS, 14 x 71.5 x 3, flat, no rotation): 8.3 hole on the axle bolt, 5.2 hole on the motor SHAFT at 56.35 mm. **Deviation from the review text:**
+  the review says a 22.3 hole on the motor boss, but the 22 mm boss is 2 mm *below* the deck top inside the 23 slot, so a flat jig cannot reach it; the shaft locates equally well.
+- vitamins: lower washer stack now `yaw_gap` thick (3.2); CLASH_SKIP has the jig's pairs.
+
+### Other modules / docs
+- holders.py / pitch.py: nothing moved (plug z0 = disc_z + 2.0, axis_z follows HUB_H). The socket flange top is now at disc_z + 11 (was + 8.5): check any holder
+  that sits on the platter within r 29.5 (clash run says none).
+- assembly.md: motor first (screws loose), jig on deck (M8 bolt fitted without washers), tighten 4 motor screws, remove jig, add washers (2 x 1.6 = the feeler), hub, then pinion from above with
+  its bottom level with the hub gear (use a washer as the feeler); grub nut corners up. BOM: motor screws M3x8 button head + M3 washers, M3x6 grub, disc screws M3x12 (3) in the socket boss,
+  KW11 bracket screws +2 mm (wall pad), M8 socket-cap screw. parts.csv: add yaw_mesh_jig.
+- lib/body.py `tight_zmin` is the reason the disc/hub exports take 15-40 min per part: needs a cheaper version (e.g. only the lowest planar faces).

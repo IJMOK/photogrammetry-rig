@@ -29,9 +29,15 @@ import FreeCAD as App
 import Part
 
 from lib import bayonet, gears, targets
-from lib.body import cyl, d_prism, hex_prism
+from lib import body as B
+from lib.body import cyl, d_prism
 
 V = App.Vector
+
+
+def _up(name):
+    """Print +Z in the part's modelling frame (for teardrops)."""
+    return B.up_for(PARTS[name][3])
 
 HUB_H = 29.0            # hub height above its base (26 -> 29, 10 Dec: KW11 screw heads cleared the disc by -2.5)
 HUB_BODY_D = 40.0
@@ -75,22 +81,56 @@ def housing_extent(P):
     return -P.housing_hw, P.housing_hw, y0, y1
 
 
+def _rr_wire(x0, x1, y0, y1, r, z):
+    """Closed rounded-rectangle wire at height z (8 edges, starts at (x0+r, y0))."""
+    k = r * (1 - math.sqrt(0.5))
+    e = [Part.makeLine(V(x0 + r, y0, z), V(x1 - r, y0, z)),
+         Part.Arc(V(x1 - r, y0, z), V(x1 - k, y0 + k, z), V(x1, y0 + r, z)).toShape(),
+         Part.makeLine(V(x1, y0 + r, z), V(x1, y1 - r, z)),
+         Part.Arc(V(x1, y1 - r, z), V(x1 - k, y1 - k, z), V(x1 - r, y1, z)).toShape(),
+         Part.makeLine(V(x1 - r, y1, z), V(x0 + r, y1, z)),
+         Part.Arc(V(x0 + r, y1, z), V(x0 + k, y1 - k, z), V(x0, y1 - r, z)).toShape(),
+         Part.makeLine(V(x0, y1 - r, z), V(x0, y0 + r, z)),
+         Part.Arc(V(x0, y0 + r, z), V(x0 + k, y0 + k, z), V(x0 + r, y0, z)).toShape()]
+    return Part.Wire(e)
+
+
+HS_C = 3.0              # housing deck/wall inside chamfer (long walls and the far end)
+HS_C_MOTOR = 1.5        # at the motor-side end wall (the motor face is only 2.0 from it)
+HS_PATCH_T = 1.6        # extra wall thickness round the yoke bosses (2.4 -> 4.0)
+HS_PATCH_Y = (-33.0, 13.0)
+HS_PATCH_Z = (-33.0, -11.0)
+HS_BOSS_R = 6.0
+
+
 def yaw_housing(P):
+    up = _up("yaw_housing")
     my = _motor_y(P)
     x0, x1, y0, y1 = housing_extent(P)
     zb = -P.housing_depth
     outer = _rounded_rect(x0, x1, y0, y1, CORNER_R, zb, P.housing_depth)
     w = P.wall_t
-    inner = _rounded_rect(x0 + w, x1 - w, y0 + w, y1 - w, CORNER_R - w, zb - 1, P.housing_depth - P.deck_t + 1)
-    s = outer.cut(inner)
+    ri = CORNER_R - w
+    # the pocket: straight walls, then a 45 deg lead into the deck underside (inside chamfer, 3 mm;
+    # 1.5 at the end wall nearest the motor). Added material only: the motor face keeps |x| < 21.15.
+    ztop = -P.deck_t
+    low = _rounded_rect(x0 + w, x1 - w, y0 + w, y1 - w, ri, zb - 1, (ztop - HS_C) - (zb - 1))
+    wb = _rr_wire(x0 + w, x1 - w, y0 + w, y1 - w, ri, ztop - HS_C)
+    wt = _rr_wire(x0 + w + HS_C, x1 - w - HS_C, y0 + w + HS_C_MOTOR, y1 - w - HS_C, 0.8, ztop)
+    lead = Part.makeLoft([wb, wt], True, False)
+    s = outer.cut(low.fuse(lead))
 
     # axle boss under the deck (the nyloc bears on it)
     s = s.fuse(cyl(24.0, 10.0, 0, 0, -P.deck_t - 10.0))
-    # side insert bosses for the yoke arms (pitch stage), 2 per side
+    # side insert bosses for the yoke arms (pitch stage), 2 per side, d12, on a 4 mm thick wall patch
     pads = []
     for sx in (-1, 1):
+        xa = sx * (P.housing_hw - w)
+        pt = Part.makeBox(HS_PATCH_T + 0.02, HS_PATCH_Y[1] - HS_PATCH_Y[0], HS_PATCH_Z[1] - HS_PATCH_Z[0],
+                          V(min(xa, xa - sx * HS_PATCH_T) - 0.01, HS_PATCH_Y[0], HS_PATCH_Z[0]))
+        s = s.fuse(pt)
         for y in (5.0, -25.0):
-            b = Part.makeCylinder(4.5, 6.0, V(sx * (P.housing_hw - w), y, -22.0), V(-sx, 0, 0))   # screw heads inside (inserts in the arms)
+            b = Part.makeCylinder(HS_BOSS_R, 6.0, V(sx * (P.housing_hw - w), y, -22.0), V(-sx, 0, 0))   # screw heads inside (inserts in the arms)
             pads.append((sx, y))
             s = s.fuse(b)
     cuts = [cyl(P.m8_clear, 30.0, 0, 0, -P.deck_t - 12.0)]
@@ -101,36 +141,51 @@ def yaw_housing(P):
         for sy in (-1, 1):
             cuts.append(_slot(P.m3_clear, 2.0, P.deck_t + 2, sx * hb, my + sy * hb, -P.deck_t - 1))
     for sx, y in pads:
-        cuts.append(Part.makeCylinder(P.m3_clear / 2.0, w + 6.0 + 1.0,
-                                      V(sx * (P.housing_hw + 0.01), y, -22.0), V(-sx, 0, 0)))
+        cuts.append(B.teardrop(P.m3_clear, w + 6.0 + 1.0, V(sx * (P.housing_hw + 0.01), y, -22.0), V(-sx, 0, 0), up))
     # yaw home A3144 (TO-92S) face up in the deck under the gear's magnet; legs bent down through a slot
     hx, hy = yaw_mag_xy()
     cuts.append(Part.makeBox(4.3, 3.3, 1.8 + 0.01, V(hx - 2.15, hy - 1.65, -1.8)))
     cuts.append(Part.makeBox(4.3, 1.2, P.deck_t + 1, V(hx - 2.15, hy - 1.65 - 0.6, -P.deck_t - 0.5)))
-    # yaw switch bracket: 2x M3 countersunk through the -X wall (heads flush inside)
+    # yaw switch bracket: 2x M3 countersunk through the -X wall; a d10 x 2 pad inside carries the heads
+    # (the wall alone left 0.75 mm under the head), heads flush with the pad face
     for y, z in YS_SCREW_YZ:
-        cuts.append(Part.makeCylinder(P.m3_clear / 2.0, w + 2, V(-P.housing_hw - 1, y, z), V(1, 0, 0)))
-        cuts.append(Part.makeCone(1.7, 3.3, 1.65, V(-P.housing_hw + w - 1.65 + 0.01, y, z), V(1, 0, 0)))
+        s = s.fuse(Part.makeCylinder(5.0, 2.0 + 0.01, V(-P.housing_hw + w - 0.01, y, z), V(1, 0, 0)))
+        cuts.append(B.teardrop(P.m3_clear, w + 2 + 2.0, V(-P.housing_hw - 1, y, z), V(1, 0, 0), up))
+        cuts.append(Part.makeCone(1.7, 3.3, 1.65, V(-P.housing_hw + w + 2.0 - 1.65 + 0.01, y, z), V(1, 0, 0)))
+    # cable: wire path for the KW11 (2.5 hole next to the bracket) and two tie-wrap slots either side of the notch
+    cuts.append(B.teardrop(2.5, w + 2.0, V(-P.housing_hw - 1, YS_PLATE_Y[1] + 4.0, -14.0), V(1, 0, 0), up))
+    for sx in (-1, 1):
+        cuts.append(Part.makeBox(3.0, w + 2, 1.5, V(sx * 12.5 - 1.5, y0 - 1, -30.0)))
     # cable slot in the back wall, open at the bottom edge
     cuts.append(Part.makeBox(16.0, w + 2, 12.0, V(-8.0, y0 - 1, zb - 1)))
-    for c in cuts:
-        s = s.cut(c)
+    for i, c in enumerate(cuts):
+        s = B.cut_checked(s, c, f"yaw_housing cut {i}", 0.3)
     return s.removeSplitter()
 
 
 def yaw_pinion(P):
     my = _motor_y(P)
     z0 = _hub_z(P)
+    up = _up("yaw_pinion")
     g = gears.gear(P.yaw_z1, P.yaw_mod, P.yaw_w, P.gear_pa, P.gear_backlash, P.helix_deg, +1)
     collar_h = 7.0
     g = g.fuse(cyl(18.0, collar_h, 0, 0, P.yaw_w - 0.01))
+    # 0.6 mm 45 deg lead where the collar meets the gear top (more would touch the hub's rim tip at r 46.5)
+    g = g.fuse(Part.makeCone(9.6, 9.0, 0.6, V(0, 0, P.yaw_w - 0.01)))
     g = g.cut(d_prism(P.dbore_d, P.shaft_flat + (P.dbore_d - P.shaft_d), P.yaw_w + collar_h + 2, 0, 0, -1))
     zc = P.yaw_w + collar_h / 2.0
-    # grub screw along +X onto the flat, M3 nut dropped in from the top
-    g = g.cut(Part.makeCylinder(P.m3_clear / 2.0, 10.0, V(0, 0, zc), V(1, 0, 0)))
-    g = g.cut(Part.makeBox(2.7, 5.9, collar_h, V(4.6, -2.95, zc - 2.95)))
+    # grub screw (M3x6) along +X onto the flat, M3 nut dropped in from the top, corners up.
+    # Slot moved in to x 4.2..6.9 so its corners stay 1.5 mm inside the collar (was 1.1)
+    g = B.cut_checked(g, B.teardrop(P.m3_clear, 10.0, V(0, 0, zc), V(1, 0, 0), up), "pinion grub hole")
+    g = B.cut_checked(g, Part.makeBox(2.7, 5.9, collar_h, V(4.2, -2.95, zc - 2.95)), "pinion nut slot")
     g.translate(V(0, my, z0))
     return g.removeSplitter()
+
+
+def _revolve(pts):
+    """Solid of revolution about Z from (r, z) points (closed triangle/polygon)."""
+    v = [V(r, 0, z) for r, z in pts] + [V(pts[0][0], 0, pts[0][1])]
+    return Part.Face(Part.makePolygon(v)).revolve(V(0, 0, 0), V(0, 0, 1), 360)
 
 
 WEB_T = 3.0             # gear web thickness between rim and hub
@@ -152,10 +207,10 @@ def yaw_mag_xy():
 YS_DEG = 245.0                       # where the switch sits (and the fin is drawn: yaw 0 = home)
 YS_RIN = 54.0                        # switch body inner edge from the yaw axis
 YS_S1 = 3.0                          # body's roller end along the tangent
-YS_ZB = 16.2                         # switch body bottom (abs z): roller level with the fin tip
+YS_ZB = 17.8                         # switch body bottom (abs z): roller level with the fin tip (16.2 + the 1.6 that yaw_gap grew)
 KW_L, KW_H, KW_T, KW_HOLES = 27.8, 15.9, 10.3, 22.2
 KW_HOLE_IN = 5.15                    # hole line in from the body edge opposite the lever
-FIN_R1, FIN_R2 = 44.0, 53.0          # fin tip from / to (roller pushed out to ~53)
+FIN_R1, FIN_R2 = 44.0, 52.0          # fin tip from / to (roller pushed out to ~52: a KW11 lever has ~4 mm of travel)
 FIN_Z0, FIN_Z1 = 18.0, 21.5          # fin tip, gear-local z (abs = + yaw_gap)
 YS_PLATE_Y = (-70.0, -46.0)          # bracket plate on the -X wall
 YS_PLATE_T = 7.0
@@ -178,7 +233,9 @@ def _fin(P):
     w = 2.5
     # inside the rim's solid band up to the rim top (the pinion's teeth reach r 43.6 there), then out to FIN_R1
     wall = Part.makeBox(40.0 - 19.0, 2 * w, FIN_Z1 - WEB_T, V(19.0, -w, WEB_T))
-    wall = wall.fuse(Part.makeBox(FIN_R1 - 39.0, 2 * w, FIN_Z1 - P.yaw_w - 1.5, V(39.0, -w, P.yaw_w + 1.5)))   # 1.5 over the pinion teeth
+    zs = P.yaw_w + 1.5                              # 1.5 over the pinion teeth
+    prof = [V(39.0, -w, zs), V(40.0, -w, zs), V(FIN_R1, -w, zs + FIN_R1 - 40.0), V(FIN_R1, -w, FIN_Z1), V(39.0, -w, FIN_Z1), V(39.0, -w, zs)]
+    wall = wall.fuse(Part.Face(Part.makePolygon(prof)).extrude(V(0, 2 * w, 0)))     # 45 deg underside beyond the rim top
     zt0 = FIN_Z0 - (FIN_R2 - 4.0 - FIN_R1)          # 45 deg underside starts here at FIN_R1
     pts = [(FIN_R1, -8.0), (FIN_R2 - 4.0, -8.0), (FIN_R2, -2.0), (FIN_R2, 2.0), (FIN_R2 - 4.0, 8.0), (FIN_R1, 8.0)]
     lobe = Part.Face(Part.makePolygon([V(x, y, zt0) for x, y in pts] + [V(pts[0][0], pts[0][1], zt0)])).extrude(V(0, 0, FIN_Z1 - zt0))
@@ -193,26 +250,42 @@ def _fin(P):
     return f
 
 
+YS_FILLET = 6.0         # root fillet (45 deg wedge) between the plate and the platform underside
+
+
 def yaw_switch_mount(P):
     """KW11-3Z bracket on the housing's -X wall (2x M3 csk from inside, fitted
     before the motor). The switch sits on the platform: 2x M3 through radial
-    slots into nuts underneath, slide it to set the roller pressure."""
+    slots into nuts underneath, slide it to set the roller pressure.
+    Printed upside down (switch seat on the bed, plate standing up)."""
+    up = _up("yaw_switch_mount")
     s0 = YS_S1 - KW_L
     m = 2.0
     plat = Part.makeBox(KW_L + 2 * m, KW_H + 2 * m, 4.0, V(s0 - m, -(YS_RIN + KW_H + m), YS_ZB - 4.0))
+    tools = []
     for x, y in _ys_holes_local():
-        plat = plat.cut(Part.makeBox(P.m3_clear, P.m3_clear + 6.0, 6.0, V(x - P.m3_clear / 2.0, y - P.m3_clear / 2.0 - 3.0, YS_ZB - 5.0)))
-        plat = plat.cut(Part.makeBox(5.9, 5.9 + 6.0, 2.6, V(x - 2.95, y - 2.95 - 3.0, YS_ZB - 4.01)))   # nut slot
+        tools.append(Part.makeBox(P.m3_clear, P.m3_clear + 6.0, 6.0, V(x - P.m3_clear / 2.0, y - P.m3_clear / 2.0 - 3.0, YS_ZB - 5.0)))
+        tools.append(Part.makeBox(5.9, 5.9 + 6.0, 2.6, V(x - 2.95, y - 2.95 - 3.0, YS_ZB - 4.01)))   # nut slot
+    for t in tools:
+        plat = plat.cut(t)
     plat = _ys_place(plat)
     x0 = -P.housing_hw
-    plate = Part.makeBox(YS_PLATE_T, YS_PLATE_Y[1] - YS_PLATE_Y[0], YS_ZB - 4.0 + 0.01 + 16.0,
-                         V(x0 - YS_PLATE_T, YS_PLATE_Y[0], -16.0))
+    ty0, ty1 = YS_PLATE_Y
+    zp = YS_ZB - 4.0
+    plate = Part.makeBox(YS_PLATE_T, ty1 - ty0, zp + 0.01 + 16.0, V(x0 - YS_PLATE_T, ty0, -16.0))
     s = plate.fuse(plat)
     # web joining the plate top to the platform
-    bb = plat.BoundBox
-    s = s.fuse(Part.makeBox(YS_PLATE_T, YS_PLATE_Y[1] - YS_PLATE_Y[0], 4.0, V(x0 - YS_PLATE_T, YS_PLATE_Y[0], YS_ZB - 4.0)))
+    s = s.fuse(Part.makeBox(YS_PLATE_T, ty1 - ty0, 4.0, V(x0 - YS_PLATE_T, ty0, zp)))
+    # 6 mm root fillets (45 deg wedges) under the platform on both faces of the plate; kept clear of the nut and screw slots
+    for xf, d in ((x0 - YS_PLATE_T, -1.0), (x0, 1.0)):
+        wdg = Part.Face(Part.makePolygon([V(xf, ty0, zp + 0.01), V(xf + d * YS_FILLET, ty0, zp + 0.01),
+                                          V(xf, ty0, zp - YS_FILLET), V(xf, ty0, zp + 0.01)])).extrude(V(0, ty1 - ty0, 0))
+        for t in tools:
+            wdg = wdg.cut(_ys_place(t.copy()))
+        s = s.fuse(wdg)
     for y, z in YS_SCREW_YZ:
-        s = s.cut(Part.makeCylinder(P.insert_d / 2.0, P.insert_l + 0.5, V(x0 + 0.01, y, z), V(-1, 0, 0)))
+        s = B.cut_checked(s, B.teardrop(P.insert_d, P.insert_l + 0.5, V(x0 + 0.01, y, z), V(-1, 0, 0), up), "switch mount insert hole")
+        s = s.cut(Part.makeCone(P.insert_d / 2.0 + 0.5, P.insert_d / 2.0, 0.5, V(x0 + 0.01, y, z), V(-1, 0, 0)))   # lead-in for the insert
     return s.removeSplitter()
 
 
@@ -241,19 +314,34 @@ def platter_hub_gear(P):
     tool = tool.fuse(cyl(MAG_D, MAG_H + 1, mx, my_, -1))                          # yaw home magnet, face flush underneath
     g = g.cut(tool.removeSplitter())
 
+    # 3 mm inside chamfers where the web meets the hub and the rim wall (45 deg wedges, kept off the windows)
+    wins = None
+    for i in range(6):
+        a = math.radians(30 + 60 * i)
+        rw = (hub_r + rim_in) / 2.0
+        c = cyl(rim_in - hub_r - 4.0, 12.0, rw * math.cos(a), rw * math.sin(a), -1)
+        wins = c if wins is None else wins.fuse(c)
+    wedges = _revolve([(hub_r - 0.5, WEB_T - 0.01), (hub_r + 3.0, WEB_T - 0.01), (hub_r - 0.5, WEB_T + 3.5)]).fuse(
+        _revolve([(rim_in + 0.5, WEB_T - 0.01), (rim_in - 3.0, WEB_T - 0.01), (rim_in + 0.5, WEB_T + 3.5)]))
+    wedges = wedges.cut(wins)
+
     hub = cyl(HUB_BODY_D, HUB_H)
     hub = hub.fuse(cyl(P.hub_flange_d, FLANGE_T, 0, 0, HUB_H - FLANGE_T))
+    # 45 deg skirt under the flange and the screw bosses: r 20 at HUB_H-11.5 out to r 28.5 at the flange underside
+    zf = HUB_H - FLANGE_T
+    hub = hub.fuse(_revolve([(hub_r - 1.0, zf - 8.5 - 1.0), (hub_r + 8.5, zf), (hub_r - 1.0, zf)]))
     bosses = []
     for x, y in _screw_xy():
         hub = hub.fuse(cyl(9.0, P.insert_l + 1.0, x, y, HUB_H - P.insert_l - 1.0))
         bosses.append((x, y))
     seat_h = 2 * P.b608_w
     hub = hub.cut(cyl(P.b608_seat, seat_h + 1, 0, 0, -1))
+    hub = hub.cut(Part.makeCone(P.b608_seat / 2.0 + 1.0, P.b608_seat / 2.0, 1.0, V(0, 0, -0.5)))   # 0.5 mm lead-in at the seat mouth (bed face)
     hub = hub.cut(cyl(RECESS_D, HUB_H, 0, 0, seat_h))        # leaves a lip over the outer races
     for x, y in bosses:
         hub = hub.cut(cyl(P.insert_d, P.insert_l + 0.01, x, y, HUB_H - P.insert_l))
     mag_boss = cyl(10.0, WEB_T + 1.8, mx, my_, 0).cut(cyl(MAG_D, MAG_H + 1, mx, my_, -1))   # closes the pocket above the web
-    s = g.fuse(hub.fuse(mag_boss).fuse(_fin(P)))
+    s = g.fuse(hub.fuse(mag_boss).fuse(_fin(P)).fuse(wedges))
     s.translate(V(0, 0, z0))
     return s.removeSplitter()
 
@@ -361,7 +449,7 @@ def texture_faces(P, dia):
     solids = [f.extrude(V(0, 0, P.tex_h)) for f in faces]
     solids += [_marker_solid(m, P.tex_h) for m in marker_list]
     for x, y, rot in labels:
-        t = text_solid(f"{P.scale_mm:g} mm", 4.0, P.tex_h, 0, 0, 0)
+        t = text_solid(f"{P.scale_mm:g} mm", 5.0, P.tex_h, 0, 0, 0)
         if t:
             t.rotate(V(0, 0, 0), V(0, 0, 1), rot)
             t.translate(V(x, y, 0))
@@ -371,7 +459,8 @@ def texture_faces(P, dia):
 
 SB_FLOOR = 2.0          # socket floor under the plug
 SB_FL_D = 2 * INSERT_R + 11.0   # socket boss flange, over the 3 screws
-SB_FL_T = 4.5           # flange: 3.2 counterbore for the M3 cap + 1.3 under it
+SB_LIFT = 0.2           # spigot bottom stands this far off the hub, so the flange (not the spigot) clamps the disc
+SB_FL_T = 7.0           # flange 4.0 .. 11.0: top flush with the socket mouth (prints flat on the bed); 3.2 counterbore + 3.8 under the head
 SB_CLEAR = 0.3          # spigot in the disc's centre hole (diametral)
 
 
@@ -393,17 +482,28 @@ def socket_boss(P):
     with the same 3 M3 screws. Shared by both platters."""
     z0 = _disc_z(P)
     boss_d = bayonet.socket_boss_d(P)
-    s = cyl(boss_d, SB_FLOOR + P.bay_depth)
+    s = cyl(boss_d, SB_FLOOR + P.bay_depth - SB_LIFT, 0, 0, SB_LIFT)
     s = s.fuse(cyl(SB_FL_D, SB_FL_T, 0, 0, P.disc_t))
     tool = bayonet.socket_tool(P)
     tool.translate(V(0, 0, SB_FLOOR))
     s = s.cut(tool)
     top = P.disc_t + SB_FL_T
     for x, y in _screw_xy():
-        s = s.cut(cyl(P.m3_clear, top + 2, x, y, -1))
-        s = s.cut(cyl(6.5, 3.2 + 1, x, y, top - 3.2))      # socket-cap counterbore
+        s = B.cut_checked(s, cyl(P.m3_clear, top + 2, x, y, -1), "socket_boss screw hole", 0.4)
+        s = B.cut_checked(s, cyl(6.5, 3.2 + 1, x, y, top - 3.2), "socket_boss counterbore", 0.4)      # socket-cap counterbore
     s.translate(V(0, 0, z0))
     return s.removeSplitter()
+
+
+CHAMFER_DISC = True
+
+
+def _frustum(r1, r2, h, x, y, z, n):
+    """Faceted cone frustum (n sides, r1 at z, r2 at z + h); circumscribes the circles so the lead-in is never smaller."""
+    k = 1.0 / math.cos(math.pi / n)
+    def ring(r, zz):
+        return Part.makePolygon([V(x + r * k * math.cos(2 * math.pi * i / n), y + r * k * math.sin(2 * math.pi * i / n), zz) for i in range(n + 1)])
+    return Part.makeLoft([ring(r1, z), ring(r2, z + h)], True, True)
 
 
 def _disc_parts(P, dia):
@@ -420,6 +520,14 @@ def _disc_parts(P, dia):
     s = s.cut(Part.Face(Part.makePolygon([V(0, r - a["notch_d"], 0), V(a["notch_w"] / 2 + 1.0, r + 1.0, 0),
                                           V(-a["notch_w"] / 2 - 1.0, r + 1.0, 0), V(0, r - a["notch_d"], 0)]))
               .extrude(V(0, 0, P.disc_t + 2)).translated(V(0, 0, -1)))
+    # 0.3 mm 45 deg lead-ins on the bore and screw holes at the bed face (the top: the disc prints face down).
+    # Faceted frusta, not cones: tight_zmin's distToShape never finishes on a textured disc with conical faces.
+    rb = bayonet.socket_boss_d(P) / 2.0 + SB_CLEAR / 2.0
+    if CHAMFER_DISC:
+      s = s.cut(_frustum(rb, rb + 0.6, 0.6, 0, 0, P.disc_t - 0.3, 72))
+    for x, y in _screw_xy():
+      if CHAMFER_DISC:
+        s = s.cut(_frustum(P.m3_clear / 2.0, P.m3_clear / 2.0 + 0.6, 0.6, x, y, P.disc_t - 0.3, 16))
     solids, n = texture_faces(P, dia)
     tex = Part.makeCompound(solids)
     tex.translate(V(0, 0, P.disc_t - P.tex_h))
@@ -453,17 +561,34 @@ def platter_inlay(P, dia=None):
 
 def holder_hex_key(P):
     z0 = _disc_z(P) + 2.0                                 # plug bottom on the socket floor
+    up = _up("holder_hex_key")
     s = bayonet.plug(P)
     col_d = 20.0
     top = P.bay_depth + P.holder_h
     s = s.fuse(cyl(col_d, P.holder_h + 0.01, 0, 0, P.bay_depth - 0.01))
+    # 1.5 mm 45 deg chamfer where the column meets the plug top (inside r 11.5 < the socket mouth r 12.15)
+    s = s.fuse(Part.makeCone(col_d / 2.0 + 1.5, col_d / 2.0, 1.5, V(0, 0, P.bay_depth - 0.01)))
     af = P.hex_af + P.tol_hole
     depth = 15.0
-    s = s.cut(hex_prism(af, depth + 1, 0, 0, top - depth))
+    # hex socket with a 0.8 mm 45 deg lead-in on all six mouth edges (af already includes the fit: clear = 0)
+    s = B.cut_checked(s, B.hex_pocket(af, depth, V(0, 0, top), V(0, 0, -1), lead=0.8, through=1.0, clear=0.0), "hex key socket")
     zt = top - 7.0                                        # thumbscrew into an insert, onto a flat
-    s = s.cut(Part.makeCylinder(P.insert_d / 2.0, P.insert_l, V(col_d / 2.0 + 0.01, 0, zt), V(-1, 0, 0)))
-    s = s.cut(Part.makeCylinder(P.m3_clear / 2.0, col_d / 2.0, V(col_d / 2.0, 0, zt), V(-1, 0, 0)))
+    s = B.cut_checked(s, B.teardrop(P.insert_d, P.insert_l, V(col_d / 2.0 + 0.01, 0, zt), V(-1, 0, 0), up), "hex key insert hole")
+    # the rest of the screw hole runs through the insert bore and into the hex socket: little of it is new material
+    s = B.cut_checked(s, B.teardrop(P.m3_clear, col_d / 2.0, V(col_d / 2.0, 0, zt), V(-1, 0, 0), up), "hex key screw hole", min_frac=0.08)
     s.translate(V(0, 0, z0))
+    return s.removeSplitter()
+
+
+def yaw_mesh_jig(P):
+    """Printed gauge for setting the motor with the hub OFF: lay it on the deck, the 8.3 hole on the M8 axle
+    bolt (fitted without washers) and the 5.2 hole on the motor shaft, centres exactly the gear centre
+    distance apart; tighten the 4 motor screws, remove the jig, then fit washers, hub and pinion.
+    (The motor boss sits 2 mm below the deck top inside the 23 slot, so the jig locates on the shaft.)"""
+    my = _motor_y(P)
+    t, wd = 3.0, 14.0
+    s = Part.makeBox(wd, -my, t, V(-wd / 2.0, my, 0)).fuse(cyl(wd, t, 0, 0, 0)).fuse(cyl(wd, t, 0, my, 0))
+    s = s.cut(cyl(P.m8_clear, t + 2, 0, 0, -1)).cut(cyl(P.shaft_d + 0.2, t + 2, 0, my, -1))
     return s.removeSplitter()
 
 
@@ -477,6 +602,7 @@ PARTS = {
     "platter_inlay": (platter_inlay, "PLA/PETG white (AMS slot 2)", "part of platter_disc: the first 0.2 mm layer", (1, 0, 0, 180)),
     "platter_disc_250": (lambda P: platter_disc(P, P.platter_max_d), "PLA/PETG black (AMS slot 1)", "fills the bed, FACE DOWN, with platter_inlay_250 in white", (1, 0, 0, 180)),
     "platter_inlay_250": (lambda P: platter_inlay(P, P.platter_max_d), "PLA/PETG white (AMS slot 2)", "part of platter_disc_250", (1, 0, 0, 180)),
+    "yaw_mesh_jig": (yaw_mesh_jig, "PETG", "flat, any face down: setting gauge for the yaw motor (not part of the finished rig)", None),
     "holder_hex_key": (holder_hex_key, "PETG", "plug down, hex socket up", None),
     "yaw_switch_mount": (yaw_switch_mount, "PETG", "upside down: switch seat on the bed, plate standing up; alternative to the deck hall", (1, 0, 0, 180)),
 }
@@ -497,7 +623,7 @@ def vitamins(P):
         out[f"608_{k + 1}"] = b
     zt = z + 2 * P.b608_w
     out["m8_bolt"] = cyl(13.0, 8.0, 0, 0, zt + 1.6).fuse(cyl(8.0, 45.0, 0, 0, zt + 1.6 - 45.0 + 0.01))
-    out["washers"] = cyl(16.0, 1.6, 0, 0, 0).fuse(cyl(16.0, 1.6, 0, 0, zt)).cut(cyl(8.4, 50, 0, 0, -10))
+    out["washers"] = cyl(16.0, P.yaw_gap, 0, 0, 0).fuse(cyl(16.0, 1.6, 0, 0, zt)).cut(cyl(8.4, 50, 0, 0, -10))
     out["kw11_yaw"] = kw11_yaw(P)
     return out
 
@@ -513,7 +639,10 @@ CLASH_SKIP = [("yaw_pinion", "platter_hub_gear"),
               ("platter_inlay", "platter_inlay_250"), ("socket_boss", "platter_disc_250"),
               ("socket_boss", "platter_inlay_250"), ("holder_hex_key", "platter_inlay_250"),
               ("platter_hub_gear", "vit_608_1"), ("platter_hub_gear", "vit_608_2"),
-              ("yaw_switch_mount", "vit_kw11_yaw"), ("yaw_switch_mount", "yaw_housing")]   # bolted together
+              ("yaw_switch_mount", "vit_kw11_yaw"), ("yaw_switch_mount", "yaw_housing"),   # bolted together
+              # the setting jig sits on the deck only while the motor is set (hub, washers, pinion off)
+              ("yaw_mesh_jig", "vit_washers"), ("yaw_mesh_jig", "vit_m8_bolt"), ("yaw_mesh_jig", "vit_nema17_yaw"),
+              ("yaw_mesh_jig", "yaw_pinion"), ("yaw_mesh_jig", "platter_hub_gear"), ("yaw_mesh_jig", "vit_608_1")]
 
 
 def preview_placements(P):
@@ -538,4 +667,5 @@ SOFTEN = {
     "socket_boss": {"protect": _bay_keep(lambda P: _disc_z(P) + SB_FLOOR, 0.5)},
     "holder_hex_key": {"protect": _bay_keep(lambda P: _disc_z(P) + 2.0)},
     "yaw_switch_mount": {"r_v": 1.5, "r_top": 0.8},
+    "yaw_mesh_jig": {"r_v": 3.0, "r_top": 0.5},
 }
