@@ -179,7 +179,14 @@ Order matters: build the gearbox on the upright before the cradle goes in.
 3. **Drive side.** The pivot bolt's head is captive in the carrier, and its
    nut is captive in the arm. So the arm is screwed onto the bolt while the
    carrier can still be held: before the planets, ring half B and the motor.
-   1. Bolt: M8×35 head into the hex pocket among the carrier's pins, thread
+   0. **Planet pins.** Three 6×20 steel dowels (6×24 also fits), or three
+      printed `pl_pin` stand-ins. Each pin is held at both ends: in the
+      carrier's blind hole and through the cap. Clamp the carrier and cap
+      together, lined up on the pins' positions, and run a 6.0 mm drill
+      through the holes on a drill press so both are straight and in line.
+      Press the pins into the carrier (a vice with soft jaws), square to the
+      plate.
+   1. Bolt: M8×35 head into the hex pocket in the carrier's centre, thread
       pointing inwards (towards the platter).
    2. Ring half A goes against the upright's outer face, with the carrier
       inside it and the bolt through the bearings. Two M3×40 hold it loosely
@@ -188,10 +195,12 @@ Order matters: build the gearbox on the upright before the cradle goes in.
       inner race, and a drop of medium thread-locker on the bolt thread. Drop
       an M8 nut into the drive arm's hex pocket (from above, with the arm
       lying so the pocket faces up). Spin the arm onto the
-      bolt from the inside while you hold the carrier's pins with pliers.
+      bolt from the inside while you hold the carrier by its two rim flats.
       Tighten it using the arm as a lever. The stack clamps solid: carrier,
       bearing inner races, arm. Its angle doesn't matter yet.
-   4. Planets: the three 18T planets go on the pins.
+   4. Planets: the three 18T planets go on the pins. They should spin
+      freely with very little rock (0.15 mm clearance). Run a 6 mm drill
+      through by hand to clear the print seam if one is tight.
    5. Sun: push it onto the pitch motor's shaft, flat to the grub, about
       0.5 mm off the motor boss, and **tighten the M3×4 grub here on the
       bench** (there is no nut trap; the grub self-taps a pilot hole). Later,
@@ -200,22 +209,36 @@ Order matters: build the gearbox on the upright before the cradle goes in.
    6. Ring half B goes on from the outside, twisting as it meshes with the
       planets' herringbone teeth. Turn it a tooth at a time until it closes
       flat on half A.
-   7. Carrier cap: on the pin tips, 3× M3×10 screwed straight into the pins.
+   7. Carrier cap: press it onto the pin tips until it sits flush with them;
+      a drop of CA on each pin tip if it is loose.
    8. Motor onto ring B: 4× M3×8. The sun slides in among the planets.
    9. All 4× M3×40 through both ring halves into the upright inserts.
 4. **Idle side.** Drop an M8 nut into the idle arm's pocket from above (lay
-   the arm so the pocket faces up). Push an
-   M8×35 + washer from the outside through the idle upright's bearings, and
-   tighten it into the arm while you hold the arm.
+   the arm so the pocket faces up). Sit an **M8×40** head in the
+   `counterweight`'s hex pocket (no washer: the arm's small boss bears on the
+   bearing's inner race). Push it from the outside through the idle upright's
+   bearings, arm pointing **straight up** with the cradle level. Tighten it
+   into the cradle arm while you hold the arm. The counterweight now turns
+   with the cradle.
+   **Weights:** an M8×80 through the counterweight's top hole, head on the
+   upright side, carries a stack of M8×30×1.5 steel penny washers, held by a
+   nyloc. About 40 washers (300 g) cut the worst holding torque from 0.78 to
+   0.50 N·m (`python tools/cad.py balance`). Add or remove washers until the
+   cradle, drivers off, drifts only slowly from +90°. Don't make it top-heavy:
+   it should still hang level.
 5. **Join.** Stand the turntable between the two uprights (the uprights are
    still loose) and bolt each arm to the housing with 2× M3×14 from
    **inside** the housing, through the side bosses into the arm's inserts.
    Reach in from the open underside with a short hex key.
 6. **Base.** With the cradle level, screw both uprights to the board
    (4 wood screws each). Check the cradle swings freely by hand from −45° to
-   +90° before powering anything. Stick a 2 mm rubber bumper on the idle arm's
-   leg face where it meets the upright's bracket at +90°: it is a soft stop
-   behind the firmware's 92° limit.
+   +90° before powering anything.
+   **Pitch stop.** Stick a 2 mm self-adhesive rubber bumper (8–10 mm round)
+   on the underside of `pitch_stop`. Screw the block to the idle upright's
+   bracket, beyond the switch, with 2× M3×14 into the 2 inserts. The leg
+   touches the rubber at 91.6°, just past the firmware's 91° cap. Even with
+   the rubber squashed flat the block stops it at about 92.8°, before the
+   KW11-3Z body (93.1°).
 7. **Home (choose one).**
    - **Microswitch:** screw the KW11-3Z to the idle upright's bracket
      (2× M3×16 into the inserts), roller hanging down. Tilt the cradle to

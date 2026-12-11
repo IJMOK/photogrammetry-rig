@@ -53,7 +53,10 @@ M8_HEAD_AF, M8_HEAD_H = 13.0, 5.3
 M8_NUT_AF, M8_NUT_H = 13.0, 6.5
 CAR_T = 7.0              # carrier output plate
 CAP_T = 3.0
-PIN_D = 7.0
+PIN_D = 6.0              # planet axles: 6 mm steel dowels (6x20..6x24) or printed pl_pin stand-ins (11 Dec, was printed 7 mm pins)
+PIN_L = 20.0             # stand-in / dowel length: flush with the cap's outer face
+PIN_PRESS = 0.1          # holes print this much under the pin (press); run a 6.0 drill through carrier + cap together if a pin goes in tight or crooked
+PIN_BOSS_D = PIN_D + 6.0 # boss round each pin under the planet: 3 mm wall
 RING_OD = 78.0
 RING_BOLT_R = 35.0         # 34 -> 35: 1.7 mm wall to the tooth roots
 GAP = 1.0                # spacer under each planet (pin-root fillet room)
@@ -226,8 +229,9 @@ TIE_W, TIE_T, TIE_GROOVE = 5.0, 2.2, 1.6
 TIE_PAIR = 6.0            # slot centres either side of the cable
 TIE_EDGE = 11.0           # pair centre this far in from the upright's edge (4 mm wall outside the outer slot)
 UP_HW_B = 45.0            # upright half width at the foot
-IDLE_HW_T, IDLE_TOP = 30.0, 32.0   # idle plate: half width at/above the axis, top above the axis (was 24 / 24)
+IDLE_HW_T, IDLE_TOP = 30.0, 36.0   # idle plate: half width at/above the axis, top above the axis (was 24 / 24; 36: wall over the gate tie)
 YAW_SLOT_Y, YAW_SLOT_Z, YAW_SLOT_W = 16.0, 20.0, 8.0   # idle upright: open slot from the +Y edge for the yaw cables
+YAW_GATE_Y = 24.0         # gate tie across the slot's mouth (Rob 11 Dec: keeps the cable in): slots above + below
 LEG_TIE_Z = (28.0, 75.0)  # arm leg ties: this far below the pitch axis, cable on the leg's flat +Y face
 LEG_TIE_WALL = 3.5        # leg wall between the slot and the +Y face
 BEAM_TIE_X = (60.0, 100.0)   # arm beam ties (cable inside the C-channel): x stations
@@ -268,7 +272,12 @@ def _up_tie_tools(P, drive):
         slot = Part.makeBox(UP_T + 2, IDLE_HW_T - YAW_SLOT_Y + 1, YAW_SLOT_W, V(x0 - 1, YAW_SLOT_Y, z0 - YAW_SLOT_W / 2))
         slot = slot.fuse(_xcyl(YAW_SLOT_W, x0 - 1, x1 + 1, YAW_SLOT_Y, z0))
         cuts.append(slot)
-        keep.append(Part.makeBox(UP_T + 4, IDLE_HW_T - YAW_SLOT_Y + 8, YAW_SLOT_W + 4, V(x0 - 2, YAW_SLOT_Y - YAW_SLOT_W / 2 - 2, z0 - YAW_SLOT_W / 2 - 2)))
+        # gate tie: a slot above and below the mouth, the band crosses the mouth on both faces
+        gz = YAW_SLOT_W / 2.0 + 2.5 + TIE_T / 2.0
+        for sz in (-1, 1):
+            cuts.append(Part.makeBox(UP_T + 2, TIE_W, TIE_T, V(x0 - 1, YAW_GATE_Y - TIE_W / 2, z0 + sz * gz - TIE_T / 2)))
+        cuts.append(Part.makeBox(TIE_GROOVE + 1, TIE_W, 2 * gz + TIE_T, V(x0 - 1, YAW_GATE_Y - TIE_W / 2, z0 - gz - TIE_T / 2)))
+        keep.append(Part.makeBox(UP_T + 4, IDLE_HW_T - YAW_SLOT_Y + 8, 2 * gz + TIE_T + 4, V(x0 - 2, YAW_SLOT_Y - YAW_SLOT_W / 2 - 2, z0 - gz - TIE_T / 2 - 2)))
     return cuts, keep
 
 
@@ -322,7 +331,7 @@ def _upright(P, drive):
     else:
         s = s.fuse(_xcyl(48.0, x0, x1, 0, az))
         # switch bracket reaching out towards -Y above the leg's sweep
-        s = s.fuse(Part.makeBox(UP_T, 60.0, 22.0, V(x0, HOME_SW_Y - 18.0, az + SW_Z0 - 2.0)))
+        s = s.fuse(Part.makeBox(UP_T, 60.0 + STOP_EXT, 22.0, V(x0, HOME_SW_Y - 18.0 - STOP_EXT, az + SW_Z0 - 2.0)))
     # foot flange outboard (the arm swings inboard), wood-screw holes
     foot_l = 40.0
     foot = Part.makeBox(foot_l, 2 * hw_b, 8.0, V(x1 - 0.01, -hw_b, bz))
@@ -363,8 +372,11 @@ def _upright(P, drive):
         for dy in (-SW_HOLES / 2.0, SW_HOLES / 2.0):
             s = s.cut(_xcyl(P.insert_d, x0 - 1, x0 + P.insert_l, HOME_SW_Y + dy, az + HOME_SW_Z))
             s = s.cut(Part.makeCone(P.insert_d / 2.0 + 0.4, P.insert_d / 2.0, 0.4, V(x0 - 0.01, HOME_SW_Y + dy, az + HOME_SW_Z), V(1, 0, 0)))
+        for z in _stop_screw_zs(P):              # pitch_stop: 2 inserts in the bracket's inner face
+            s = s.cut(_xcyl(P.insert_d, x0 - 1, x0 + P.insert_l, STOP_Y, z))
+            s = s.cut(Part.makeCone(P.insert_d / 2.0 + 0.4, P.insert_d / 2.0, 0.4, V(x0 - 0.01, STOP_Y, z), V(1, 0, 0)))
     for c in _up_tie_tools(P, drive)[0]:
-        s = B.cut_checked(s, c, "upright cable tie", 0.3)
+        s = B.cut_checked(s, c, "upright cable tie", 0.1)   # the gate groove is mostly the open slot
     return s.removeSplitter()
 
 
@@ -421,6 +433,97 @@ def upright_idle(P):
     return _upright(P, False).mirror(V(0, 0, 0), V(1, 0, 0))
 
 
+# ---------------------------------------------------------------- pitch stop (bumper)
+# 11 Dec (Rob): a modelled soft stop behind the firmware's 92 deg cap. The leg's
+# -Y face meets a 2 mm rubber pad under `pitch_stop` at STOP_DEG, before the
+# KW11-3Z body (hit at ~95). The block screws to the idle upright's bracket
+# (extended STOP_EXT towards -Y), beyond the switch, over the leg.
+STOP_DEG = 91.6         # rubber touches here; the block itself ~92.8 (rubber flat), KW11 body 93.1; firmware cap 91
+STOP_RUB = 2.0            # self-adhesive rubber bumper, stuck on the block's underside
+STOP_EXT = 20.0           # bracket extension past the switch
+STOP_Y0, STOP_Y1 = -94.0, -82.0
+STOP_Y = (STOP_Y0 + STOP_Y1) / 2.0
+
+
+def _stop_face_z(P):
+    """Underside of the block: the leg face's far corner (s = -STOP_Y0) touches the rubber at STOP_DEG."""
+    d = math.radians(STOP_DEG - 90.0)
+    return axis_z(P) + ARM_HW * math.cos(d) + (-STOP_Y0) * math.sin(d) + STOP_RUB
+
+
+def _stop_screw_zs(P):
+    az = axis_z(P)
+    top = az + SW_Z0 + 20.0
+    return (top - 11.0, top - 4.5)
+
+
+def _pitch_stop(P):
+    """+X (pre-mirror) frame: the block sits between the bracket's inner face and the leg's inner face line."""
+    az = axis_z(P)
+    x0 = up_x0(P)
+    xi = leg_x0(P) + 1.0
+    zb = _stop_face_z(P)
+    top = az + SW_Z0 + 20.0
+    s = Part.makeBox(x0 - xi, STOP_Y1 - STOP_Y0, top - zb, V(xi, STOP_Y0, zb))
+    for z in _stop_screw_zs(P):
+        s = s.cut(_xcyl(P.m3_clear, xi - 1, x0 + 1, STOP_Y, z))
+        s = s.cut(_xcyl(6.2, xi - 1, xi + 3.0, STOP_Y, z))        # M3 head counterbore (inboard face)
+    return s.removeSplitter()
+
+
+def pitch_stop(P):
+    return _pitch_stop(P).mirror(V(0, 0, 0), V(1, 0, 0))
+
+
+# ---------------------------------------------------------------- counterweight
+# 11 Dec (Rob): balances part of the cradle (CoG ~105 mm below the axis, see
+# python tools/cad.py balance). An arm on the idle pivot, outboard of the
+# upright, keyed to the M8 bolt head (the bolt turns with the cradle: its nut
+# is captive in the arm), pointing straight up at pitch 0. Its end takes an
+# M8 bolt with a stack of M8 x 30 penny washers (cw_mass). It stands CW_STAND
+# off the upright so the cables on the upright's outer face pass under it.
+CW_STAND = 8.0            # plate's inner face off the upright's outer face
+CW_T = 6.0                # plate thickness
+CW_W = 20.0
+CW_HUB_D = 28.0
+M8_HEAD_AF, M8_HEAD_H = 13.0, 5.3
+
+
+def _cw_x(P):
+    x1 = up_x0(P) + UP_T
+    c0 = x1 + BRG_PROUD                  # outer 608 inner race face
+    c1 = x1 + CW_STAND + CW_T            # outer face (on the bed)
+    return c0, c1
+
+
+def _counterweight(P):
+    az = axis_z(P)
+    c0, c1 = _cw_x(P)
+    r = P.cw_r
+    s = _xcyl(14.0, c0, c0 + 1.0, 0, az)                                  # bears on the inner race only
+    s = s.fuse(_xcyl(CW_HUB_D, c0 + 1.0, c1, 0, az))
+    s = s.fuse(Part.makeBox(CW_T, CW_W, r, V(c1 - CW_T, -CW_W / 2.0, az)))
+    s = s.fuse(_xcyl(26.0, c1 - CW_T, c1, 0, az + r))
+    s = s.removeSplitter()
+    s = B.cut_checked(s, _xcyl(P.m8_clear, c0 - 1, c1 + 1, 0, az), "cw pivot hole")
+    s = B.cut_checked(s, _hex_pocket(M8_HEAD_AF, M8_HEAD_H + 0.5, V(c1, 0, az), V(-1, 0, 0), V(0, 0, 1), lead=0.6, clear=0.3), "cw bolt head", 0.4)
+    s = B.cut_checked(s, _xcyl(P.m8_clear, c1 - CW_T - 1, c1 + 1, 0, az + r), "cw weight bolt")
+    return s.removeSplitter()
+
+
+def counterweight(P):
+    return _counterweight(P).mirror(V(0, 0, 0), V(1, 0, 0))
+
+
+def cw_weights(P):
+    """The washer stack (M8 x 30 x 1.5 steel penny washers, ~7.7 g each) outboard of the arm end, for the sweep."""
+    az = axis_z(P)
+    _, c1 = _cw_x(P)
+    n = max(1, round(P.cw_mass / 7.7))
+    s = Part.makeCylinder(15.0, n * 1.5 + 8.0, V(c1, 0, az + P.cw_r), V(1, 0, 0))
+    return s.mirror(V(0, 0, 0), V(1, 0, 0))
+
+
 # ---------------------------------------------------------------- planetary
 def _a_planet(P):
     return P.pl_mod * (P.pl_sun + P.pl_planet) / 2.0
@@ -468,8 +571,8 @@ def _planet(P, i):
     X = _xs(P)
     th = planet_angles(P)[i]
     g = gears.gear(P.pl_planet, P.pl_mod, P.pl_w, P.gear_pa, P.gear_backlash, P.helix_deg, -1,
-                   bore=PIN_D + P.tol_slide + P.tol_hole)
-    rb = (PIN_D + P.tol_slide + P.tol_hole) / 2.0          # 1 mm lead-in both ends of the bore (matches the pin-root fillet)
+                   bore=PIN_D + P.pin_clear + P.hole_shrink)
+    rb = (PIN_D + P.pin_clear + P.hole_shrink) / 2.0          # 1 mm lead-in both ends of the bore (matches the pin-root fillet)
     g = g.cut(Part.makeCone(rb + 1.01, rb, 1.01, V(0, 0, -0.01), V(0, 0, 1)))
     g = g.cut(Part.makeCone(rb, rb + 1.01, 1.01, V(0, 0, P.pl_w - 1.0), V(0, 0, 1)))
     a = _a_planet(P)
@@ -500,10 +603,10 @@ def pl_carrier(P):
         s = s.cut(Part.makeBox(CAR_T + 2, r, 14.0, V(X["c0"] - 1, fy if sg > 0 else -fy - r, az - 7.0)))
     for i in range(P.pl_n):
         y, z = _planet_pos(P, i)
-        s = s.fuse(_xcyl(PIN_D, X["c0"] + CAR_T - 0.01, X["k0"], y, z))
-        s = s.fuse(_xcyl(PIN_D + 3.0, X["c0"] + CAR_T - 0.01, X["g0"], y, z))   # spacer under the planet
-        s = s.fuse(Part.makeCone(PIN_D / 2.0 + 1.0, PIN_D / 2.0, 1.0, V(X["g0"] - 0.01, y, z), V(1, 0, 0)))   # 1 mm pin-root fillet
-        s = B.cut_checked(s, _xcyl(2.6, X["k0"] - 8.0, X["k0"] + 1, y, z), "carrier pilot")        # M3 self-tapping pilot
+        s = s.fuse(_xcyl(PIN_BOSS_D, X["c0"] + CAR_T - 0.01, X["g0"], y, z))   # spacer boss under the planet
+    for i in range(P.pl_n):                       # blind press holes: the pin is held here and in the cap (both ends)
+        y, z = _planet_pos(P, i)
+        s = B.cut_checked(s, _xcyl(_pin_hole_d(P), _pin_x0(P), X["g0"] + 1, y, z), "planet pin hole")
     s = s.cut(_xcyl(P.m8_clear, X["u1"] - 1, X["c0"] + CAR_T + 1, 0, az))
     s = B.cut_checked(s, _hex_pocket(M8_HEAD_AF, M8_HEAD_H + 0.2, V(X["c0"] + CAR_T, 0, az), V(-1, 0, 0), None, lead=0.8, clear=0.3), "carrier head", 0.4)
     return s.removeSplitter()
@@ -517,8 +620,34 @@ def pl_carrier_cap(P):
     s = s.cut(_xcyl(16.0, X["k0"] - 1, X["k1"] + 1, 0, az))              # sun collar passes through
     for i in range(P.pl_n):
         y, z = _planet_pos(P, i)
-        s = s.cut(_xcyl(P.m3_clear, X["k0"] - 1, X["k1"] + 1, y, z))
+        s = s.cut(_xcyl(_pin_hole_d(P), X["k0"] - 1, X["k1"] + 1, y, z))   # press onto the pin tips (a drop of CA if loose)
     return s.removeSplitter()
+
+
+def _pin_hole_d(P):
+    return PIN_D - PIN_PRESS + P.hole_shrink
+
+
+def _pin_x0(P):
+    """Pin's inner end: PIN_L back from the cap's outer face (floor under it in the carrier plate)."""
+    return _xs(P)["k1"] - PIN_L
+
+
+def _pin_at(P, i, d):
+    y, z = _planet_pos(P, i)
+    p = _xcyl(d, _pin_x0(P), _pin_x0(P) + PIN_L, y, z)
+    return p
+
+
+def pl_pin(P):
+    """Printed stand-in for a 6x20 steel dowel (print 3; drawn tol_pin oversize so it prints at 6.0).
+    0.4 mm chamfer each end for the press."""
+    p = _pin_at(P, 0, PIN_D + P.tol_pin)
+    try:
+        p = p.makeChamfer(0.4, [e for e in p.Edges if e.Curve.__class__.__name__ == "Circle"])
+    except Exception as ex:
+        B.WARN.append(f"pl_pin chamfer failed: {ex}")
+    return p
 
 
 def _ring_full(P):
@@ -592,11 +721,14 @@ PARTS = {
     "upright_idle": (upright_idle, "PETG", "on its inner face (608 seat down)", (0, 1, 0, 90)),
     "pl_sun": (pl_sun, "PETG", "collar up", (0, 1, 0, -90)),
     "pl_planet": (pl_planet, "PETG", "flat; print 3", (0, 1, 0, -90)),
-    "pl_carrier": (pl_carrier, "PETG", "plate down, pins up", (0, 1, 0, -90)),
+    "pl_carrier": (pl_carrier, "PETG", "plate down, pin bosses up", (0, 1, 0, -90)),
+    "pl_pin": (pl_pin, "PETG", "standing up (brim); print 3, stand-ins for 6x20 steel dowels", (0, 1, 0, -90)),
     "pl_carrier_cap": (pl_carrier_cap, "PETG", "flat", (0, 1, 0, -90)),
     "pl_ring_a": (pl_ring_a, "PETG", "upright-face side down", (0, 1, 0, -90)),
     "pl_ring_b": (pl_ring_b, "PETG", "motor face down", (0, 1, 0, 90)),
     "hall_home_pitch": (hall_home_pitch, "PETG", "as modelled (sensor skin on the bed); alternative to the KW11-3Z", None),
+    "pitch_stop": (pitch_stop, "PETG", "bracket face down (counterbores up); 2 mm rubber bumper on the underside", (0, 1, 0, -90)),
+    "counterweight": (counterweight, "PETG", "outer face down (bolt-head pocket on the bed); 4 walls, 40 % infill", (0, 1, 0, -90)),
 }
 
 
@@ -623,12 +755,15 @@ def vitamins(P):
     out["washer_carrier"] = _xcyl(WASH_OD, X["u1"] + BRG_PROUD, X["u1"] + BRG_PROUD + WASH_T, 0, az).cut(_xcyl(8.4, X["u1"], X["c0"] + 1, 0, az))
     sw = Part.makeBox(SW_T, SW_L, SW_H, V(up_x0(P) - SW_T, HOME_SW_Y - SW_L / 2.0, az + SW_Z0))
     out["kw11_home"] = sw.mirror(V(0, 0, 0), V(1, 0, 0))
+    out["planet_pins"] = Part.makeCompound([_pin_at(P, i, PIN_D) for i in range(P.pl_n)])
     return out
 
 
 # pairs that touch by design or are checked by 2D profile instead
 CLASH_SKIP = [("pl_sun", "pl_planet"), ("pl_planet", "pl_ring_a"), ("pl_planet", "pl_ring_b"),
               ("pl_sun", "vit_nema17_pitch"), ("pl_planet", "pl_carrier"),
+              ("pl_carrier", "vit_planet_pins"), ("pl_carrier_cap", "vit_planet_pins"),      # press fits
+              ("pl_pin", "vit_planet_pins"), ("pl_pin", "pl_carrier"), ("pl_pin", "pl_carrier_cap"),   # stand-in, same place
               ("hall_home_pitch", "vit_kw11_home")]          # alternatives: same place
 
 
@@ -647,7 +782,7 @@ def _up_protect(P):
 
 
 # edge finishing (lib/soften.py): gears as drawn; upright feet sit in the ply pockets
-SOFTEN = {"pl_sun": False, "pl_planet": False, "pl_ring_a": False, "pl_ring_b": False,
+SOFTEN = {"pl_pin": False, "pitch_stop": False, "counterweight": False, "pl_sun": False, "pl_planet": False, "pl_ring_a": False, "pl_ring_b": False,
           "upright_drive": {"r_v": 0.0, "r_top": 2.5, "c_in": 4.0, "protect": _up_protect},
           "upright_idle": {"r_v": 0.0, "r_top": 2.5, "c_in": 4.0, "protect": _up_protect},
           "cradle_arm_r": {"r_v": 5.0, "r_top": 2.0, "protect": lambda P: _arm_tie_tools(P)[1]},

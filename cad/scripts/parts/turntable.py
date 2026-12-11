@@ -568,7 +568,7 @@ def holder_hex_key(P):
     s = s.fuse(cyl(col_d, P.holder_h + 0.01, 0, 0, P.bay_depth - 0.01))
     # 1.5 mm 45 deg chamfer where the column meets the plug top (inside r 11.5 < the socket mouth r 12.15)
     s = s.fuse(Part.makeCone(col_d / 2.0 + 1.5, col_d / 2.0, 1.5, V(0, 0, P.bay_depth - 0.01)))
-    af = P.hex_af + P.tol_hole
+    af = P.hex_af + P.hex_clear
     depth = 15.0
     # hex socket with a 0.8 mm 45 deg lead-in on all six mouth edges (af already includes the fit: clear = 0)
     s = B.cut_checked(s, B.hex_pocket(af, depth, V(0, 0, top), V(0, 0, -1), lead=0.8, through=1.0, clear=0.0), "hex key socket")

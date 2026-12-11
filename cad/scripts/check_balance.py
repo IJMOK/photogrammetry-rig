@@ -23,7 +23,8 @@ def com(s):
 items = []
 for name, fn in [("yaw_housing", tt.yaw_housing), ("yaw_pinion", tt.yaw_pinion),
                  ("platter_hub_gear", tt.platter_hub_gear), ("holder_hex_key", tt.holder_hex_key),
-                 ("cradle_arm_r", pt.cradle_arm_r), ("cradle_arm_l", pt.cradle_arm_l)]:
+                 ("cradle_arm_r", pt.cradle_arm_r), ("cradle_arm_l", pt.cradle_arm_l),
+                 ("counterweight", pt.counterweight)]:
     s = fn(P)
     items.append((name, s.Volume * RHO * FILL, com(s)))
 disc = Part.makeCylinder(P.platter_d / 2.0, P.disc_t, V(0, 0, tt._disc_z(P)))
@@ -32,6 +33,7 @@ my = tt._motor_y(P)
 items.append(("nema17_yaw", P.nema_mass, V(0, my, -P.deck_t - P.nema_len / 2.0)))
 items.append(("2x 608 + M8 bolt", 2 * 12 + 30, V(0, 0, 10)))
 items.append(("object (wing)", 30, V(0, 0, az)))
+items.append((f"cw washers + M8 bolt", P.cw_mass + 30, V(0, 0, az + P.cw_r)))
 m = sum(i[1] for i in items)
 cg = sum((i[2] * i[1] for i in items), V()) * (1.0 / m)
 print(f"{'part':22s} {'g':>6s}  centre y, z")

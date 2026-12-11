@@ -10,6 +10,9 @@ tol_hole,0.2,mm,tol,added to every round hole diameter (printed holes come out s
 tol_fit,0.2,mm,tol,diametral clearance for a close sliding fit
 tol_slide,0.3,mm,tol,diametral clearance for a free slide / bayonet
 tol_press,0.1,mm,tol,diametral interference allowance for press fits
+tol_pin,0.2,mm,tol,printed pins / pegs drawn this much oversize (11 Dec test print: 6.0 pegs came out 5.8)
+hole_shrink,0.12,mm,tol,printed bores come out this much small (11 Dec: 6.40 drawn -> 6.28)
+pin_clear,0.15,mm,tol,running clearance gear bore on a printed pin, as printed (was tol_slide + tol_hole: 0.48-0.6 real slop)
 # --- fasteners ---
 insert_d,4.0,mm,fastener,M3 heat-set insert hole diameter (coupon 7 Dec: 4.0 best)
 insert_l,6.0,mm,fastener,M3 insert hole depth
@@ -20,7 +23,7 @@ m8_clear,8.3,mm,fastener,M8 hole (coupon 7 Dec: 8.3 best)
 b608_od,22.0,mm,bearing,608 outer diameter
 b608_id,8.0,mm,bearing,608 bore
 b608_w,7.0,mm,bearing,608 width
-b608_seat,22.25,mm,bearing,drawn 608 seat diameter (coupon 7 Dec: 22.25 best)
+b608_seat,22.1,mm,bearing,drawn 608 seat diameter (11 Dec test print: 22.1 good fit, 22.3 loose; coupon 7 Dec had 22.25)
 shaft_d,5.0,mm,motor,NEMA17 shaft diameter
 shaft_flat,4.5,mm,motor,NEMA17 shaft across the D flat
 dbore_d,5.4,mm,motor,drawn D-bore diameter (coupon 7 Dec: 5.3 too tight, use 5.4)
@@ -53,11 +56,11 @@ bay_lug_r,2.5,mm,bayonet,lug radial depth
 bay_lug_h,3,mm,bayonet,lug height
 bay_lug_z,2,mm,bayonet,lug bottom above plug bottom
 bay_turn,45,deg,bayonet,twist to lock
-bay_detent,0.5,mm,bayonet,radial bump on the groove outer wall (nub interference = this - 0.25; coupon v2 tests 0.4/0.5/0.6)
+bay_detent,0.4,mm,bayonet,(11 Dec: 0.5 barely twisted on the first coupon) radial bump on the groove outer wall (nub interference = this - 0.25; coupon v2 tests 0.4/0.5/0.6)
 bay_relief,0.6,mm,bayonet,lug radial relief except the nub (must exceed detent - 0.25 + 0.15)
 bay_nub_w,5,deg,bayonet,width of the full-height nub at each lug's trailing end
 bay_wedge_deg,3,deg,bayonet,groove ceiling ramp at the end of the turn: pulls the plug down onto the socket floor (stops ~1 deg rock); 0 = off
-bay_wedge_int,0.05,mm,bayonet,ceiling below the lug top at the end of the turn (light clamp)
+bay_wedge_int,0.0,mm,bayonet,ceiling below the lug top at the end of the turn (11 Dec: 0.05 -> 0, the first coupon barely twisted)
 # --- turntable (yaw) ---
 nema_shaft_l,24,mm,motor,shaft length beyond the motor face
 yaw_gap,3.2,mm,turntable,two M8 washers between deck and the lower 608 (sets the gear band height; 3.2 clears button-head motor screws under the 60T rim)
@@ -79,7 +82,8 @@ obj_len,120,mm,object,largest object to scan
 obj_w,60,mm,object,object width
 obj_centre_h,70,mm,object,object centre above platter top (pitch axis height)
 up_extra,20,mm,object,uprights this much taller than the tilt sweep needs (11 Dec: lens adjustment below the object centre for other phones / cases; base clearance 4 -> 24)
-hex_af,5.0,mm,object,hex key across flats (IKEA L-key on the wing; measured 5.00; socket 5.2 = hex_af + tol_hole best on coupon)
+hex_af,5.0,mm,object,hex key across flats (IKEA L-key on the wing; measured 5.00; socket = hex_af + hex_clear)
+hex_clear,0.1,mm,object,hex socket clearance across flats (11 Dec test print: 5.1 best; was tol_hole 0.2)
 platter_d,140,mm,motion,small platter diameter (small objects like the wing)
 platter_max_d,250,mm,motion,large platter diameter: the yoke and base clear this (fills the P1S bed)
 pitch_min,-45,deg,motion,pitch soft limit min
@@ -121,3 +125,5 @@ base_clip_pitch,125,mm,base,max distance between clips along a channel
 base_screw_d,3.5,mm,base,wood screw (3.5x12 countersunk) for clips: shank diameter
 base_screw_head,7,mm,base,countersunk head diameter
 base_screw_len,12,mm,base,screw length (12 mm ply: never through)
+cw_r,90,mm,motion,counterweight: arm length (pivot to the weight bolt)
+cw_mass,300,g,motion,counterweight: penny-washer stack on the arm end (M8x30x1.5 ~7.7 g each; ~40)

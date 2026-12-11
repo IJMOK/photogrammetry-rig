@@ -65,7 +65,7 @@ def plate(P):
             cuts.append(d_prism(d, P.shaft_flat + (d - P.shaft_d), 10.0, x, y, -1.0))
             labels.append(("D" + _f(d), x, y - 9.0))
         else:                                            # hex-key sockets
-            af = P.hex_af + P.tol_hole + off
+            af = P.hex_af + P.hex_clear + off
             s = s.fuse(cyl(10.5, 8.0, x, y))
             cuts.append(hex_prism(af, 10.0, x, y, -1.0))
             labels.append(("H" + _f(af), x, y - 9.0))
@@ -88,8 +88,8 @@ def plate(P):
     # row C: gear pegs + bayonet socket boss
     y = L["rowC_y"]
     for x in L["gear_x"]:
-        s = s.fuse(cyl(10.0, 3.0, x, y))
-        s = s.fuse(cyl(PEG_D, 13.0, x, y))
+        s = s.fuse(cyl(12.0, 7.5, x, y))                    # boss for a 6x20 steel dowel or printed pl_pin (11 Dec)
+        cuts.append(cyl(PEG_D - 0.1 + P.hole_shrink, 7.5, x, y, 0.8))   # blind press hole, 0.8 floor
     bx = L["bay_x"]
     boss_h = 3.0 + P.bay_depth
     s = s.fuse(cyl(bayonet.socket_boss_d(P), boss_h, bx, y))
@@ -106,7 +106,7 @@ def plate(P):
 
 def _test_gear(P, z, hand):
     g = gears.gear(z, P.yaw_mod, P.yaw_w, P.gear_pa, P.gear_backlash, P.helix_deg,
-                   hand, bore=PEG_D + P.tol_fit + P.tol_hole)
+                   hand, bore=PEG_D + P.pin_clear + P.hole_shrink)
     return g
 
 

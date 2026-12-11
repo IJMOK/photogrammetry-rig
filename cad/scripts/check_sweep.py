@@ -26,6 +26,8 @@ moving = {
     "disc_250": Part.makeCylinder(P.platter_max_d / 2.0, 11.0, V(0, 0, tt._disc_z(P))),
     "cradle_arm_r": pt.cradle_arm_r(P),
     "cradle_arm_l": pt.cradle_arm_l(P),
+    "counterweight": pt.counterweight(P),
+    "cw_weights": pt.cw_weights(P),
     "nema17_yaw": tt.vitamins(P)["nema17_yaw"],
     "yaw_switch_mount": tt.yaw_switch_mount(P),
     "kw11_yaw": tt.vitamins(P)["kw11_yaw"],
@@ -33,7 +35,7 @@ moving = {
                                 V(0, 0, tt._disc_z(P) + P.disc_t + P.obj_centre_h - P.obj_len / 2.0)),
 }
 OVERTRAVEL = 95
-FW_PITCH_MAX = 92        # firmware settings.cpp caps pitch_max at 92: contact past it is the hard stop, reported, not failed
+FW_PITCH_MAX = 91        # firmware settings.cpp caps pitch_max at 91 (11 Dec, was 92): contact past it is the hard stop, reported, not failed
 vit = pt.vitamins(P)
 fixed = {
     "upright_drive": pt.upright_drive(P),
@@ -42,6 +44,7 @@ fixed = {
     "pl_ring_b": pt.pl_ring_b(P),
     "nema17_pitch": vit["nema17_pitch"],
     "kw11_home": vit["kw11_home"],
+    "pitch_stop": pt.pitch_stop(P),
     "base_board": Part.makeBox(800, 800, 20, V(-400, -400, pt.base_z(P) - 20)),
 }
 # everything else around the cradle: electronics box, the whole camera post +

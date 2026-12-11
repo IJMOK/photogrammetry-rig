@@ -154,15 +154,16 @@ apply only if yaw homes on the KW11-3Z.
 
 | Item | Qty | Where |
 |---|---|---|
-| M3 heat-set inserts | 18 (+2 yaw switch, +8 electronics box) | cradle arms 4 (2 each), hub 3, hex holder 1, column 2, drive upright 4, idle upright 2, light feet 2; yaw switch mount 2 |
+| M3 heat-set inserts | 20 (+2 yaw switch, +8 electronics box) | cradle arms 4 (2 each), hub 3, hex holder 1, column 2, drive upright 4, idle upright 4 (switch 2, pitch stop 2), light feet 2; yaw switch mount 2 |
 | M3×6 grub + M3 nut | 1 + 1 | yaw pinion (nut slot, corners up) |
 | M3×4 grub | 1 | pitch sun gear (self-tapped into a pilot; no nut trap now) |
 | M3×8 socket cap | 4 (+8 box) | pitch motor 4 |
 | M3×8 button head + M3 washer | 4 + 4 | yaw motor, through the deck slots |
 | M3×10 countersunk | 2 (yaw switch) | `yaw_switch_mount` through the housing's −X wall (about 2 mm longer than before: the wall pad is thicker, see `docs/review/turntable.md`) |
-| M3×10 | 8 | hex thumbscrew 1, column 2, carrier cap 3 (self-tapped), light thumbscrews 2 |
+| M3×10 | 5 | hex thumbscrew 1, column 2, light thumbscrews 2 |
+| 6×20 steel dowel pins (6×24 fits) | 3 (+2 coupon) | planet axles, pressed into the carrier, cap pressed on; printed `pl_pin` stand-ins until you have them |
 | M3×12 | 3 | platter disc, through `socket_boss` into the hub inserts (was M3×10) |
-| M3×14 | 4 | housing to the cradle arms (from inside the housing; ~5.6 mm into the insert, M3×16 would bottom out) |
+| M3×14 | 6 | housing to the cradle arms 4 (from inside the housing; ~5.6 mm into the insert, M3×16 would bottom out); `pitch_stop` 2 |
 | M3×16 + M3 nut | 3 + 1 (+2 + 2 yaw switch) | collet collar 1 (+ nut), pitch home 2 (KW11-3Z or `hall_home_pitch`); yaw KW11-3Z 2 + 2 nuts |
 | Home sensing, per axis | 1 KW11-3Z, or 1 A3144 + 1 magnet 6×3 | pitch and yaw; see "Home sensors" above |
 | M3×40 | 4 | gearbox ring halves into the drive upright |
@@ -170,7 +171,9 @@ apply only if yaw homes on the KW11-3Z.
 | Cable ties ≤ 4.8 mm wide (3.6 mm ideal) | ~16 | uprights 9, cradle arm 4, housing 2, spare; see assembly.md "Cable routing" |
 | Knobs (`knob_m4`) | 7 | carriage, height lock, Arca jaw, 2 cradle, 2 lights (the tilt joint is gone) |
 | M8 socket-cap screw | 1× M8×45 | yaw hub axle, head up in the hub |
-| M8 bolts | 2× M8×35 | two pitch pivots (35–40 fine) |
+| M8 bolts | 1× M8×35, 1× M8×40, 1× M8×80 | drive pivot ×35; idle pivot ×40 (through the counterweight hub); counterweight weight bolt ×80 (40 washers + nyloc) + nyloc |
+| M8×30×1.5 steel penny washers | ~40 (300 g) | counterweight stack; adjust to suit |
+| Rubber bumper, self-adhesive, 8–10 mm × 2 mm | 1 | under `pitch_stop` |
 | M8 nuts | 1 nyloc + 2 plain | nyloc under the yaw axle; the pivot nuts sit captive in the cradle arms (the arm nut drops in from above) |
 | M8 washers, steel, 1.6 mm thick, OD 14 max | 3 (pitch) + 2 (yaw stack) | pitch: one between the inner races in each upright, one under the carrier; yaw: 2 in the stack under the hub (`yaw_gap` 3.2). Allow a few spare |
 | Thread-locker, medium | 1 small tube | M8 bolt and nut threads in the pitch stage |
@@ -180,7 +183,6 @@ apply only if yaw homes on the KW11-3Z.
 | Wood screws 4×14 countersunk | 8 | light feet (4 each) |
 | Wood screws 4×12 pan head | 2 | electronics box tabs |
 | Wood screws 3.5×12 countersunk | 14 | cable clips on the base board (2 per clip, 7 clips; they must not go through the 12 mm board) |
-| Stick-on rubber bumper, 2 mm thick | 1 | on the pitch arm's leg face: soft stop behind the firmware's 92° limit |
 | Polariser film, 84×70 mm | 2 | one piece per light (sleeve and bezel) |
 | Polariser film disc, 22 mm | 1 | cradle CPL (`pol_ring`) |
 | 608 bearings | 6 | hub 2, uprights 2 each |

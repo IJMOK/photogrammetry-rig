@@ -182,7 +182,7 @@ The web page lives in `firmware/web/index.html`. Each build runs
 `firmware/tools/gen_web.py`, which gzips it into
 `firmware/include/web_index.h` (commit both).
 
-Last build (10 Dec 2026, 0.3.1: default settle 1000 ms, pitch_max capped at 92): RAM 19.6 % (64 KB of 320 KB), flash 63.6 %
+Last build (11 Dec 2026, 0.3.2: pitch_max capped at 91 for the rubber pitch stop; 0.3.1: default settle 1000 ms): RAM 19.6 % (64 KB of 320 KB), flash 63.6 %
 (1.25 MB of 1.9 MB OTA slot). 13 unit tests pass.
 
 ## Flashing

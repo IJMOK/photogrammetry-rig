@@ -22,7 +22,7 @@ EBOX_ROT = 0.0
 
 # which modules' parts tilt with the platter (rotate about the pitch axis)
 TILTING_MODULES = {"turntable", "holders"}
-TILTING_PARTS = {"cradle_arm_r", "cradle_arm_l", "pl_carrier", "pl_carrier_cap"}
+TILTING_PARTS = {"cradle_arm_r", "cradle_arm_l", "pl_carrier", "pl_carrier_cap", "counterweight", "planet_pins"}
 
 
 def camera_dz(P):
@@ -62,6 +62,8 @@ def placements(P, module, part, pitch_deg=0.0):
         return []
     if part.endswith("_cased") or part.endswith("_uni"):
         return []                         # cradle parts for the other phone / any phone
+    if part == "pl_pin":
+        return []                         # printed stand-in for the steel planet pins shown
     if part == "yaw_mesh_jig":
         return []                         # setting jig, not part of the rig
     if part.startswith("hall_home"):

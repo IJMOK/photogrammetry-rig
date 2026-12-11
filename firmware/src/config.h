@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #define FW_NAME "ScanRig"
-#define FW_VERSION "0.3.1"
+#define FW_VERSION "0.3.2"
 // JSON API level: 1 = 0.1.x, 2 = yaw homing (0.2.0), 3 = ring_steps, release, level_here, drivers_ok
 #define API_VERSION 3
 #define HOSTNAME "scanrig"
