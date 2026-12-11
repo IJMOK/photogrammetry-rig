@@ -252,9 +252,12 @@ groove, so it stays below that face.
      sweeps that region at any pitch.
   5. Tie them in the slot, then run them across the outer face to the −Y
      edge and down with the pitch-home cable.
-  6. Leave about **90 mm of free loop** between the last leg tie and the
-     upright slot. Jog the full −45…+90° range with the cables tied and watch
-     that the loop doesn't snag or pull tight.
+  6. Leave about **150 mm of cable** between the last leg tie and the
+     upright slot. At +90° the cable wraps round under the pivot boss and
+     needs about 140 mm. At −45° it needs only 66 mm, so the spare makes a
+     loop on the camera side; keep it short of the platter. Jog the full
+     −45…+90° range with the cables tied and watch that the loop doesn't
+     snag or pull tight.
 - **Base.** The cables lie in the top-face channels under the `cable_clip`s,
   then go into the box's side wall slot.
 
