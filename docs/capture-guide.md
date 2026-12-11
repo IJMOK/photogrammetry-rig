@@ -118,11 +118,56 @@ HDR+ cannot be fully switched off on recent Pixels. That is acceptable if lighti
 
 ---
 
-## 4. Framing a small object
+## 4. Positioning the phone
 
-- **Fill the frame.** At ~250 mm the 1× main camera sees roughly 330 × 250 mm. The wing (76 mm) fills only about a quarter of the width. That wastes most of the sensor.
-- Move the camera closer if the rail allows. Aim for the wing to fill **half to two-thirds** of the frame at its widest view.
-- Keep a margin so the wing never leaves the frame at any pitch or yaw.
+There are three settings: distance, height and sideways position. Only the distance needs working out. The other two are lining up.
+
+### Distance (rail)
+
+The rail scale reads the **lens-to-axis distance** at the carriage's front face.
+
+1. **R** = the distance from the rotation centre to the object's furthest point. The rotation centre is where the tilt axis crosses the turntable axis. However the object turns, it stays inside a ball of radius R.
+2. **Frame size.** The Pixel 8a main camera is about a 26 mm equivalent lens. At 1×:
+   - the short side of the frame is about the same as the distance;
+   - the long side is about 1.33 × the distance;
+   - at 2×, halve both.
+3. **Aim.** The object should fill ½ to ⅔ of the short side:
+
+   ```
+   d ≈ 3R to 4R   (× 2 at 2× zoom)
+   ```
+
+4. **Check it against the limits below.**
+
+**Calibrate once.** Put a ruler across the axis, set a known distance d, and read the frame width w. From then on, frame width = (w / d) × distance for your phone, case and zoom.
+
+**Limits on the distance:**
+- **Light stands.** With the lights in their drawn place (220 mm out, 45° each side), the phone and cradle hit the **left** light stand anywhere from lens 109 to 204 mm. **The usable rail range is lens 210 to 349 mm.** Do not slide the carriage nearer than 210 with the lights up. Re-check after moving the lights: `python tools/cad.py rail`.
+- **Tilt sweep.** With the 250 mm platter, the sweep is clear at 200 mm and above. Inside 210 the lights stop you first anyway.
+- **Close focus.** Google does not publish the 8a's minimum focus distance. Move the camera in until the object won't go sharp, then back off about 20 %.
+
+**The wing (76 × 31 mm).** If it's centred, R ≈ 41 mm.
+- **1×** would need the camera 125 to 165 mm away. That's inside the light stands, so it can't be used.
+- **Use 2× at 250 to 330 mm.** The wing fills ½ to ⅔ of the frame. 250 is also the distance the sweep was checked at. Perspective is flatter and depth of field deeper than at 1× up close.
+- The 8a's 2× is a crop of the main sensor, not a second lens. Do a test ring and check fine detail before the full scan.
+
+### Height (column)
+
+- Put the lens **level with the tilt axis**, so the phone looks straight at the rotation centre with the head level.
+- At column height 86, the bare 8a lens is on the axis. In the Defender case it shifts by about half the case's extra thickness, so check by eye from the side.
+- The column goes 20 mm lower for other phones.
+- The **object's middle** must also sit on the tilt axis, 70 mm above the platter top. For the wing, set this with how far the hex key goes into the socket. If the object is off-centre, R grows and the camera has to move back.
+
+### Sideways (Arca plate)
+
+- Put the **lens** on the rail centreline, not the middle of the phone. The 8a lens is about 18 mm from the edge (estimate: measure it, see measure-phone.md).
+- Check: spin the turntable. Its axis should stay in the middle of the frame.
+
+### Framing
+
+- Aim for the object to fill **half to two-thirds** of the frame at its widest view. At 250 mm and 1×, the frame is about 330 × 250 mm, so the wing fills only a quarter of the width and wastes most of the sensor.
+- Keep a margin so the object never leaves the frame at any pitch or yaw.
+- Test-run one ring at the worst angle: +90°, with the wing pointing at the camera. Check focus and framing there.
 - **Close focus**: Google does not publish the 8a's minimum focus distance. Test it: move the camera in until the wing will no longer go sharp, then back off about 20 %. Note the distance for next time.
 - **Depth of field** shrinks as you get closer. The wing is thin, but at steep pitch it points at the camera. Check focus at the worst pitch angle, not only at 0°.
 - Focus on the **middle** of the wing's depth, not the nearest edge.

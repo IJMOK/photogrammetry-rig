@@ -38,6 +38,8 @@ def main(argv):
         script, argv = ROOT / "cad" / "scripts" / "check_print.py", argv[1:]
     elif argv[:1] == ["sweep"]:             # python tools/cad.py sweep  (pitch sweep)
         script, argv = ROOT / "cad" / "scripts" / "check_sweep.py", []
+    elif argv[:1] == ["rail"]:              # python tools/cad.py rail  (camera along the rail vs the lights)
+        script, argv = ROOT / "cad" / "scripts" / "check_rail.py", []
     env = dict(os.environ, CAD_ROOT=str(ROOT / "cad"), CAD_RUN_MAIN="1",
                CAD_MODULES=",".join(argv))
     r = subprocess.run([exe, str(script)], env=env)
