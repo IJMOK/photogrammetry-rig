@@ -1,6 +1,6 @@
 {
   "name": "Google Pixel 8a, bare (spare with a dead screen, wireless ADB)",
-  "source": "Google Pixel hardware tech specs (support.google.com/pixelphone/answer/7158570): 152.1 x 72.7 x 8.9 mm. Camera positions are estimates derived from the cased file minus the case walls: MEASURE.",
+  "source": "Google Pixel hardware tech specs (support.google.com/pixelphone/answer/7158570): 152.1 x 72.7 x 8.9 mm. Camera positions measured 12 Dec 2026 (see camera._measured_note), bar proud of the glass 1.2 by caliper.",
   "bare": {
     "length": 152.1,
     "width": 72.7,
@@ -11,13 +11,13 @@
   "_buttons_edge_note": "up: mounted buttons edge UP so the lens (near that edge) clears the jaws; the clip hooks over it beside the buttons",
   "camera": {
     "_note": "MEASURE: viewed from the back, phone upright, no case",
-    "lens_from_top": null,
-    "lens_from_left": null,
-    "bar_top_from_top": null,
-    "bar_bottom_from_top": null,
-    "bar_proud_of_case_back": null,
-    "ultrawide_from_main": null,
-    "flash_from_main": null,
+    "lens_from_top": 21.5,
+    "lens_from_left": 17.4,
+    "bar_top_from_top": 12.6,
+    "bar_bottom_from_top": 31.0,
+    "bar_proud_of_case_back": 1.2,
+    "ultrawide_from_main": 13.1,
+    "flash_from_main": 39.3,
     "_estimate_note": "*_est: cased estimates minus the case walls (4.65 per end, 5.05 per side); the bar stands ~1.6 off the back glass",
     "lens_from_top_est": 10.4,
     "lens_from_left_est": 13,
@@ -25,7 +25,8 @@
     "bar_bottom_from_top_est": 19.4,
     "bar_proud_of_case_back_est": 1.6,
     "ultrawide_from_main_est": 13,
-    "flash_from_main_est": 30
+    "flash_from_main_est": 30,
+    "_measured_note": "12 Dec 2026: bar bottom by caliper (31.04); the rest from Rob's photo scaled to it (about +/-0.7 mm). Main = the lens nearer the edge (used for most modes, confirmed by Rob); ultrawide is 13.1 inboard. Bar stands 1.2 off the back glass (Rob, caliper)."
   },
   "case": {
     "_note": "no case: the phone's own corner radius",
