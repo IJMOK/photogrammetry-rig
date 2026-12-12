@@ -254,6 +254,28 @@ def _up_tie_zs(P, drive):
     return top + [bz + 60.0, bz + 25.0]
 
 
+TILT_TICKS = (-30.0, -15.0, 0.0, 15.0)           # pitch marks near the idle upright's top edge, read against the counterweight's +Y edge
+TICK_W, TICK_D = 0.8, 0.5
+
+
+def _tilt_tick_tools(P):
+    """(cuts, keep) on the idle upright's outer face, +X pre-mirror frame. At pitch p the counterweight
+    (straight up at 0, CW_W wide) has its +Y (camera-side) edge at y = (z - az) tan p + (CW_W / 2) / cos p:
+    the ticks sit where that edge crosses the middle of the tick band, so each shows beside the plate's
+    edge when aligned. 0 is long."""
+    az = axis_z(P)
+    x1 = up_x0(P) + UP_T
+    ztop = az + IDLE_TOP
+    cuts, keep = [], []
+    for a in TILT_TICKS:
+        h = 9.0 if a == 0 else 5.0
+        zm = ztop - 2.5 - 2.5                           # band 2.5 mm below the top edge (soften rounds the edge itself)
+        y = (zm - az) * math.tan(math.radians(a)) + (CW_W / 2.0) / math.cos(math.radians(a))
+        cuts.append(Part.makeBox(TICK_D + 1.0, TICK_W, h, V(x1 - TICK_D, y - TICK_W / 2.0, ztop - 2.5 - h)))
+    keep.append(Part.makeBox(4.0, 2 * IDLE_HW_T + 4, 16.0, V(x1 - 2.0, -IDLE_HW_T - 2, ztop - 16.0)))
+    return cuts, keep
+
+
 def _up_tie_tools(P, drive):
     """(cuts, keep-sharp regions) for the upright's tie slots, in the +X (pre-mirror) frame."""
     x0 = up_x0(P)
@@ -377,6 +399,9 @@ def _upright(P, drive):
             s = s.cut(Part.makeCone(P.insert_d / 2.0 + 0.4, P.insert_d / 2.0, 0.4, V(x0 - 0.01, STOP_Y, z), V(1, 0, 0)))
     for c in _up_tie_tools(P, drive)[0]:
         s = B.cut_checked(s, c, "upright cable tie", 0.1)   # the gate groove is mostly the open slot
+    if not drive:
+        for c in _tilt_tick_tools(P)[0]:
+            s = B.cut_checked(s, c, "tilt tick", 0.2)
     return s.removeSplitter()
 
 
@@ -778,6 +803,7 @@ def _up_protect(P):
             out.append(_xcyl(8.0, x0 - 2, x0 + UP_T + 2, RING_BOLT_R * math.cos(a), az + RING_BOLT_R * math.sin(a)))
     out += _up_tie_tools(P, True)[1] + _up_tie_tools(P, False)[1]
     out += [k.mirror(V(0, 0, 0), V(1, 0, 0)) for k in _up_tie_tools(P, False)[1]]
+    out += [k.mirror(V(0, 0, 0), V(1, 0, 0)) for k in _tilt_tick_tools(P)[1]]
     return [o if True else o for o in out] + [_xcyl(REG_D + 4.0, x0 + UP_T - 1, x0 + UP_T + REG_H + 1, 0, az).cut(_xcyl(REG_D - 4.0, x0, x0 + UP_T + 5, 0, az))]
 
 

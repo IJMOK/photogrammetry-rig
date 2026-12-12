@@ -551,7 +551,41 @@ def _disc_cached(P, dia):
 def platter_disc(P, dia=None):
     """Removable platter, printed FACE DOWN: the pattern is a flush inlay one
     layer (tex_h) thick, so it prints as the first layer in white on the bed."""
-    return _disc_cached(P, dia or P.platter_d)[0]
+    d = dia or P.platter_d
+    s = _disc_cached(P, d)[0]
+    if abs(d - P.platter_max_d) < 1e-6 and abs(d - P.platter_d) > 1e-6:
+        key = ("ribbed", d, P.tex_seed, P.tex_h, P.disc_t)
+        if key not in _DISC_CACHE:
+            _DISC_CACHE[key] = s.fuse(_disc_ribs(P, d)).removeSplitter()
+        s = _DISC_CACHE[key]
+    return s
+
+
+RIB_H, RIB_W, RIB_N, RIB_R0, RIB_EDGE = 3.0, 2.6, 12, 75.0, 3.0
+
+
+def _disc_ribs(P, dia):
+    """Underside stiffening for the big platter (prints face down: ribs grow upward, no supports).
+    12 radial ribs at 15 + 30k deg (clear of the +Y notch at 90) with a sloped inner end, plus a
+    ring rib 3 mm inside the rim, broken at the notch. Built in disc-local z (underside z = 0), placed at _disc_z."""
+    z0 = _disc_z(P)
+    ro = dia / 2.0 - RIB_EDGE
+    ri = ro - RIB_W
+    h, w = RIB_H, RIB_W
+    ring = cyl(2 * ro, h + 0.5, 0, 0, -h).cut(cyl(2 * ri, h + 2, 0, 0, -h - 1))
+    a = targets.arrow(dia)
+    gap = a["notch_w"] / 2 + 1.0 + 3.0 + (a["notch_d"] + RIB_EDGE) * 0.0
+    ring = ring.cut(Part.makeBox(2 * gap, 30, h + 4, V(-gap, dia / 2.0 - 30, -h - 2)))
+    ribs = ring
+    prof = Part.Face(Part.makePolygon([V(RIB_R0, 0, 0.5), V(RIB_R0, 0, 0), V(RIB_R0 + 2 * h, 0, -h),
+                                       V(ri + 0.5, 0, -h), V(ri + 0.5, 0, 0.5), V(RIB_R0, 0, 0.5)]))
+    rib = prof.extrude(V(0, w, 0)).translated(V(0, -w / 2.0, 0))
+    for k in range(RIB_N):
+        r_ = rib.copy()
+        r_.rotate(V(0, 0, 0), V(0, 0, 1), 15.0 + 30.0 * k)
+        ribs = ribs.fuse(r_)
+    ribs.translate(V(0, 0, z0))
+    return ribs
 
 
 def platter_inlay(P, dia=None):

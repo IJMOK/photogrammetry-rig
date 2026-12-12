@@ -635,12 +635,13 @@ def pol_ring(P):
         s = s.cut(_ycyl(2.4, y_out - RING_FL - 1, y_out + 0.01, xl + r * math.cos(a), zl + r * math.sin(a)))
     s = s.cut(_ycyl(APERTURE, y_out - RING_FL - 1, y_in + 1, xl, zl))
     s = s.cut(_ycyl(FILM_D + 0.4, y_out - RING_FL + 1.2, y_in + 1, xl, zl))      # film seat + retainer bore
-    # angle scale on the flange's front face (prints on the bed): 10 deg ticks, longer every 30,
-    # longest at 0 / 180 (the film's axis); read against the clip's index finger at the top
+    # angle scale on the flange's front face (prints on the bed): 15 deg ticks (0.8 wide, 0.4 deep),
+    # longer every 45, longest at 0 / 180 (the film's axis; the 0 tick is the ring's index mark);
+    # read against the clip's index finger at the top
     yfr = y_out - RING_FL - 0.01
-    for i in range(36):
-        a = math.radians(90 + 10 * i)
-        r1 = APERTURE / 2.0 + 1.0 + (0.0 if i % 18 == 0 else (1.5 if i % 3 == 0 else 2.7))
+    for i in range(24):
+        a = math.radians(90 + 15 * i)
+        r1 = APERTURE / 2.0 + 1.0 + (0.0 if i % 12 == 0 else (1.5 if i % 3 == 0 else 2.7))
         r2 = (RING_OD + 6.0) / 2.0 - 2.0            # inside the knurl scallops (they reach r - 1.2)
         t = Part.makeBox(r2 - r1, 0.41, 0.8, V(r1, yfr, -0.4))
         t.rotate(V(0, 0, 0), V(0, -1, 0), math.degrees(a))

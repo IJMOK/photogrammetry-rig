@@ -149,6 +149,24 @@ def polariser_bezel(P):
                            V(x0 + SLEEVE_WALL + LIP, yf - 1, z0 + SLEEVE_WALL + LIP)))
     for px, pz in _pins(P):
         s = s.fuse(Part.makeCylinder(1.5, 2.0 + FILM_GAP, V(px, yf + 0.01, pz), V(0, -1, 0)))
+    # film-axis mark on the front face (the bed in print, 0.4 deep): a double-headed arrow along X
+    # in the top border (6 mm wide, clear of the pins, which are on the back). Lay the film's
+    # polarising axis along it; the same on both lights = parallel films.
+    md = 0.4
+    yfront = yf + BEZEL_T
+    zc = z0 + oh / 2.0
+    xc = x0 + ow / 2.0
+    yb = oh / 2.0 - (SLEEVE_WALL + LIP) / 2.0                      # local y of the border's centre line
+    hl, hw, sw = 22.0, 1.9, 0.9                                    # half length, head half width, shaft width
+    hd = 3.6                                                       # head length
+    arrow = Part.makeBox(2 * (hl - hd) + 0.02, sw, md + 0.5, V(-(hl - hd) - 0.01, yb - sw / 2.0, -md))
+    for sg in (-1, 1):
+        pts = [V(sg * hl, yb, -md), V(sg * (hl - hd), yb + hw, -md), V(sg * (hl - hd), yb - hw, -md), V(sg * hl, yb, -md)]
+        arrow = arrow.fuse(Part.Face(Part.makePolygon(pts)).extrude(V(0, 0, md + 0.5)))
+    tools = [arrow.removeSplitter()]
+    # local frame seen from the front: x = -X (viewer's right), y = +Z, out of the face = +Y
+    mark = cam._on_face(tools, V(-1, 0, 0), V(0, 0, 1), V(xc, yfront, zc))
+    s = B.cut_checked(s, mark, "polariser_bezel film-axis arrow", min_frac=0.4)
     return s.removeSplitter()
 
 

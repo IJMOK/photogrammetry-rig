@@ -226,6 +226,12 @@ Order matters: build the gearbox on the upright before the cradle goes in.
    0.50 N·m (`python tools/cad.py balance`). Add or remove washers until the
    cradle, drivers off, drifts only slowly from +90°. Don't make it top-heavy:
    it should still hang level.
+   **Tilt marks:** the idle upright's outer face has scribed ticks just under
+   its top edge at −15, **0 (long)** and +15°. Read
+   them against the counterweight arm's +Y (camera-side) edge. After homing,
+   go to pitch 0 and check that edge sits on the long tick. If not, jog until
+   it does and send `level` (serial) / `level_here` (web), which rewrites
+   `pitch_home_deg` (no re-home needed).
 5. **Join.** Stand the turntable between the two uprights (the uprights are
    still loose) and bolt each arm to the housing with 2× M3×14 from
    **inside** the housing, through the side bosses into the arm's inserts.

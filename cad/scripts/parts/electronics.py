@@ -57,6 +57,22 @@ ES_NOTCH_W, ES_NOTCH_D = 3.0, 1.4
 ES_BOSS_D, ES_BOSS_H = 32.0, 2.0
 ES_BELOW = 24.0            # contact block + terminals below the boss
 ES_LABEL_DX = 28.0
+# cable-tie anchors in the floor of the left gap, one pair per motor lead (same pattern as
+# pitch.py: slot 5.0 x 2.2 through, pair centres 12 apart, 1.6 deep groove under the floor
+# joins them so the tray still sits flat in its pocket)
+TIE_W, TIE_T, TIE_GROOVE, TIE_PAIR, TIE_X = 5.0, 2.2, 1.6, 6.0, -5.0
+
+
+def _tie_cuts(o):
+    ea = o["edge_access"]["motors"]
+    cuts = []
+    for yc in (ea["pitch_y"], ea["yaw_y"]):
+        for sy in (-1, 1):
+            cuts.append(Part.makeBox(TIE_W, TIE_T, FLOOR + 2, V(TIE_X - TIE_W / 2.0, yc + sy * TIE_PAIR - TIE_T / 2.0, -FLOOR - 1)))
+        cuts.append(Part.makeBox(TIE_W, 2 * TIE_PAIR + TIE_T, TIE_GROOVE + 1, V(TIE_X - TIE_W / 2.0, yc - TIE_PAIR - TIE_T / 2.0, -FLOOR - 1)))
+    return cuts
+
+
 USB_Z0, USB_Z1, USB_CH = 3.0, 19.0, 4.0     # above the board top
 TEXT_H, TEXT_D = 5.0, 0.4  # debossed labels
 
@@ -144,6 +160,8 @@ def ebox_tray(P):
         t = _wall_text(txt, x, LABEL_Z, y0)
         if t is not None:
             s = s.cut(t)
+    for c in _tie_cuts(o):
+        s = s.cut(c)
     # tabs for the base board
     for x in (x0 - 12.0, x1):
         tab = Part.makeBox(12.0, 24.0, 4.0, V(x, (y0 + y1) / 2.0 - 12.0, -FLOOR))

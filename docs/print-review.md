@@ -49,7 +49,7 @@ Made by `python tools/cad.py review [module]` from the STEP files (print orienta
 | cradle_jaw | 506 | 19, 337, 42 at (-18, 1, 6) | 0 | 4, 166, 3.5 |
 | cradle_jaw_spring | 1003 | 30, 367, 30 at (32, -5, 6) | 0 | 5, 182, 5.5 |
 | pol_clip | 142 | 18, 270, 59 at (-7, -5, 2) | 0 | 2, 40, 4.0 |
-| pol_ring | 422 | 10, 182, 82 at (-0, 13, 2) | 0 | 0 |
+| pol_ring | 444 | 10, 182, 82 at (-0, 13, 2) | 0 | 0 |
 | pol_retainer | 317 | 1, 71, 71 at (0, -11, 1) | 0 | 0 |
 | cradle_jaw_cased | 544 | 17, 356, 48 at (-18, 1, 3) | 0 | 4, 175, 3.5 |
 | cradle_jaw_spring_cased | 1041 | 27, 374, 35 at (32, -5, 3) | 0 | 6, 239, 5.5 |
@@ -73,10 +73,10 @@ Made by `python tools/cad.py review [module]` from the STEP files (print orienta
 
 | Part | Bed contact mm2 | Sharp inside edges (count, total mm, longest) | Flat-topped horizontal holes | Overhang/bridge faces (count, mm2, widest span) |
 |---|---|---|---|---|
-| ebox_tray | 13025 | 61, 1788, 100 at (0, -45, 2) | 0 | 4, 77, 2.4 |
+| ebox_tray | 12851 | 64, 1726, 100 at (0, -48, 3) | 0 | 6, 175, 5.0 |
 | ebox_lid | 10722 | 21, 986, 99 at (0, 49, 2) | 0 | 5, 72, 23.4 |
 
-- **ebox_tray** (print frame, mm): sharp 100 at (0, -45, 2); 100 at (0, 48, 2); 100 at (0, -48, 3); 100 at (0, 50, 4); 100 at (0, -48, 4); 100 at (0, -50, 6); 81 at (54, 0, 2); 81 at (57, 0, 3). roofs 33 mm2 span 1.8 at z 25.5; 15 mm2 span 2.4 at z 23.7; 15 mm2 span 0.6 at z 28.0; 14 mm2 span 2.4 at z 28.6.
+- **ebox_tray** (print frame, mm): sharp 100 at (0, -48, 3); 100 at (0, 48, 2); 100 at (0, 50, 4); 81 at (54, 0, 2); 81 at (-57, 0, 2); 81 at (-58, 0, 3); 81 at (57, 0, 3); 81 at (-58, 0, 3). roofs 49 mm2 span 5.0 at z 1.6; 49 mm2 span 5.0 at z 1.6; 33 mm2 span 1.8 at z 25.5; 15 mm2 span 2.4 at z 23.7; 15 mm2 span 0.6 at z 28.0; 14 mm2 span 2.4 at z 28.6.
 - **ebox_lid** (print frame, mm): sharp 99 at (0, 49, 2); 99 at (0, -49, 2); 99 at (0, -47, 2); 80 at (-59, 0, 2); 80 at (-57, 0, 2); 80 at (59, 0, 2); 80 at (57, 0, 2); 74 at (2, 17, 2). roofs 35 mm2 span 23.4 at z 0.5; 11 mm2 span 4.5 at z 0.4; 10 mm2 span 3.8 at z 0.4; 9 mm2 span 3.6 at z 0.4; 7 mm2 span 3.7 at z 0.4.
 
 ## holders
@@ -115,13 +115,13 @@ Made by `python tools/cad.py review [module]` from the STEP files (print orienta
 | light_post | 835 | 48, 432, 91 at (24, -2, 17) | 0 | 2, 420, 7.2 |
 | light_plate | 1472 | 43, 231, 17 at (7, 0, 5) | 0 | 0 |
 | polariser_sleeve | 1427 | 12, 360, 80 at (0, 33, 2) | 0 | 4, 30, 3.1 |
-| polariser_bezel | 1481 | 4, 38, 9 at (-38, -30, 2) | 0 | 0 |
+| polariser_bezel | 1501 | 10, 128, 37 at (-0, 32, 0) | 0 | 1, 47, 3.8 |
 
 - **light_foot** (print frame, mm): sharp 141 at (-22, 0, 6); 125 at (-20, 0, 7); 69 at (-11, 0, 35); 64 at (-10, 0, 3); 5 at (15, 1, 30); 5 at (15, -1, 30); 5 at (13, -2, 27); 5 at (13, 2, 27). roofs 7 mm2 span 1.3 at z 30.2.
 - **light_post** (print frame, mm): sharp 91 at (24, -2, 17); 91 at (24, 2, 17); 29 at (-25, 0, 4); 16 at (-36, 0, 10); 10 at (-25, 0, 14); 9 at (-40, 8, 5); 9 at (-40, -8, 5); 6 at (-36, 8, 7). roofs 391 mm2 span 4.3 at z 16.9; 29 mm2 span 7.2 at z 3.4.
 - **light_plate** (print frame, mm): sharp 17 at (7, 0, 5); 17 at (8, 0, 7); 14 at (18, 0, 5); 14 at (16, 0, 6); 8 at (12, 1, 25); 7 at (16, 10, 5); 7 at (16, -10, 5); 5 at (15, 9, 10).
 - **polariser_sleeve** (print frame, mm): sharp 80 at (0, 33, 2); 80 at (0, -33, 2); 66 at (40, 0, 2); 66 at (-40, 0, 2); 10 at (-38, -30, 2); 10 at (-38, 33, 2); 10 at (38, -30, 2); 10 at (38, 33, 2). roofs 8 mm2 span 3.1 at z 2.0; 8 mm2 span 3.1 at z 2.0; 8 mm2 span 3.1 at z 2.0; 8 mm2 span 3.1 at z 2.0.
-- **polariser_bezel** (print frame, mm): sharp 9 at (-38, -30, 2); 9 at (-38, 33, 2); 9 at (38, -30, 2); 9 at (38, 33, 2).
+- **polariser_bezel** (print frame, mm): sharp 37 at (-0, 32, 0); 37 at (-0, 33, 0); 9 at (-38, -30, 2); 9 at (-38, 33, 2); 9 at (38, -30, 2); 9 at (38, 33, 2); 4 at (20, 31, 0); 4 at (-20, 31, 0). roofs 47 mm2 span 3.8 at z 0.4.
 
 ## pitch
 

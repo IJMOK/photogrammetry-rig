@@ -1,7 +1,7 @@
 """Pitch sweep: tilt everything on the cradle from pitch_min to pitch_max in
 5 deg steps and check it against the fixed parts (uprights, ring halves,
 pitch motor, home switch) and the base board. The 250 mm disc is stood in
-for by a plain 250 x 11 cylinder (the textured one takes minutes to build).
+for by a plain 250 x 11 cylinder plus its real underside ribs (the textured one takes minutes to build).
 Pitch +90 turns the platter top towards the camera (+Y): rotation -angle
 about +X through the pitch axis.
 
@@ -23,7 +23,7 @@ az = pt.axis_z(P)
 moving = {
     "yaw_housing": tt.yaw_housing(P),
     "platter_hub_gear": tt.platter_hub_gear(P),
-    "disc_250": Part.makeCylinder(P.platter_max_d / 2.0, 11.0, V(0, 0, tt._disc_z(P))),
+    "disc_250": Part.makeCylinder(P.platter_max_d / 2.0, 11.0, V(0, 0, tt._disc_z(P))).fuse(tt._disc_ribs(P, P.platter_max_d)),
     "cradle_arm_r": pt.cradle_arm_r(P),
     "cradle_arm_l": pt.cradle_arm_l(P),
     "counterweight": pt.counterweight(P),

@@ -38,13 +38,13 @@ Facts checked December 2026. Phone menus move between Pixel Camera versions. If 
 ### Cross-polarisation
 The panel films polarise the light. The disc on the lens blocks the light that bounces straight off the gloss.
 
-1. Fit both panel films the **same way round** (e.g. both with the grain horizontal).
+1. Fit both panel films the **same way round**: lay each film's polarising axis along the double arrow on the front of its `polariser_bezel`.
 2. Put a shiny test object (or the wing) on the hex key.
 3. Open Pixel Camera. Watch the screen.
 4. Rotate the lens disc slowly. Highlights fade, then return.
 5. Stop where highlights are **weakest**. That is about 90° to the panel films.
-6. Mark the disc position with a pen tick so you can find it again.
-7. If one panel still makes a highlight, rotate that panel's film, not the disc.
+6. Read the ring scale against the clip's index finger: ticks every 15°, longer every 45°, longest at 0° and 180°. Note the reading (e.g. "2 ticks past the 90° long tick") so you can set it again.
+7. If one panel still makes a highlight, check that panel's film lies along its arrow; don't move the disc.
 8. Expect about 1–2 stops less light. Raise panel brightness rather than relying on the phone to boost gain.
 
 Cross-pol rarely kills every highlight on curved gloss. A few small leftovers are fine. Large white patches are not; see section 9.
