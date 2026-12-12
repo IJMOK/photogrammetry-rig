@@ -2,41 +2,43 @@
 
 All parts are PETG unless noted, 0.20 mm layers, 3 walls, 20% infill, no
 supports, on the textured PEI plate. Every STL is already in its print
-orientation, and every plate below is sliced and ready
-(`cad/out/plates/*.gcode.3mf`). The whole rig is about **35 h and 1.2 kg**
-(plus 3h40 / 136 g for the optional 250 mm platter).
-
-**9 Dec CAD changes: re-slice before printing.** `yaw_housing`,
-`platter_hub_gear`, both cradle arms and `upright_idle` changed, so the
-`turntable`, `pitch_arms` and `upright_idle` plates below are out of date. The
-arms now print **lying on their flat side**, C-channel open upwards (they used
-to stand on their bottom). Two new small parts aren't on a plate yet:
-`hall_home_pitch` and `yaw_switch_mount` (see "Home sensor parts" below).
-
-**10-11 Dec wave 3 CAD fixes: re-slice again.** Print orientations changed for
-`upright_drive`, `upright_idle`, `cradle_spine`, `pol_ring`, `pol_retainer`,
-`yaw_switch_mount`, `polariser_bezel`, `pol_arm_bar_uni`, `pol_arm_post_uni`,
-`pol_clip` and every cradle jaw: see "Print orientations" below. The camera
-tilt joint is gone (the Arca clamp is part of `head_block`, so there is no
-`arca_clamp`), and the `cable_clip` and `yaw_mesh_jig` parts are new. The
-`camera_post`, `cradle`, `cradle_spine`, `cradle_uni`, `polariser_arm`,
-`turntable`, `home_parts`, `lights`, `pitch_arms`, `upright_drive` and
-`upright_idle` plates, and the times and weights in the sliced table at the
-bottom, are out of date.
+orientation. Every plate in the table at the bottom is sliced from the current
+CAD (12 Dec): open the `.gcode.3mf` in Bambu Studio and print. The two platter
+plates are `.3mf` two-colour projects: open, map the filaments, then Slice (see
+"Platter discs" below). The core rig is about **35 h and 1.24 kg**; the
+optional plates add about 6 h, the `tests` plate 2.5 h.
 
 ## Print order
 
-| # | Plate | Why now | Needs first |
+Status as of 12 Dec. "Blocked" plates are sliced (or still to be sliced) but
+wait for a test result, because the result changes their geometry.
+
+**Ready now**
+
+| Plate | What | Time | PETG | Notes |
+|---|---|---|---|---|
+| `tests` | coupon, test gears + pins, bayonet strip + plug | 2 h 31 | 67 g | **print first**: it unblocks `turntable`, `gearbox` and the bayonet parts |
+| `upright_drive` | drive upright | 3 h 33 | 154 g | |
+| `upright_idle` | idle upright (tilt ticks, stop bracket) | 3 h 36 | 149 g | |
+| `pitch_arms` | both cradle arms | 3 h 50 | 154 g | |
+| `pitch_small` | counterweight, pitch stop, 4 knobs, home mounts, 8 cable clips | 1 h 50 | 45 g | |
+| `camera_rail` | camera rail | 1 h 19 | 50 g | |
+| `camera_post` | carriage, column, head + Arca jaw, 3 knobs | 3 h 33 | 138 g | |
+| `cradle_spine` | cradle spine | 1 h 28 | 56 g | |
+| `cradle` | bare Pixel 8a jaws + polariser clip, ring, retainer | 1 h 37 | 36 g | built from the measured lens (12 Dec) |
+| `cradle_uni` | universal jaws (other phones) | 1 h 04 | 29 g | optional |
+| `polariser_arm` | polariser arm for the universal jaws | 32 min | 13 g | optional, with `cradle_uni` |
+| `platter_250` | 250 mm platter + white inlay (ribbed) | 4 h 32 | 137 g | optional; two-colour project, slice in Studio |
+
+**Blocked**
+
+| Plate | What | Waits for | Then |
 |---|---|---|---|
-| 1 | `bayonet_v2` | test strip with 0.4 / 0.5 / 0.6 detents + the new plug (52 min) | nothing |
-| 2 | `turntable` | yaw stage: with the camera post it already scans (yaw-only); add `yaw_switch_mount` if yaw homes on the microswitch | bayonet result (the disc and hex holder carry the bayonet) |
-| 3 | `camera_rail`, `camera_post` | camera side | nothing |
-| 4 | `cradle` | Pixel cradle + polariser disc | **lens measurements** (cad/phones/pixel_8a.json) |
-| 5 | `lights` | VL49 stands + film frames | measure the VL49 (80 × 66 × 30 assumed) |
-| 6 | `holders` | cup, collets, clamp | bayonet result |
-| 7 | `gearbox`, `pitch_arms`, `upright_drive`, `upright_idle` | pitch stage; add `hall_home_pitch` if pitch homes on the hall | M8 bolts, base board |
-| 8 | `electronics` | box for the milled board (2 h) | board milled |
-| — | `platter_250` | big platter, optional | bayonet result |
+| `turntable` | yaw housing, pinion, hub gear, 140 platter + inlay | **gear backlash** (test gears on the `tests` plate) | re-export if `gear_backlash` changes; add `yaw_mesh_jig` (not on a plate yet) |
+| `gearbox` | planetary: sun, 3 planets, carrier + cap, ring halves, 3 stand-in pins | **gear backlash** | re-slice if `gear_backlash` changes |
+| `socket_boss` + holders | bayonet socket, hex-key holder, cup, collets, clamp | **bayonet fit** (strip on the `tests` plate) | set `bay_detent`, then slice (no plate yet) |
+| `lights` | VL49 feet, posts, plates, polariser sleeves + bezels | **VL49 size** (80 × 66 × 30 mm assumed): check with calipers | re-slice if it differs |
+| `electronics` | box tray + lid | **milled controller board** (the box is shaped round it) | re-slice if the board changes |
 
 **Platter discs (AMS, 8 Dec):** the disc prints **face down**. The pattern
 (blobs, 50 mm crosshairs, labels) is a flush inlay one 0.2 mm layer thick, so
