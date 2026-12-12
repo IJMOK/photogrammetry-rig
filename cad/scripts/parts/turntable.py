@@ -627,6 +627,10 @@ def yaw_mesh_jig(P):
 
 
 # name -> (builder, material, print note, print rotation (axis xyz, deg) or None)
+# second-colour parts exported in their disc's print frame (build.py), so the inlay
+# sits exactly in the disc's pockets when both are loaded as one object
+PRINT_WITH = {"platter_inlay": "platter_disc", "platter_inlay_250": "platter_disc_250"}
+
 PARTS = {
     "yaw_housing": (yaw_housing, "PETG", "deck down on the bed, walls up, no supports", (1, 0, 0, 180)),
     "yaw_pinion": (yaw_pinion, "PETG", "gear down, collar up (nut trap opens upward)", None),

@@ -41,14 +41,21 @@ bottom, are out of date.
 **Platter discs (AMS, 8 Dec):** the disc prints **face down**. The pattern
 (blobs, 50 mm crosshairs, labels) is a flush inlay one 0.2 mm layer thick, so
 it's the white part of the first layer, laid straight onto the plate, which
-gives the sharpest edges. In Bambu Studio:
-1. Load `platter_disc.stl` and `platter_inlay.stl` together, and answer **Yes**
-   to "load as a single object with multiple parts".
-2. Set the disc to black (AMS slot 1) and the inlay to white (slot 2).
-3. Put white **first** in the filament order, so layer 1 prints white, then
-   black fills round it and finishes the part.
+gives the sharpest edges.
 
-Do the same for the `_250` pair. The bayonet socket is now its own part,
+The `turntable` and `platter_250` plates are ready-made two-colour **projects**
+(`cad/out/plates/turntable.3mf`, `platter_250.3mf`, not `.gcode.3mf`): the disc
+and its inlay are already one object, disc on filament 1 (black), inlay on
+filament 2 (white), registered to each other (12 Dec fix: the inlay used to be
+exported ~0.5 mm off its pockets). Open the project, map filament 1 to the black
+AMS slot and filament 2 to white, then **Slice** and print. Expect one filament
+change on layer 1.
+
+By hand instead: load `platter_disc.stl` and `platter_inlay.stl` together,
+answer **Yes** to "load as a single object with multiple parts", set the disc to
+black and the inlay to white.
+
+The bayonet socket is now its own part,
 `socket_boss` (PETG). Its spigot centres the disc on the hub, and its flange
 clamps the disc with the same 3 screws (now M3×10). So the disc is a flat
 plate, and both discs share one boss.
@@ -168,7 +175,7 @@ rotated, so this is for checking the slicer.
 
 ## Sliced plates (P1S, PETG, 0.20 mm, 3 walls, 20% infill)
 
-Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio and print.
+Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio and print. A `.3mf` (not `.gcode.3mf`) is a two-colour project: open it, check the inlay is on the white filament, then Slice and print.
 
 | Plate | Parts | Time | PETG | File |
 |---|---|---|---|---|
@@ -182,10 +189,10 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | lights | light_foot, light_foot, light_post, light_post, light_plate, light_plate, polariser_sleeve, polariser_sleeve, polariser_bezel, polariser_bezel | 4h 8m 49s | about 137 g | [lights.gcode.3mf](../cad/out/plates/lights.gcode.3mf) |
 | pitch_arms | cradle_arm_r, cradle_arm_l | 3h 49m 57s | about 154 g | [pitch_arms.gcode.3mf](../cad/out/plates/pitch_arms.gcode.3mf) |
 | pitch_small | counterweight, pitch_stop, knob_m4, knob_m4, knob_m4, knob_m4, hall_home_pitch, yaw_switch_mount, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip | 1h 50m 16s | about 45 g | [pitch_small.gcode.3mf](../cad/out/plates/pitch_small.gcode.3mf) |
-| platter_250 | platter_disc_250, platter_inlay_250 | 4h 32m 3s | about 137 g | [platter_250.gcode.3mf](../cad/out/plates/platter_250.gcode.3mf) |
+| platter_250 | platter_disc_250, platter_inlay_250 | 4h 32m 3s + colour swap | about 137 g | [platter_250.3mf](../cad/out/plates/platter_250.3mf) |
 | polariser_arm | pol_arm_post_uni, pol_arm_bar_uni, pol_ring, pol_retainer | 31m 58s | about 13 g | [polariser_arm.gcode.3mf](../cad/out/plates/polariser_arm.gcode.3mf) |
 | tests | coupon_plate, coupon_gear15, coupon_gear20, pl_pin, pl_pin, coupon_bay_test, coupon_bay_plug | 2h 30m 38s | about 67 g | [tests.gcode.3mf](../cad/out/plates/tests.gcode.3mf) |
-| turntable | yaw_housing, yaw_pinion, platter_hub_gear, platter_disc, platter_inlay | 4h 20m 52s | about 140 g | [turntable.gcode.3mf](../cad/out/plates/turntable.gcode.3mf) |
+| turntable | yaw_housing, yaw_pinion, platter_hub_gear, platter_disc, platter_inlay | 4h 20m 51s + colour swap | about 140 g | [turntable.3mf](../cad/out/plates/turntable.3mf) |
 | upright_drive | upright_drive | 3h 33m 19s | about 154 g | [upright_drive.gcode.3mf](../cad/out/plates/upright_drive.gcode.3mf) |
 | upright_idle | upright_idle | 3h 35m 48s | about 149 g | [upright_idle.gcode.3mf](../cad/out/plates/upright_idle.gcode.3mf) |
 

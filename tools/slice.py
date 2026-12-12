@@ -6,6 +6,13 @@ slices the STLs together (auto-arranged) into cad/out/plates/coupon.gcode.3mf an
 records time and grams in docs/print-guide.md (one row per plate, other rows kept).
 Open the .gcode.3mf in Bambu Studio and Print plate.
 
+A plate with a two-colour part (a platter disc + its white inlay, see MERGE) is
+written as an UNSLICED project, cad/out/plates/<plate>.3mf: the disc and inlay are
+one object with two parts (black filament 1, white filament 2). Bambu Studio's
+command line slices such a part all in filament 1, so open it in Studio and Slice
+there; the time and grams recorded come from a single-colour slice (the inlay is
+under 1 g, the colour swap adds a few minutes).
+
 Printer "Bambu Lab P1S 0.4 nozzle", filament "Bambu PETG Basic @BBL X1C", process
 cad/bambu/rig-petg.json (0.20 mm Standard, 3 walls, 20% infill). The command line
 doesn't follow a preset's "inherits" chain, so each preset is flattened first
@@ -20,6 +27,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +37,8 @@ GUIDE = ROOT / "docs" / "print-guide.md"
 MACHINE = "Bambu Lab P1S 0.4 nozzle"
 FILAMENT = "Bambu PETG Basic @BBL X1C"
 START, END = "<!-- sliced -->", "<!-- /sliced -->"
+MERGE = {"platter_inlay": "platter_disc", "platter_inlay_250": "platter_disc_250"}   # second part -> its object
+COLOURS = ("#000000", "#FFFFFF")                                                      # filament 1, filament 2
 
 
 def studio() -> Path | None:
@@ -61,17 +71,83 @@ def complete(kind: str, name: str, overrides: dict | None = None) -> dict:
     return p
 
 
-def slice_plate(exe: Path, plate: str, stls: list[Path]) -> dict:
+def _settings(tmp: str) -> dict:
     ours = json.loads(PROCESS.read_text(encoding="utf-8"))
+    files = {}
+    for key, data in (("machine", complete("machine", MACHINE, {"name": MACHINE})),
+                      ("process", complete("process", ours["inherits"], ours)),
+                      ("filament", complete("filament", FILAMENT, {"name": FILAMENT}))):
+        files[key] = Path(tmp) / f"{key}.json"
+        files[key].write_text(json.dumps(data, indent=1), encoding="utf-8")
+    fils = []
+    for i, col in enumerate(COLOURS):
+        f = Path(tmp) / f"filament{i + 1}.json"
+        f.write_text(json.dumps(complete("filament", FILAMENT, {"name": FILAMENT, "filament_colour": [col]}), indent=1),
+                     encoding="utf-8")
+        fils.append(str(f))
+    files["filaments2"] = ";".join(fils)
+    return files
+
+
+def merged_project(exe: Path, plate: str, stls: list[Path]) -> Path:
+    """Unsliced project: each MERGE pair is one object (filament 1 + filament 2 part)."""
+    stems = [s.stem for s in stls]
+    index, objs = {}, []
+    for s in stls:
+        host = MERGE.get(s.stem)
+        key = host if host in stems else (s.stem if s.stem in MERGE.values() else s.stem + f"#{len(objs)}")
+        idx = index.setdefault(key, len(index) + 1)               # 0 means "don't merge" to the CLI
+        objs.append({"path": str(s), "count": 1, "filaments": [2 if host in stems else 1], "assemble_index": [idx]})
+    merged = {o["assemble_index"][0] for o in objs if o["filaments"] == [2]}
+    for o in objs:                    # parts of a merged object keep their shared STL frame (else arrange fails)
+        if o["assemble_index"][0] in merged:
+            o.update(pos_x=[0.0], pos_y=[0.0], pos_z=[0.0])
+    alone = len({o["assemble_index"][0] for o in objs}) == 1     # the 250 platter: too big for arrange's margins
+    if alone:
+        for o in objs:
+            o.update(pos_x=[128.0], pos_y=[128.0])                # bed centre (clears the cutter corner): goes into the parts' matrices
+    out = PLATES / f"{plate}.3mf"
+    with tempfile.TemporaryDirectory() as tmp:
+        files = _settings(tmp)
+        lst = Path(tmp) / "assemble.json"
+        lst.write_text(json.dumps({"plates": [{"plate_name": plate, "need_arrange": not alone, "objects": objs}]}),
+                       encoding="utf-8")
+        cmd = [str(exe), "--arrange", "0" if alone else "1", "--orient", "0", "--allow-multicolor-oneplate",
+               "--load-settings", f"{files['machine']};{files['process']}", "--load-filaments", files["filaments2"],
+               "--load-assemble-list", str(lst), "--export-3mf", "proj.3mf", "--outputdir", tmp]
+        run = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=1800)
+        res_path = Path(tmp) / "result.json"
+        result = json.loads(res_path.read_text(encoding="utf-8")) if res_path.exists() else {}
+        if run.returncode or result.get("return_code") or not (Path(tmp) / "proj.3mf").exists():
+            raise SystemExit(f"{plate} (project): {result.get('error_string', run.stderr[-2000:])}")
+        # name each merged object after its first part, and give it filament 1 like a Studio-made file
+        names = {}
+        for o in objs:
+            names.setdefault(o["assemble_index"][0], Path(o["path"]).stem)
+        with zipfile.ZipFile(Path(tmp) / "proj.3mf") as zi, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zo:
+            for item in zi.infolist():
+                data = zi.read(item.filename)
+                if item.filename == "Metadata/model_settings.config":
+                    text = data.decode("utf-8")
+                    for idx, name in names.items():
+                        text = text.replace(f'<metadata key="name" value="assemble_{idx}"/>',
+                                            f'<metadata key="name" value="{name}"/>\n    <metadata key="extruder" value="1"/>')
+                    data = text.encode("utf-8")
+                zo.writestr(item, data)
+    return out
+
+
+def slice_plate(exe: Path, plate: str, stls: list[Path]) -> dict:
     PLATES.mkdir(parents=True, exist_ok=True)
+    project = None
+    if any(MERGE.get(s.stem) in {t.stem for t in stls} for s in stls):
+        project = merged_project(exe, plate, stls)
+        stale = PLATES / f"{plate}.gcode.3mf"
+        if stale.exists():
+            stale.unlink()                                       # the old single-colour slice: don't print it
     out = PLATES / f"{plate}.gcode.3mf"
     with tempfile.TemporaryDirectory() as tmp:
-        files = {}
-        for key, data in (("machine", complete("machine", MACHINE, {"name": MACHINE})),
-                          ("process", complete("process", ours["inherits"], ours)),
-                          ("filament", complete("filament", FILAMENT, {"name": FILAMENT}))):
-            files[key] = Path(tmp) / f"{key}.json"
-            files[key].write_text(json.dumps(data, indent=1), encoding="utf-8")
+        files = _settings(tmp)
         cmd = [str(exe), "--arrange", "1", "--orient", "0", "--slice", "0",
                "--load-settings", f"{files['machine']};{files['process']}",
                "--load-filaments", str(files["filament"]), "--export-3mf", "out.3mf",
@@ -82,13 +158,19 @@ def slice_plate(exe: Path, plate: str, stls: list[Path]) -> dict:
         if run.returncode or result.get("return_code"):
             raise SystemExit(f"{plate}: {result.get('error_string', run.stderr[-2000:])}")
         gcode = (Path(tmp) / "plate_1.gcode").read_text(encoding="utf-8", errors="replace")
-        shutil.move(str(Path(tmp) / "out.3mf"), out)
+        if project:
+            out = project                                        # numbers only: keep the two-colour project
+        else:
+            shutil.move(str(Path(tmp) / "out.3mf"), out)
     when = re.search(r"total estimated time: ([^\n]+)", gcode)
     grams = re.search(r"total filament weight \[g\] : ([\d.]+)", gcode)
     info = {"plate": plate, "file": out.name, "parts": ", ".join(s.stem for s in stls),
             "time": when[1].strip() if when else "?",
             "grams": round(float(grams[1])) if grams else None}
-    print(f"{out}: {info['time']}, about {info['grams']} g PETG")
+    if project:
+        info["time"] += " + colour swap"
+        info["file"] = out.name
+    print(f"{out}: {info['time']}, about {info['grams']} g PETG" + (" (unsliced 2-colour project: slice in Studio)" if project else ""))
     return info
 
 
@@ -104,7 +186,9 @@ def record(info: dict) -> None:
                 rows[l.split("|")[1].strip()] = l
     rows[info["plate"]] = row
     block = "\n".join([START, "", "## Sliced plates (P1S, PETG, 0.20 mm, 3 walls, 20% infill)", "",
-                       "Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio and print.", ""]
+                       "Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio and print. "
+                       "A `.3mf` (not `.gcode.3mf`) is a two-colour project: open it, check the inlay is on the "
+                       "white filament, then Slice and print.", ""]
                       + head + [rows[k] for k in sorted(rows)] + ["", END])
     if START in text and END in text:
         text = text[:text.index(START)] + block + text[text.index(END) + len(END):]

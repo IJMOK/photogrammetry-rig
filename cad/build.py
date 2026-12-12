@@ -58,16 +58,28 @@ def check(name, shape, P):
     }
 
 
-def print_oriented(shape, rot):
-    """Copy of an assembly-pose shape turned to its print orientation:
-    rot = (axis_x, axis_y, axis_z, degrees) or None, then laid on z=0 and
-    centred on the origin in XY."""
+def _rotated(shape, rot):
     s = shape.copy()
     rots = rot if (rot and isinstance(rot[0], (tuple, list))) else ([rot] if rot else [])
     for r in rots:
         s.rotate(App.Vector(0, 0, 0), App.Vector(*r[:3]), r[3])
+    return s
+
+
+def print_offset(shape, rot):
+    """The move print_oriented applies after rotating: lay on z=0, centre in XY."""
+    s = _rotated(shape, rot)
     bb = s.BoundBox
-    s.translate(App.Vector(-(bb.XMin + bb.XMax) / 2.0, -(bb.YMin + bb.YMax) / 2.0, -B.tight_zmin(s)))
+    return App.Vector(-(bb.XMin + bb.XMax) / 2.0, -(bb.YMin + bb.YMax) / 2.0, -B.tight_zmin(s))
+
+
+def print_oriented(shape, rot, offset=None):
+    """Copy of an assembly-pose shape turned to its print orientation:
+    rot = (axis_x, axis_y, axis_z, degrees) or None, then laid on z=0 and
+    centred on the origin in XY, or moved by `offset` (a host part's move, so
+    a second-colour part such as an inlay stays registered to its host)."""
+    s = _rotated(shape, rot)
+    s.translate(offset if offset is not None else print_offset(shape, rot))
     return s
 
 
@@ -97,6 +109,8 @@ def build_module(mod_name, export=True, P=None, save=True):
         params.to_sheet(doc)
     place = mod.preview_placements(P) if hasattr(mod, "preview_placements") else {}
     results = []
+    hosts = getattr(mod, "PRINT_WITH", {})          # part -> host part: exported in the host's print frame
+    offsets = {}
     for name, entry in mod.PARTS.items():
         if only and name not in only:
             continue
@@ -112,7 +126,19 @@ def build_module(mod_name, export=True, P=None, save=True):
         body = B.make_body(doc, name, shape)
         if name in place:
             body.Placement = place[name].multiply(body.Placement)
-        printed = print_oriented(shape, rot) if len(entry) > 3 else shape
+        if len(entry) > 3:
+            host = hosts.get(name)
+            if host and host not in offsets:           # partial build: work the host's move out from scratch
+                h = mod.PARTS[host]
+                hs = h[0](P)
+                hopt = SF.options(mod, host, P)
+                if hopt:
+                    hs = SF.soften(hs, h[3], hopt, [])
+                offsets[host] = print_offset(hs, h[3])
+            offsets[name] = offsets[host] if host else print_offset(shape, rot)
+            printed = print_oriented(shape, rot, offsets[name])
+        else:
+            printed = shape
         r = check(name, printed, P)
         r.update(material=material, note=note, seconds=time.time() - t0, module=mod_name,
                  soften=soft[0] if soft else "", warn=B.WARN[nwarn:])
