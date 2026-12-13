@@ -39,3 +39,4 @@ cad/out/plates/push/_sliced/
 # camera calibration frames (python tools/camera_calib.py capture)
 cad/out/calib/frames/
 cad/out/calib/capture.log
+cad/out/calib/run*/

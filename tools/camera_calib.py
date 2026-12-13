@@ -3,7 +3,8 @@
   python tools/camera_calib.py make       STL + sliced plate: cad/out/plates/camera_calib.gcode.3mf (green PLA, AMS A3)
   python tools/camera_calib.py capture    save a camera frame from Home Assistant every 5 s until the run ends
                                           (start it as the print starts): cad/out/calib/frames/<time>.jpg
-  python tools/camera_calib.py fit        find the squares per bed height, fit homographies -> cad/out/calib/printer_camera_calib.json
+  python tools/camera_calib.py fit        letter the squares per bed height (labels.json, filled in by eye once), then
+                                          calibrate the camera (lens + pose) -> cad/out/calib/printer_camera_calib.json
 
 The plate (HA repo docs/printer.md, "skip just the failed part"): nine 20 x 20 mm squares, 3 layers (0.6 mm), centred at
 X 30 / 128 / 226 and Y 30 / 118 / 206, plus an L beside the front-left square for orientation. One object, sliced
@@ -181,8 +182,165 @@ def capture() -> None:
     print("capture finished:", len(list(frames.glob("*.jpg"))), "frames")
 
 
+GREEN = ((88, 100, 40), (108, 255, 255))   # OpenCV HSV: the "green" PLA reads teal on this camera (13 Dec)
+MIN_AREA = 120                             # px after closing: smaller teal bits are reflections and noise
+L_CENTRE = (57.7, 29.7)                    # area centroid of L_MARK
+
+
+def blobs(path: Path) -> list[dict]:
+    import cv2
+    import numpy as np
+    img = cv2.imread(str(path))
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(hsv, np.array(GREEN[0]), np.array(GREEN[1]))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n, _, stats, cent = cv2.connectedComponentsWithStats(mask)
+    out = []
+    for i in range(1, n):
+        x, y, w, h, a = stats[i]
+        if a >= MIN_AREA:
+            out.append({"u": float(cent[i][0]), "v": float(cent[i][1]), "area": int(a), "fill": a / float(w * h)})
+    return out
+
+
+def groups(frames: list[Path]) -> list[list[tuple[Path, list[dict]]]]:
+    """Runs of consecutive frames whose blobs don't move: the bed is holding still (the toolhead may)."""
+    runs, cur = [], []
+    for f in frames:
+        b = blobs(f)
+        if not b:
+            if cur:
+                runs.append(cur)
+            cur = []
+            continue
+        if cur:
+            prev = cur[-1][1]
+            d = sorted(min(abs(p["u"] - q["u"]) + abs(p["v"] - q["v"]) for q in prev) for p in b)
+            if d[len(d) // 2] > 8:
+                runs.append(cur)
+                cur = []
+        cur.append((f, b))
+    if cur:
+        runs.append(cur)
+    return runs
+
+
+def merged(run: list[tuple[Path, list[dict]]]) -> list[dict]:
+    """Blobs seen in at least 3 frames of a run (the toolhead hides different ones at each park)."""
+    cl = []
+    for _, bs in run:
+        for p in bs:
+            for c in cl:
+                if abs(p["u"] - c["u"]) + abs(p["v"] - c["v"]) < 15:
+                    c["n"] += 1
+                    c["su"] += p["u"]
+                    c["sv"] += p["v"]
+                    c["u"], c["v"] = c["su"] / c["n"], c["sv"] / c["n"]
+                    c["area"] = max(c["area"], p["area"])
+                    break
+            else:
+                cl.append({**p, "n": 1, "su": p["u"], "sv": p["v"]})
+    return [c for c in cl if c["n"] >= 3]
+
+
+LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def holds() -> list[tuple[int, list, list[dict]]]:
+    """(Z, run, merged blobs) for each bed height, from the capture."""
+    frames = sorted((CALIB / "frames").glob("*.jpg"), key=lambda f: float(f.stem))
+    runs = groups(frames)
+    per = len(PARK) * (HOLD_S + 2) / 5                   # frames per bed height
+    steady = [r for r in runs if 0.6 * per <= len(r) <= 1.4 * per]
+    for r in runs:
+        if len(r) >= 4:
+            print(f"  run {r[0][0].stem}: {len(r)} frames, {len(merged(r))} blobs" + ("  <- hold" if r in steady else ""))
+    if len(steady) < len(Z_STEPS):
+        raise SystemExit(f"found {len(steady)} holds, need {len(Z_STEPS)}: look at the runs above")
+    steady = steady[-len(Z_STEPS):]
+    out = []
+    for z, run in zip(Z_STEPS, steady):
+        found = sorted(merged(run), key=lambda p: (p["v"], p["u"]))
+        out.append((z, run, found))
+    return out
+
+
+def world() -> dict[int, tuple[float, float]]:
+    w = {s["n"]: (s["x"], s["y"]) for s in squares()}
+    w[10] = L_CENTRE
+    return w
+
+
 def fit() -> None:
-    raise SystemExit("fit: written once the frames are in (needs a look at real frames first)")
+    """Pass 1 (no labels.json yet): write hold_Z*.jpg with every blob lettered, and labels.json to fill in
+    ({"5": {"A": 1, "B": 10, ...}}: square number, 10 = the L; leave out blobs that aren't squares).
+    Pass 2: calibrate the camera on every labelled square at every height (one rig of known 3D points:
+    bed X, Y and height -Z), write printer_camera_calib.json and check_Z*.jpg."""
+    import cv2
+    import numpy as np
+    hs = holds()
+    labels_path = CALIB / "labels.json"
+    if not labels_path.exists():
+        tmpl = {}
+        for z, run, found in hs:
+            img = cv2.imread(str(run[len(run) // 2][0]))
+            for i, p in enumerate(found):
+                cv2.circle(img, (int(p["u"]), int(p["v"])), 5, (0, 0, 255), -1)
+                cv2.putText(img, LETTERS[i], (int(p["u"]) + 6, int(p["v"]) - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.9,
+                            (0, 0, 255), 2)
+            cv2.imwrite(str(CALIB / f"hold_Z{z:03d}.jpg"), img)
+            tmpl[str(z)] = {LETTERS[i]: None for i in range(len(found))}
+        labels_path.write_text(json.dumps(tmpl, indent=1), encoding="utf-8")
+        print(f"lettered pictures: {CALIB}/hold_Z*.jpg; fill in {labels_path} and run fit again")
+        return
+    labels = json.loads(labels_path.read_text(encoding="utf-8"))
+    w = world()
+    obj, imgp, tags = [], [], []
+    size = None
+    for z, run, found in hs:
+        f = run[len(run) // 2][0]
+        size = cv2.imread(str(f)).shape[1::-1]
+        for letter, n in labels.get(str(z), {}).items():
+            if n:
+                p = found[LETTERS.index(letter)]
+                obj.append((w[n][0], w[n][1], THICK - z))
+                imgp.append((p["u"], p["v"]))
+                tags.append((z, n))
+    obj = np.array(obj, np.float32)
+    imgp = np.array(imgp, np.float32)
+    K = np.array([[size[0] * 0.5, 0, size[0] / 2], [0, size[0] * 0.5, size[1] / 2], [0, 0, 1]], np.float64)
+    flags = cv2.CALIB_USE_INTRINSIC_GUESS | cv2.CALIB_FIX_ASPECT_RATIO | cv2.CALIB_ZERO_TANGENT_DIST
+    rms, K, dist, rv, tv = cv2.calibrateCamera([obj], [imgp], size, K, None, flags=flags)
+    proj = cv2.projectPoints(obj, rv[0], tv[0], K, dist)[0].reshape(-1, 2)
+    err = np.linalg.norm(proj - imgp, axis=1)
+    print(f"{len(obj)} points over {len(hs)} heights: rms {rms:.2f} px, worst {err.max():.1f} px "
+          f"(Z{tags[int(err.argmax())][0]} square {tags[int(err.argmax())][1]})")
+    for z, run, found in hs:
+        img = cv2.imread(str(run[len(run) // 2][0]))
+        edge = [(t, 0) for t in range(0, 257, 4)] + [(256, t) for t in range(0, 257, 4)] + \
+               [(256 - t, 256) for t in range(0, 257, 4)] + [(0, 256 - t) for t in range(0, 257, 4)]
+        ring = np.array([(x, y, -z) for x, y in edge], np.float32)
+        pts = cv2.projectPoints(ring, rv[0], tv[0], K, dist)[0].reshape(-1, 2).astype(np.int32)
+        cv2.polylines(img, [pts], True, (255, 0, 255), 2)
+        for n, (x, y) in w.items():
+            u, v = cv2.projectPoints(np.array([(x, y, THICK - z)], np.float32), rv[0], tv[0], K, dist)[0][0][0]
+            cv2.circle(img, (int(u), int(v)), 7, (255, 0, 255), 2)
+            cv2.putText(img, "L" if n == 10 else str(n), (int(u) + 8, int(v) - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.8,
+                        (255, 0, 255), 2)
+        for p in found:
+            cv2.circle(img, (int(p["u"]), int(p["v"])), 3, (0, 255, 255), -1)
+        cv2.putText(img, f"Z{z}  model rms {rms:.1f} px", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2)
+        cv2.imwrite(str(CALIB / f"check_Z{z:03d}.jpg"), img)
+    out = CALIB / "printer_camera_calib.json"
+    out.write_text(json.dumps({
+        "camera": CAMERA, "frame": list(size),
+        "model": "OpenCV pinhole + radial distortion; world = bed X, Y (mm, slicer frame), height mm; "
+                 "a point h mm above the bed when the nozzle is Z mm above the bed is at (x, y, h - Z)",
+        "K": K.tolist(), "dist": dist.ravel().tolist(), "rvec": rv[0].ravel().tolist(), "tvec": tv[0].ravel().tolist(),
+        "rms_px": round(float(rms), 2), "points": len(obj), "heights": [z for z, _, _ in hs]}, indent=1),
+        encoding="utf-8")
+    print(out)
 
 
 if __name__ == "__main__":
