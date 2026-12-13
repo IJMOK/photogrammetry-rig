@@ -1,0 +1,86 @@
+solid camera_calib
+  facet normal 0 0 0
+    outer loop
+      vertex 231.0 236.0 0
+      vertex 241.0 246.0 0
+      vertex 241.0 236.0 0
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 231.0 236.0 0
+      vertex 231.0 246.0 0
+      vertex 241.0 246.0 0
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 231.0 236.0 0.2
+      vertex 241.0 236.0 0.2
+      vertex 241.0 246.0 0.2
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 231.0 236.0 0.2
+      vertex 241.0 246.0 0.2
+      vertex 231.0 246.0 0.2
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 231.0 236.0 0
+      vertex 241.0 236.0 0
+      vertex 241.0 236.0 0.2
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 231.0 236.0 0
+      vertex 241.0 236.0 0.2
+      vertex 231.0 236.0 0.2
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 241.0 236.0 0
+      vertex 241.0 246.0 0
+      vertex 241.0 246.0 0.2
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 241.0 236.0 0
+      vertex 241.0 246.0 0.2
+      vertex 241.0 236.0 0.2
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 241.0 246.0 0
+      vertex 231.0 246.0 0
+      vertex 231.0 246.0 0.2
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 241.0 246.0 0
+      vertex 231.0 246.0 0.2
+      vertex 241.0 246.0 0.2
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 231.0 246.0 0
+      vertex 231.0 236.0 0
+      vertex 231.0 236.0 0.2
+    endloop
+  endfacet
+  facet normal 0 0 0
+    outer loop
+      vertex 231.0 246.0 0
+      vertex 231.0 236.0 0.2
+      vertex 231.0 246.0 0.2
+    endloop
+  endfacet
+endsolid camera_calib
