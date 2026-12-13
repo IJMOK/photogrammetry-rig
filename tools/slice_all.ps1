@@ -1,5 +1,5 @@
-# Slice every plate (11 Dec 2026 set). Bayonet parts (socket_boss, holders) wait for the
-# bayonet test on the "tests" plate. Run from the repo root: powershell -File tools/slice_all.ps1
+# Slice every plate (13 Dec 2026 set). turntable and platter_250 are written as two-colour
+# Studio projects (.3mf, slice in Studio). Run from the repo root: powershell -File tools/slice_all.ps1
 $s = "cad/out/stl"
 $plates = [ordered]@{
   "tests"         = @("coupon_plate", "coupon_gear15", "coupon_gear20", "pl_pin", "pl_pin", "coupon_bay_test", "coupon_bay_plug")
@@ -18,6 +18,9 @@ $plates = [ordered]@{
   "lights"        = @("light_foot", "light_foot", "light_post", "light_post", "light_plate", "light_plate", "polariser_sleeve", "polariser_sleeve", "polariser_bezel", "polariser_bezel")
   "electronics"   = @("ebox_tray", "ebox_lid")
   "platter_250"   = @("platter_disc_250", "platter_inlay_250")
+  "holders"       = @("socket_boss", "holder_hex_key", "centring_gauge", "level_plug")
+  "holders_extra" = @("holder_cup", "holder_collet_3", "holder_collet_5", "holder_collet_8", "collet_collar", "holder_clamp")
+  "bay_v3"        = @("coupon_bay_test_v3")
 }
 foreach ($p in $plates.Keys) {
   $files = $plates[$p] | ForEach-Object { "$s/$_.stl" }

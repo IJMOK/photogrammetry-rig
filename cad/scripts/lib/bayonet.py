@@ -25,7 +25,19 @@ def _sector(r_in, r_out, a0, a1, z0, z1):
     return ring
 
 
-def socket_tool(P, depth_extra=0.0, detent=None):
+def _ramp_bump(r_lug, detent, a_end, w, z0, z1):
+    """Triangular bump in plan view: rises from the groove wall over w/2 deg to
+    `detent` deep, falls back over w/2 deg, and ends at a_end. Wide enough to
+    print as a real ramp rather than a blob, so the nub rides up and drops."""
+    def pt(rr, ang):
+        return V(rr * math.cos(math.radians(ang)), rr * math.sin(math.radians(ang)), z0)
+    a0, am = a_end - w, a_end - w / 2.0
+    pts = [pt(r_lug + 0.1, a0), pt(r_lug - 0.01, a0), pt(r_lug - detent, am), pt(r_lug - 0.01, a_end),
+           pt(r_lug + 0.1, a_end), pt(r_lug + 0.1, a0)]
+    return Part.Face(Part.makePolygon(pts)).extrude(V(0, 0, z1 - z0))
+
+
+def socket_tool(P, depth_extra=0.0, detent=None, bump_w=None):
     """Solid to subtract: bore + entry slots + locking grooves, minus a small
     radial bump on the outer wall of each groove.
 
@@ -35,6 +47,7 @@ def socket_tool(P, depth_extra=0.0, detent=None):
     and then sits behind it. The bump is radial, so it prints in XY where the
     printer is accurate (a floor ramp would only be one or two layers)."""
     detent = P.bay_detent if detent is None else detent
+    bump_w = getattr(P, "bay_bump_w", 2.0) if bump_w is None else bump_w
     c = P.tol_slide
     r = P.bay_d / 2.0 + c / 2.0
     r_lug = P.bay_d / 2.0 + P.bay_lug_r + c / 2.0
@@ -53,8 +66,12 @@ def socket_tool(P, depth_extra=0.0, detent=None):
         tool = tool.fuse(_sector(r - 0.5, r_lug, a - w / 2, a + P.bay_turn + w / 2, gz0, gz1))
         if detent > 0:
             # bump just behind where the nub (trailing end of the lug) rests
-            ab = a + P.bay_turn - P.bay_lug_w / 2.0 - 2.5
-            bumps.append(_sector(r_lug - detent, r_lug + 0.1, ab - 1.0, ab + 1.0, gz0 - 0.1, gz1 + 0.1))
+            if bump_w > 2.0:            # v3: ramped, ends just short of where the nub rests
+                a_end = a + P.bay_turn - P.bay_lug_w / 2.0 - 0.5
+                bumps.append(_ramp_bump(r_lug, detent, a_end, bump_w, gz0 - 0.1, gz1 + 0.1))
+            else:
+                ab = a + P.bay_turn - P.bay_lug_w / 2.0 - 2.5
+                bumps.append(_sector(r_lug - detent, r_lug + 0.1, ab - 1.0, ab + 1.0, gz0 - 0.1, gz1 + 0.1))
     for b in bumps:
         tool = tool.cut(b)
     for i in range(P.bay_lug_n):

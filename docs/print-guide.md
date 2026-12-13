@@ -17,7 +17,7 @@ wait for a test result, because the result changes their geometry.
 
 | Plate | What | Time | PETG | Notes |
 |---|---|---|---|---|
-| `tests` | coupon, test gears + pins, bayonet strip + plug | 2 h 31 | 67 g | done 13 Dec: gears perfect at backlash 0.2 (bores reamed 6 mm for steel pins); bayonet result pending |
+| `tests` | coupon, test gears + pins, bayonet strip + plug | 2 h 31 | 67 g | done 13 Dec: gears perfect at backlash 0.2 (bores reamed 6 mm for steel pins); bayonet 13 Dec: 0.6 best (weak click) -> `bay_detent` 0.6 |
 | `turntable` | yaw housing, pinion, hub gear, 140 platter + inlay | 4 h 21 | 140 g | two-colour project, slice in Studio (see "Platter discs") |
 | `gearbox` | planetary: sun, 3 planets, carrier + cap, ring halves, 3 stand-in pins | 3 h 22 | 81 g | ream the planet bores with a 6 mm drill; stand-in pins now print at about 6.0 (were 6.17) |
 | `upright_drive` | drive upright | 3 h 33 | 154 g | |
@@ -31,12 +31,14 @@ wait for a test result, because the result changes their geometry.
 | `cradle_uni` | universal jaws (other phones) | 1 h 04 | 29 g | optional |
 | `polariser_arm` | polariser arm for the universal jaws | 32 min | 13 g | optional, with `cradle_uni` |
 | `platter_250` | 250 mm platter + white inlay (ribbed) | 4 h 32 | 137 g | optional; two-colour project, slice in Studio |
+| `holders` | `socket_boss` (detent 0.6), hex-key holder, centring gauge, level plug | 1 h 58 | 43 g | what the wing scan needs |
+| `holders_extra` | cup, 3 collets + collar, spring clamp | 1 h 51 | 41 g | optional |
+| `bay_v3` | v3 detent strip: ramped 6° bumps R0.4 / R0.55 / R0.7 | 40 min | 20 g | test with the plug from `tests`; if one clicks better, set `bay_bump_w` 6 + that height and reprint `socket_boss` only |
 
 **Blocked**
 
 | Plate | What | Waits for | Then |
 |---|---|---|---|
-| `socket_boss` + holders | bayonet socket, hex-key holder, cup, collets, clamp | **bayonet fit** (strip on the `tests` plate) | set `bay_detent`, then slice (no plate yet) |
 | `lights` | VL49 feet, posts, plates, polariser sleeves + bezels | **VL49 size** (80 × 66 × 30 mm assumed): check with calipers | re-slice if it differs |
 | `electronics` | box tray + lid | **milled controller board** (the box is shaped round it) | re-slice if the board changes |
 
@@ -181,6 +183,7 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 
 | Plate | Parts | Time | PETG | File |
 |---|---|---|---|---|
+| bay_v3 | coupon_bay_test_v3 | 39m 32s | about 20 g | [bay_v3.gcode.3mf](../cad/out/plates/bay_v3.gcode.3mf) |
 | camera_post | camera_carriage, camera_column, head_block, arca_jaw, knob_m4, knob_m4, knob_m4 | 3h 33m 16s | about 138 g | [camera_post.gcode.3mf](../cad/out/plates/camera_post.gcode.3mf) |
 | camera_rail | camera_rail | 1h 18m 47s | about 50 g | [camera_rail.gcode.3mf](../cad/out/plates/camera_rail.gcode.3mf) |
 | cradle | cradle_jaw, cradle_jaw_spring, pol_clip, pol_ring, pol_retainer | 1h 37m 9s | about 36 g | [cradle.gcode.3mf](../cad/out/plates/cradle.gcode.3mf) |
@@ -188,6 +191,8 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | cradle_uni | cradle_jaw_uni, cradle_jaw_spring_uni | 1h 3m 52s | about 29 g | [cradle_uni.gcode.3mf](../cad/out/plates/cradle_uni.gcode.3mf) |
 | electronics | ebox_tray, ebox_lid | 2h 29m 51s | about 98 g | [electronics.gcode.3mf](../cad/out/plates/electronics.gcode.3mf) |
 | gearbox | pl_sun, pl_planet, pl_planet, pl_planet, pl_carrier, pl_carrier_cap, pl_ring_a, pl_ring_b, pl_pin, pl_pin, pl_pin | 3h 21m 33s | about 81 g | [gearbox.gcode.3mf](../cad/out/plates/gearbox.gcode.3mf) |
+| holders | socket_boss, holder_hex_key, centring_gauge, level_plug | 1h 57m 56s | about 43 g | [holders.gcode.3mf](../cad/out/plates/holders.gcode.3mf) |
+| holders_extra | holder_cup, holder_collet_3, holder_collet_5, holder_collet_8, collet_collar, holder_clamp | 1h 51m 23s | about 41 g | [holders_extra.gcode.3mf](../cad/out/plates/holders_extra.gcode.3mf) |
 | lights | light_foot, light_foot, light_post, light_post, light_plate, light_plate, polariser_sleeve, polariser_sleeve, polariser_bezel, polariser_bezel | 4h 8m 49s | about 137 g | [lights.gcode.3mf](../cad/out/plates/lights.gcode.3mf) |
 | pitch_arms | cradle_arm_r, cradle_arm_l | 3h 49m 57s | about 154 g | [pitch_arms.gcode.3mf](../cad/out/plates/pitch_arms.gcode.3mf) |
 | pitch_small | counterweight, pitch_stop, knob_m4, knob_m4, knob_m4, knob_m4, hall_home_pitch, yaw_switch_mount, yaw_mesh_jig, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip | 1h 55m 11s | about 47 g | [pitch_small.gcode.3mf](../cad/out/plates/pitch_small.gcode.3mf) |
