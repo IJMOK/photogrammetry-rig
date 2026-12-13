@@ -1,6 +1,8 @@
 """Auto push-off plates for the P1S: print a batch of plates unattended, the printer clearing its own bed.
 
   python tools/pushoff.py slice [plate ...]     slice plates for push-off (all from slice_all.ps1 if none)
+  python tools/pushoff.py batch NAME plate ...  chain push-off plates into one print job: push/batch_NAME.gcode.3mf
+                                                (each plate runs whole: start, print, sweep, end; then the next)
   python tools/pushoff.py add FILE.gcode.3mf    add the sweep to a plate you sliced yourself in Bambu Studio
                                                 (import cad/bambu/P1S-push-off.json as a printer preset first,
                                                 so the arrange keeps the rear strip clear)
@@ -158,7 +160,53 @@ def report(rows: list[dict]) -> None:
                            + ("<br>".join(r["warn"]) or "") + " |")
     order = list(plates_from_ps1())
     lines += [old[k] for k in sorted(old, key=lambda k: order.index(k) if k in order else 99)]
+    lines += ["", "## Batches (`python tools/pushoff.py batch`)", "",
+              "One print job each, plates one after another (each homes, levels and purges again after the "
+              "last one's sweep). If a sweep leaves a part behind the next plate prints onto it: print "
+              "pitch_small alone first while watching, then the batches.", ""]
+    lines += [f"- `batch_{k}.gcode.3mf`: {', '.join(v)}" for k, v in BATCHES.items()]
     REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+BATCHES = {   # about 13 h, 13 h and 4.5 h
+    "structure": ["upright_drive", "upright_idle", "pitch_arms", "camera_rail"],
+    "drive": ["gearbox", "pitch_small", "camera_post", "cradle", "holders"],
+    "extras": ["holders_extra", "cradle_uni", "polariser_arm", "bay_v3"],
+}
+BLOCKS = ("HEADER_BLOCK", "CONFIG_BLOCK")
+
+
+def batch(name: str, plates: list[str]) -> Path:
+    """One job that prints the plates one after another. Each plate's G-code goes in whole, so every plate
+    homes, levels and purges again after the previous one's sweep. The header and settings blocks of the
+    plates after the first are dropped (the printer reads the first file's header for time and filament).
+    If a sweep leaves a part behind, the next plate prints onto it: watch the first batch."""
+    parts, first, n = [], None, 0
+    for p in plates:
+        f = OUT / f"{p}.gcode.3mf"
+        with zipfile.ZipFile(f) as z:
+            g = z.read("Metadata/plate_1.gcode").decode("utf-8")
+        if "PUSH-OFF START" not in g:
+            raise SystemExit(f"{f.name} has no sweep")
+        if first is None:
+            first = f
+        else:
+            for b in BLOCKS:
+                g = re.sub(rf"; {b}_START.*?; {b}_END\n", "", g, flags=re.S)
+        n += g.count("; push ")
+        parts.append(f"; ===== BATCH {name}: plate {len(parts) + 1}/{len(plates)} {p} =====\n" + g)
+    data = "\n".join(parts).encode("utf-8")
+    dst = OUT / f"batch_{name}.gcode.3mf"
+    with zipfile.ZipFile(first) as zi, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zo:
+        for item in zi.infolist():
+            if item.filename == "Metadata/plate_1.gcode":
+                zo.writestr(item, data)
+            elif item.filename == "Metadata/plate_1.gcode.md5":
+                zo.writestr(item, hashlib.md5(data).hexdigest().upper())
+            else:
+                zo.writestr(item, zi.read(item.filename))
+    print(f"{dst}: {len(plates)} plates, {n} pushes")
+    return dst
 
 
 def main(argv: list[str]) -> None:
@@ -169,6 +217,13 @@ def main(argv: list[str]) -> None:
             src = Path(f).resolve()
             r = add_sweep(src, OUT / src.name)
             print(r)
+        return
+    if argv[0] == "batch":
+        if len(argv) == 1:
+            for k, v in BATCHES.items():
+                batch(k, v)
+        else:
+            batch(argv[1], argv[2:] or BATCHES[argv[1]])
         return
     if argv[0] != "slice":
         raise SystemExit(__doc__)
