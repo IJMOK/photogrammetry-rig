@@ -35,3 +35,7 @@ cad/out/review/holes/
 
 # push-off slicing scratch (python tools/pushoff.py slice)
 cad/out/plates/push/_sliced/
+
+# camera calibration frames (python tools/camera_calib.py capture)
+cad/out/calib/frames/
+cad/out/calib/capture.log
