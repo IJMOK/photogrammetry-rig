@@ -10,7 +10,8 @@
 Writes cad/out/plates/push/<plate>.gcode.3mf and a report, docs/push-off.md.
 
 How a plate clears itself (added after the stock end G-code turns the hotend off):
-1. Cool: aux + chamber fans on, wait COOL_MIN minutes (PETG lets go of textured PEI when cold).
+1. Cool: aux + chamber fans on, bed down clear of the parts, the toolhead crawls along the empty rear strip for
+   COOL_MIN minutes (PETG lets go of textured PEI when cold; moves, not timed waits, which didn't hold 13 Dec).
 2. Push every part off the front, rearmost part first. The nozzle comes down behind the part at about half
    its height and drives forward to Y -2; wide parts get a push every PUSH_PITCH mm. Rearmost first means the
    ground behind each part has already been cleared, so the toolhead never comes down on a part.
@@ -93,11 +94,14 @@ def plan(objects: list[dict], max_z: float) -> tuple[list[dict], list[str]]:
 def sweep_gcode(pushes: list[dict], heights: list[float]) -> str:
     lines = ["", "; ===== PUSH-OFF START (tools/pushoff.py) =====",
              "M400", "M106 P2 S255 ; aux fan: cool the bed", "M106 P3 S255 ; chamber fan"]
-    lines += ["M400 S60 ; cooling"] * COOL_MIN
-    lines += ["M106 P2 S0", "M106 P3 S0", "G90"]
     remaining = sorted(heights, reverse=True)
     safe = min(250.0, (remaining[0] if remaining else 0) + 8)
-    lines.append(f"G1 Z{safe:.1f} F900 ; bed down clear of every part")
+    # Cool by crawling the toolhead along the empty rear strip, a minute per pass: 13 Dec the camera-calib run's
+    # timed `M400 S45` waits didn't hold, and a move can't be skipped.
+    lines += ["G90", f"G1 Z{safe:.1f} F900 ; bed down clear of every part", f"G1 X20 Y{Y_MAX - 6} F12000"]
+    for i in range(COOL_MIN):
+        lines.append(f"G1 X{236 if i % 2 == 0 else 20} F216 ; cooling, minute {i + 1}")
+    lines += ["M400", "M106 P2 S0", "M106 P3 S0"]
     for p in pushes:
         lines += [f"; push {p['name']} (h {p['h']:.1f})",
                   f"G1 X{p['x']:.1f} Y{p['y']:.1f} F12000",

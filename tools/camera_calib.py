@@ -11,8 +11,8 @@ X 30 / 128 / 226 and Y 30 / 118 / 206, plus an L beside the front-left square fo
 without arranging, so every square is where it's drawn (checked against the slicer's bbox after slicing).
 
 Its end G-code (after the stock "hotend off") leaves the squares on the bed and walks the bed through Z_STEPS.
-At each height the toolhead parks rear-left, then rear-right (so it never hides the same squares twice), HOLD_S
-seconds each. The step order is fixed, so `fit` cuts the frames into steps by time from the first bed move.
+At each height the toolhead crawls along the rear, rear-left to rear-right and back, HOLD_S seconds each way
+(so it never hides the same squares for long; and moves can't be skipped like a timed wait). The step order is fixed, so `fit` cuts the frames into steps by time from the first bed move.
 Frames come from HA's camera proxy (token from ..\\HA\\.ha_token, or HA_TOKEN), so nothing changes in HA.
 """
 from __future__ import annotations
@@ -82,16 +82,39 @@ def write_stl() -> None:
 
 
 def end_gcode() -> str:
+    """Hold each bed height by crawling the toolhead along the rear (13 Dec: the first run's `M400 S45` waits
+    didn't hold, so time comes from moves the firmware has to finish)."""
+    (_, x0, y), (_, x1, _) = PARK
+    feed = round(abs(x1 - x0) / HOLD_S * 60)            # mm/min: one crawl takes HOLD_S seconds
     lines = ["", "; ===== CAMERA CALIB START (tools/camera_calib.py) =====", "M400", "G90",
              "M106 P1 S0", "M106 P2 S0", "M106 P3 S0"]
     for z in Z_STEPS:
-        for name, x, y in PARK:
-            lines += [f"; step Z{z} {name}", f"G1 Z{z} F900", f"G1 X{x} Y{y} F12000", "M400", f"M400 S{HOLD_S}"]
-    lines += ["; ===== CAMERA CALIB END =====", ""]
+        lines += [f"; step Z{z}", f"G1 Z{z} F900", f"G1 X{x0} Y{y} F12000",
+                  f"G1 X{x1} F{feed} ; crawl {HOLD_S} s", f"G1 X{x0} F{feed} ; crawl back"]
+    lines += ["M400", "; ===== CAMERA CALIB END =====", ""]
     return "\n".join(lines)
 
 
+PRESET = ROOT / "cad" / "bambu" / "P1S-camera-calib.json"
+
+
+def write_preset() -> None:
+    """A Studio printer preset whose end G-code carries the bed walk, so a re-slice in Studio keeps it
+    (13 Dec: Studio re-sliced the .gcode.3mf before sending and dropped the walk)."""
+    end = SL.complete("machine", SL.MACHINE)["machine_end_gcode"]
+    hook = end.find("M104 S0 ; turn off hotend")
+    if hook < 0:
+        raise SystemExit("stock end G-code: hotend-off line not found")
+    hook = end.index("\n", hook) + 1
+    PRESET.write_text(json.dumps({
+        "type": "machine", "name": "P1S camera calib (bed walk)", "inherits": SL.MACHINE,
+        "from": "User", "instantiation": "true",
+        "machine_end_gcode": end[:hook] + end_gcode() + end[hook:]}, indent=4) + "\n", encoding="utf-8")
+    print(PRESET)
+
+
 def make() -> None:
+    write_preset()
     exe = SL.studio()
     if not exe:
         raise SystemExit("Bambu Studio not found")
