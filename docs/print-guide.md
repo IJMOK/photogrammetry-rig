@@ -183,24 +183,24 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 
 | Plate | Parts | Time | PETG | File |
 |---|---|---|---|---|
-| bay_v3 | coupon_bay_test_v3 | 39m 32s | about 20 g | [bay_v3.gcode.3mf](../cad/out/plates/bay_v3.gcode.3mf) |
-| camera_post | camera_carriage, camera_column, head_block, arca_jaw, knob_m4, knob_m4, knob_m4 | 3h 33m 16s | about 138 g | [camera_post.gcode.3mf](../cad/out/plates/camera_post.gcode.3mf) |
-| camera_rail | camera_rail | 1h 18m 47s | about 50 g | [camera_rail.gcode.3mf](../cad/out/plates/camera_rail.gcode.3mf) |
-| cradle | cradle_jaw, cradle_jaw_spring, pol_clip, pol_ring, pol_retainer | 1h 37m 9s | about 36 g | [cradle.gcode.3mf](../cad/out/plates/cradle.gcode.3mf) |
-| cradle_spine | cradle_spine | 1h 28m 23s | about 56 g | [cradle_spine.gcode.3mf](../cad/out/plates/cradle_spine.gcode.3mf) |
-| cradle_uni | cradle_jaw_uni, cradle_jaw_spring_uni | 1h 3m 52s | about 29 g | [cradle_uni.gcode.3mf](../cad/out/plates/cradle_uni.gcode.3mf) |
-| electronics | ebox_tray, ebox_lid | 2h 29m 51s | about 98 g | [electronics.gcode.3mf](../cad/out/plates/electronics.gcode.3mf) |
-| gearbox | pl_sun, pl_planet, pl_planet, pl_planet, pl_carrier, pl_carrier_cap, pl_ring_a, pl_ring_b, pl_pin, pl_pin, pl_pin | 3h 21m 33s | about 81 g | [gearbox.gcode.3mf](../cad/out/plates/gearbox.gcode.3mf) |
-| holders | socket_boss, holder_hex_key, centring_gauge, level_plug | 1h 57m 56s | about 43 g | [holders.gcode.3mf](../cad/out/plates/holders.gcode.3mf) |
-| holders_extra | holder_cup, holder_collet_3, holder_collet_5, holder_collet_8, collet_collar, holder_clamp | 1h 51m 23s | about 41 g | [holders_extra.gcode.3mf](../cad/out/plates/holders_extra.gcode.3mf) |
-| lights | light_foot, light_foot, light_post, light_post, light_plate, light_plate, polariser_sleeve, polariser_sleeve, polariser_bezel, polariser_bezel | 4h 8m 49s | about 137 g | [lights.gcode.3mf](../cad/out/plates/lights.gcode.3mf) |
-| pitch_arms | cradle_arm_r, cradle_arm_l | 3h 49m 57s | about 154 g | [pitch_arms.gcode.3mf](../cad/out/plates/pitch_arms.gcode.3mf) |
-| pitch_small | counterweight, pitch_stop, knob_m4, knob_m4, knob_m4, knob_m4, hall_home_pitch, yaw_switch_mount, yaw_mesh_jig, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip | 1h 55m 11s | about 47 g | [pitch_small.gcode.3mf](../cad/out/plates/pitch_small.gcode.3mf) |
-| platter_250 | platter_disc_250, platter_inlay_250 | 4h 32m 3s + colour swap | about 137 g | [platter_250.3mf](../cad/out/plates/platter_250.3mf) |
-| polariser_arm | pol_arm_post_uni, pol_arm_bar_uni, pol_ring, pol_retainer | 31m 58s | about 13 g | [polariser_arm.gcode.3mf](../cad/out/plates/polariser_arm.gcode.3mf) |
-| tests | coupon_plate, coupon_gear15, coupon_gear20, pl_pin, pl_pin, coupon_bay_test, coupon_bay_plug | 2h 30m 38s | about 67 g | [tests.gcode.3mf](../cad/out/plates/tests.gcode.3mf) |
-| turntable | yaw_housing, yaw_pinion, platter_hub_gear, platter_disc, platter_inlay | 4h 20m 51s + colour swap | about 140 g | [turntable.3mf](../cad/out/plates/turntable.3mf) |
-| upright_drive | upright_drive | 3h 33m 19s | about 154 g | [upright_drive.gcode.3mf](../cad/out/plates/upright_drive.gcode.3mf) |
-| upright_idle | upright_idle | 3h 35m 48s | about 149 g | [upright_idle.gcode.3mf](../cad/out/plates/upright_idle.gcode.3mf) |
+| bay_v3 | coupon_bay_test_v3 | 44m 41s | about 20 g | [bay_v3.gcode.3mf](../cad/out/plates/bay_v3.gcode.3mf) |
+| camera_post | camera_carriage, camera_column, head_block, arca_jaw, knob_m4, knob_m4, knob_m4 | 3h 36m 45s | about 138 g | [camera_post.gcode.3mf](../cad/out/plates/camera_post.gcode.3mf) |
+| camera_rail | camera_rail | 1h 23m 45s | about 50 g | [camera_rail.gcode.3mf](../cad/out/plates/camera_rail.gcode.3mf) |
+| cradle | cradle_jaw, cradle_jaw_spring, pol_clip, pol_ring, pol_retainer | 1h 40m 37s | about 36 g | [cradle.gcode.3mf](../cad/out/plates/cradle.gcode.3mf) |
+| cradle_spine | cradle_spine | 1h 33m 18s | about 56 g | [cradle_spine.gcode.3mf](../cad/out/plates/cradle_spine.gcode.3mf) |
+| cradle_uni | cradle_jaw_uni, cradle_jaw_spring_uni | 1h 8m 5s | about 29 g | [cradle_uni.gcode.3mf](../cad/out/plates/cradle_uni.gcode.3mf) |
+| electronics | ebox_tray, ebox_lid | 2h 34m 0s | about 98 g | [electronics.gcode.3mf](../cad/out/plates/electronics.gcode.3mf) |
+| gearbox | pl_sun, pl_planet, pl_planet, pl_planet, pl_carrier, pl_carrier_cap, pl_ring_a, pl_ring_b, pl_pin, pl_pin, pl_pin | 3h 21m 59s | about 81 g | [gearbox.gcode.3mf](../cad/out/plates/gearbox.gcode.3mf) |
+| holders | socket_boss, holder_hex_key, centring_gauge, level_plug | 2h 2m 9s | about 43 g | [holders.gcode.3mf](../cad/out/plates/holders.gcode.3mf) |
+| holders_extra | holder_cup, holder_collet_3, holder_collet_5, holder_collet_8, collet_collar, holder_clamp | 1h 55m 15s | about 41 g | [holders_extra.gcode.3mf](../cad/out/plates/holders_extra.gcode.3mf) |
+| lights | light_foot, light_foot, light_post, light_post, light_plate, light_plate, polariser_sleeve, polariser_sleeve, polariser_bezel, polariser_bezel | 4h 10m 50s | about 137 g | [lights.gcode.3mf](../cad/out/plates/lights.gcode.3mf) |
+| pitch_arms | cradle_arm_r, cradle_arm_l | 3h 53m 53s | about 154 g | [pitch_arms.gcode.3mf](../cad/out/plates/pitch_arms.gcode.3mf) |
+| pitch_small | counterweight, pitch_stop, knob_m4, knob_m4, knob_m4, knob_m4, hall_home_pitch, yaw_switch_mount, yaw_mesh_jig, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip | 1h 58m 56s | about 47 g | [pitch_small.gcode.3mf](../cad/out/plates/pitch_small.gcode.3mf) |
+| platter_250 | platter_disc_250, platter_inlay_250 | 4h 33m 59s + colour swap | about 137 g | [platter_250.3mf](../cad/out/plates/platter_250.3mf) |
+| polariser_arm | pol_arm_post_uni, pol_arm_bar_uni, pol_ring, pol_retainer | 37m 13s | about 13 g | [polariser_arm.gcode.3mf](../cad/out/plates/polariser_arm.gcode.3mf) |
+| tests | coupon_plate, coupon_gear15, coupon_gear20, pl_pin, pl_pin, coupon_bay_test, coupon_bay_plug | 2h 33m 35s | about 67 g | [tests.gcode.3mf](../cad/out/plates/tests.gcode.3mf) |
+| turntable | yaw_housing, yaw_pinion, platter_hub_gear, platter_disc, platter_inlay | 4h 22m 37s + colour swap | about 140 g | [turntable.3mf](../cad/out/plates/turntable.3mf) |
+| upright_drive | upright_drive | 3h 37m 20s | about 154 g | [upright_drive.gcode.3mf](../cad/out/plates/upright_drive.gcode.3mf) |
+| upright_idle | upright_idle | 3h 39m 22s | about 149 g | [upright_idle.gcode.3mf](../cad/out/plates/upright_idle.gcode.3mf) |
 
 <!-- /sliced -->

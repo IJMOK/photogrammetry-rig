@@ -63,8 +63,19 @@ def flattened(kind: str, name: str) -> dict:
     return merged
 
 
+def templates(kind: str, name: str) -> dict:
+    """Bambu Studio 02.x keeps a preset's long G-code in "<name> template <key>.json" files (since Oct 2026).
+    Without them the CLI falls back to fdm_machine_common's generic start (no AMS load, wrong purge)."""
+    out = {}
+    for t in sorted((presets() / kind).glob(f"{name} template *.json")):
+        d = json.loads(t.read_text(encoding="utf-8"))
+        out.update({k: v for k, v in d.items() if k not in ("name", "instantiation", "inherits", "from", "type")})
+    return out
+
+
 def complete(kind: str, name: str, overrides: dict | None = None) -> dict:
     p = flattened(kind, name)
+    p.update(templates(kind, name))
     p.update({k: v for k, v in (overrides or {}).items() if k not in ("inherits", "from", "type")})
     p.update({"from": "system", "instantiation": "true"})
     p.setdefault("name", name)

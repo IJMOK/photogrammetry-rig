@@ -23,6 +23,6 @@ $plates = [ordered]@{
   "bay_v3"        = @("coupon_bay_test_v3")
 }
 foreach ($p in $plates.Keys) {
-  $files = $plates[$p] | ForEach-Object { "$s/$_.stl" }
+  $files = @($plates[$p] | ForEach-Object { "$s/$_.stl" })   # @(): a one-part plate must stay a list
   python tools/slice.py $p @files
 }
