@@ -221,7 +221,7 @@ def capture() -> None:
     print("capture finished:", len(list(frames.glob("*.jpg"))), "frames")
 
 
-GREEN = ((88, 100, 40), (108, 255, 255))   # OpenCV HSV: the "green" PLA reads teal on this camera (13 Dec)
+GREEN = ((80, 100, 40), (108, 255, 255))   # OpenCV HSV: the "green" PLA reads teal on this camera (13 Dec)
 MIN_AREA = 120                             # px after closing: smaller teal bits are reflections and noise
 L_CENTRE = (57.7, 29.7)                    # area centroid of L_MARK
 
@@ -382,8 +382,148 @@ def fit() -> None:
     print(out)
 
 
+MANUAL = CALIB / "manual"          # frames from a jog walk in Handy: Z<height>_<pass><k>.jpg (13 Dec)
+SEED = 28.6                         # the height labelled by eye (labels_manual.json); the rest are tracked from it
+TRACK_PX = 70                       # a square moves less than this between 10 mm steps
+
+
+def manual_heights() -> dict[float, list[dict]]:
+    by = {}
+    for f in sorted(MANUAL.glob("Z*_*.jpg")):
+        by.setdefault(float(f.stem[1:].split("_")[0]), []).append(f)
+    out = {}
+    for z, fs in sorted(by.items()):
+        out[z] = [c for c in merged([(f, blobs(f)) for f in fs]) if c["n"] >= 2] if len(fs) >= 2 else []
+        out[z].sort(key=lambda p: (p["v"], p["u"]))
+    return out
+
+
+def fit_manual() -> None:
+    """Jog-walk frames: letter the seed height (pass 1), then track and calibrate (pass 2, labels_manual.json)."""
+    import cv2
+    import numpy as np
+    hs = manual_heights()
+    lab_path = CALIB / "labels_manual.json"
+    if not lab_path.exists():
+        f = sorted(MANUAL.glob(f"Z{SEED:05.1f}_*.jpg"))[0]
+        img = cv2.imread(str(f))
+        for i, p in enumerate(hs[SEED]):
+            cv2.circle(img, (int(p["u"]), int(p["v"])), 5, (0, 0, 255), -1)
+            cv2.putText(img, LETTERS[i], (int(p["u"]) + 6, int(p["v"]) - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 255), 2)
+        cv2.imwrite(str(CALIB / "seed.jpg"), img)
+        lab_path.write_text(json.dumps({LETTERS[i]: None for i in range(len(hs[SEED]))}, indent=1), encoding="utf-8")
+        print(f"letter the squares in {CALIB / 'seed.jpg'} into {lab_path}")
+        return
+    seed = {n: (hs[SEED][LETTERS.index(l)]["u"], hs[SEED][LETTERS.index(l)]["v"])
+            for l, n in json.loads(lab_path.read_text(encoding="utf-8")).items() if n}
+    tracked = {SEED: seed}
+    zs = sorted(hs)
+    i0 = zs.index(SEED)
+    for order in (zs[i0 + 1:], list(reversed(zs[:i0]))):           # out from the seed both ways
+        prev = seed
+        for z in order:
+            cur, used = {}, set()
+            for n, (u, v) in prev.items():
+                d = [(abs(p["u"] - u) + abs(p["v"] - v), j) for j, p in enumerate(hs[z]) if j not in used]
+                if d and min(d)[0] < TRACK_PX:
+                    j = min(d)[1]
+                    used.add(j)
+                    cur[n] = (hs[z][j]["u"], hs[z][j]["v"])
+            for n in prev:                                       # keep a lost square's last place to track from
+                cur.setdefault(n, None)
+            tracked[z] = {n: q for n, q in cur.items() if q}
+            prev = {n: (q or prev[n]) for n, q in cur.items()}
+    w = world()
+    f0 = sorted(MANUAL.glob("Z*_*.jpg"))[0]
+    size = cv2.imread(str(f0)).shape[1::-1]
+    D4 = [lambda r, c: (r, c), lambda r, c: (c, r), lambda r, c: (2 - r, c), lambda r, c: (r, 2 - c),
+          lambda r, c: (2 - r, 2 - c), lambda r, c: (2 - c, r), lambda r, c: (c, 2 - r), lambda r, c: (2 - c, 2 - r)]
+
+    def solve(remap, mirror):
+        obj, imgp, tags = [], [], []
+        for z in zs:
+            for n, (u, v) in tracked[z].items():
+                m = n if n == 10 else (lambda rc: rc[0] * 3 + rc[1] + 1)(remap(*divmod(n - 1, 3)))
+                obj.append(((-1 if mirror else 1) * w[m][0], w[m][1], THICK - z))
+                imgp.append((u, v))
+                tags.append((z, m))
+        obj = np.array(obj, np.float32)
+        imgp = np.array(imgp, np.float32)
+        K = np.array([[size[0] * 0.5, 0, size[0] / 2], [0, size[0] * 0.5, size[1] / 2], [0, 0, 1]], np.float64)
+        flags = (cv2.CALIB_USE_INTRINSIC_GUESS | cv2.CALIB_FIX_ASPECT_RATIO | cv2.CALIB_ZERO_TANGENT_DIST
+                 | cv2.CALIB_FIX_K3)
+        try:
+            rms, K, dist, rv, tv = cv2.calibrateCamera([obj], [imgp], size, K, None, flags=flags)
+        except cv2.error:
+            return None
+        return rms, K, dist, rv, tv, obj, imgp, tags
+
+    tries = []
+    for i, remap in enumerate(D4):
+        for mirror in (False, True):
+            r = solve(remap, mirror)
+            if r:
+                tries.append((r[0], i, mirror, r))
+    tries.sort(key=lambda t: t[0])
+    print("  grid turns tried (rms px): " + ", ".join(f"{t[1]}{'m' if t[2] else ''} {t[0]:.1f}" for t in tries[:6]))
+    MIRROR = tries[0][2]
+    remap = D4[tries[0][1]]
+    # the L only picks the orientation (the frame edge crops it low down); refit on the squares, then drop
+    # points more than 3x the median error (a lost track, the toolhead in the way) and fit once more
+    for z in zs:
+        tracked[z].pop(10, None)
+    rms, K, dist, rv, tv, obj, imgp, tags = solve(remap, MIRROR)
+    proj = cv2.projectPoints(obj, rv[0], tv[0], K, dist)[0].reshape(-1, 2)
+    err = np.linalg.norm(proj - imgp, axis=1)
+    bad = {tags[k] for k in range(len(tags)) if err[k] > max(6.0, 3 * float(np.median(err)))}
+    if bad:
+        print("  dropped: " + ", ".join(f"Z{z} sq{n}" for z, n in sorted(bad)))
+        for z, n in bad:
+            inv = next(m for m in range(1, 10) if (lambda rc: rc[0] * 3 + rc[1] + 1)(remap(*divmod(m - 1, 3))) == n)
+            tracked[z].pop(inv, None)
+        rms, K, dist, rv, tv, obj, imgp, tags = solve(remap, MIRROR)
+    tracked = {z: {(n if n == 10 else (lambda rc: rc[0] * 3 + rc[1] + 1)(remap(*divmod(n - 1, 3)))): q
+                   for n, q in t.items()}
+               for z, t in tracked.items()}
+    sx = -1 if MIRROR else 1
+    proj = cv2.projectPoints(obj, rv[0], tv[0], K, dist)[0].reshape(-1, 2)
+    err = np.linalg.norm(proj - imgp, axis=1)
+    worst = np.argsort(-err)[:5]
+    print(f"{len(obj)} points over {len(zs)} heights: rms {rms:.2f} px; worst " +
+          ", ".join(f"Z{tags[k][0]} sq{tags[k][1]} {err[k]:.1f}px" for k in worst))
+    for z in zs[::3] + [zs[-1]]:
+        f = sorted(MANUAL.glob(f"Z{z:05.1f}_*.jpg"))[0]
+        img = cv2.imread(str(f))
+        edge = [(t, 0) for t in range(0, 257, 4)] + [(256, t) for t in range(0, 257, 4)] + \
+               [(256 - t, 256) for t in range(0, 257, 4)] + [(0, 256 - t) for t in range(0, 257, 4)]
+        ring = np.array([(sx * x, y, -z) for x, y in edge], np.float32)
+        pts = cv2.projectPoints(ring, rv[0], tv[0], K, dist)[0].reshape(-1, 2)
+        pts = np.nan_to_num(pts, nan=-9999).clip(-9999, 9999).astype(np.int32)
+        cv2.polylines(img, [pts], False, (255, 0, 255), 2)
+        for n, (x, y) in w.items():
+            u, v = cv2.projectPoints(np.array([(sx * x, y, THICK - z)], np.float32), rv[0], tv[0], K, dist)[0][0][0]
+            if not (np.isfinite(u) and np.isfinite(v) and -100 < u < size[0] + 100 and -100 < v < size[1] + 100):
+                continue
+            cv2.circle(img, (int(u), int(v)), 8, (255, 0, 255), 2)
+            cv2.putText(img, "L" if n == 10 else str(n), (int(u) + 9, int(v) - 9), cv2.FONT_HERSHEY_SIMPLEX, 0.8,
+                        (255, 0, 255), 2)
+        for n, (u, v) in tracked[z].items():
+            cv2.circle(img, (int(u), int(v)), 3, (0, 255, 255), -1)
+        cv2.putText(img, f"Z{z}  rms {rms:.1f} px", (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2)
+        cv2.imwrite(str(CALIB / f"check_Z{z:05.1f}.jpg"), img)
+    out = CALIB / "printer_camera_calib.json"
+    out.write_text(json.dumps({
+        "camera": CAMERA, "frame": list(size), "source": "Handy jog walk 13 Dec, Z from the stock end (98.6) +- 10 mm steps",
+        "model": "OpenCV pinhole + radial distortion. A bed point (x, y) (mm, slicer frame) h mm above the "
+                 "plate, with the nozzle Z mm above the plate, projects as world point (mirror_x * x, y, h - Z)",
+        "mirror_x": sx,
+        "K": K.tolist(), "dist": dist.ravel().tolist(), "rvec": rv[0].ravel().tolist(), "tvec": tv[0].ravel().tolist(),
+        "rms_px": round(float(rms), 2), "points": len(obj), "heights": zs}, indent=1), encoding="utf-8")
+    print(out)
+
+
 if __name__ == "__main__":
-    cmds = {"make": make, "walk": walk, "capture": capture, "fit": fit}
+    cmds = {"make": make, "walk": walk, "capture": capture, "fit": fit, "fit-manual": fit_manual}
     if len(sys.argv) != 2 or sys.argv[1] not in cmds:
         raise SystemExit(__doc__)
     cmds[sys.argv[1]]()

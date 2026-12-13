@@ -40,3 +40,5 @@ cad/out/plates/push/_sliced/
 cad/out/calib/frames/
 cad/out/calib/capture.log
 cad/out/calib/run*/
+cad/out/calib/manual/
+cad/out/calib/*.jpg
