@@ -109,8 +109,9 @@ def write_preset() -> None:
         raise SystemExit("stock end G-code: hotend-off line not found")
     hook = end.index("\n", hook) + 1
     PRESET.write_text(json.dumps({
-        "type": "machine", "name": "P1S camera calib (bed walk)", "inherits": SL.MACHINE,
-        "from": "User", "instantiation": "true",
+        "from": "User", "inherits": SL.MACHINE, "name": "P1S camera calib (bed walk)",   # Studio's user-preset form
+        "printer_settings_id": "P1S camera calib (bed walk)", "printer_model": "Bambu Lab P1S",
+        "printer_variant": "0.4", "version": "2.8.0.6",
         "machine_end_gcode": end[:hook] + end_gcode() + end[hook:]}, indent=4) + "\n", encoding="utf-8")
     print(PRESET)
 

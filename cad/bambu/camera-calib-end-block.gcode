@@ -1,0 +1,38 @@
+; ===== CAMERA CALIB START (tools/camera_calib.py) =====
+M400
+G90
+M106 P1 S0
+M106 P2 S0
+M106 P3 S0
+; step Z5
+G1 Z5 F900
+G1 X20 Y250 F12000
+G1 X236 F288 ; crawl 45 s
+G1 X20 F288 ; crawl back
+; step Z25
+G1 Z25 F900
+G1 X20 Y250 F12000
+G1 X236 F288 ; crawl 45 s
+G1 X20 F288 ; crawl back
+; step Z50
+G1 Z50 F900
+G1 X20 Y250 F12000
+G1 X236 F288 ; crawl 45 s
+G1 X20 F288 ; crawl back
+; step Z100
+G1 Z100 F900
+G1 X20 Y250 F12000
+G1 X236 F288 ; crawl 45 s
+G1 X20 F288 ; crawl back
+; step Z150
+G1 Z150 F900
+G1 X20 Y250 F12000
+G1 X236 F288 ; crawl 45 s
+G1 X20 F288 ; crawl back
+; step Z200
+G1 Z200 F900
+G1 X20 Y250 F12000
+G1 X236 F288 ; crawl 45 s
+G1 X20 F288 ; crawl back
+M400
+; ===== CAMERA CALIB END =====
