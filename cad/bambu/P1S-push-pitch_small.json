@@ -1,0 +1,20 @@
+{
+    "from": "User",
+    "inherits": "Bambu Lab P1S 0.4 nozzle",
+    "name": "P1S push-off pitch_small",
+    "printer_settings_id": "P1S push-off pitch_small",
+    "printer_model": "Bambu Lab P1S",
+    "printer_variant": "0.4",
+    "version": "2.8.0.6",
+    "bed_exclude_area": [
+        "0x0",
+        "18x0",
+        "18x28",
+        "0x28",
+        "0x206",
+        "256x206",
+        "256x256",
+        "0x256"
+    ],
+    "machine_end_gcode": ";===== date: 20230428 =====================\nM400 ; wait for buffer to clear\nG92 E0 ; zero the extruder\nG1 E-0.8 F1800 ; retract\nG1 Z{max_layer_z + 0.5} F900 ; lower z a little\nG1 X65 Y245 F12000 ; move to safe pos \nG1 Y265 F3000\n\nG1 X65 Y245 F12000\nG1 Y265 F3000\nM140 S0 ; turn off bed\nM106 S0 ; turn off fan\nM106 P2 S0 ; turn off remote part cooling fan\nM106 P3 S0 ; turn off chamber cooling fan\n\nG1 X100 F12000 ; wipe\n; pull back filament to AMS\nM620 S255\nG1 X20 Y50 F12000\nG1 Y-3\nT255\nG1 X65 F12000\nG1 Y265\nG1 X100 F12000 ; wipe\nM621 S255\nM104 S0 ; turn off hotend\n\n; ===== PUSH-OFF START (tools/pushoff.py) =====\nM400\nM106 P2 S255 ; aux fan: cool the bed\nM106 P3 S255 ; chamber fan\nG90\nG1 Z41.8 F900 ; bed down clear of every part\nG1 X20 Y256 F12000\nG1 X236 F216 ; cooling, minute 1\nG1 X20 F216 ; cooling, minute 2\nG1 X236 F216 ; cooling, minute 3\nG1 X20 F216 ; cooling, minute 4\nG1 X236 F216 ; cooling, minute 5\nG1 X20 F216 ; cooling, minute 6\nG1 X236 F216 ; cooling, minute 7\nG1 X20 F216 ; cooling, minute 8\nG1 X236 F216 ; cooling, minute 9\nG1 X20 F216 ; cooling, minute 10\nG1 X236 F216 ; cooling, minute 11\nG1 X20 F216 ; cooling, minute 12\nG1 X236 F216 ; cooling, minute 13\nG1 X20 F216 ; cooling, minute 14\nG1 X236 F216 ; cooling, minute 15\nM400\nM106 P2 S0\nM106 P3 S0\n; push counterweight.stl (h 13.9)\nG1 X65.4 Y196.4 F12000\nG1 Z6.9 F600\nG1 Y-2 F1500\nG1 Z41.8 F900\n; push counterweight.stl (h 13.9)\nG1 X152.4 Y196.4 F12000\nG1 Z6.9 F600\nG1 Y-2 F1500\nG1 Z41.8 F900\n; push yaw_switch_mount.stl (h 33.8)\nG1 X185.5 Y193.3 F12000\nG1 Z16.9 F600\nG1 Y-2 F1500\nG1 Z41.8 F900\n; push pitch_stop.stl (h 12.0)\nG1 X67.3 Y166.4 F12000\nG1 Z6.0 F600\nG1 Y-2 F1500\nG1 Z41.8 F900\n; push knob_m4.stl (h 10.0)\nG1 X113.9 Y166.1 F12000\nG1 Z5.0 F600\nG1 Y-2 F1500\nG1 Z41.8 F900\n; push knob_m4.stl (h 10.0)\nG1 X140.1 Y166.1 F12000\nG1 Z5.0 F600\nG1 Y-2 F1500\nG1 Z41.8 F900\n; push knob_m4.stl (h 10.0)\nG1 X87.6 Y166.1 F12000\nG1 Z5.0 F600\nG1 Y-2 F1500\nG1 Z41.8 F900\n; push knob_m4.stl (h 10.0)\nG1 X166.4 Y164.6 F12000\nG1 Z5.0 F600\nG1 Y-2 F1500\nG1 Z41.8 F900\n; push hall_home_pitch.stl (h 15.9)\nG1 X116.4 Y139.6 F12000\nG1 Z7.9 F600\nG1 Y-2 F1500\nG1 Z41.8 F900\nM400\n; ===== PUSH-OFF END =====\n\nM622.1 S1 ; for prev firware, default turned on\nM1002 judge_flag timelapse_record_flag\nM622 J1\n    M400 ; wait all motion done\n    M991 S0 P-1 ;end smooth timelapse at safe pos\n    M400 S3 ;wait for last picture to be taken\nM623; end of \"timelapse_record_flag\"\n\nM400 ; wait all motion done\nM17 S\nM17 Z0.4 ; lower z motor current to reduce impact if there is something in the bottom\n{if (max_layer_z + 100.0) < 250}\n    G1 Z{max_layer_z + 100.0} F600\n    G1 Z{max_layer_z +98.0}\n{else}\n    G1 Z250 F600\n    G1 Z248\n{endif}\nM400 P100\nM17 R ; restore z current\n\nM220 S100  ; Reset feedrate magnitude\nM201.2 K1.0 ; Reset acc magnitude\nM73.2   R1.0 ;Reset left time magnitude\nM1002 set_gcode_claim_speed_level : 0\n\nM17 X0.8 Y0.8 Z0.5 ; lower motor current to 45% power\n"
+}

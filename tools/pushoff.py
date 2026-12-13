@@ -3,6 +3,7 @@
   python tools/pushoff.py slice [plate ...]     slice plates for push-off (all from slice_all.ps1 if none)
   python tools/pushoff.py batch NAME plate ...  chain push-off plates into one print job: push/batch_NAME.gcode.3mf
                                                 (each plate runs whole: start, print, sweep, end; then the next)
+  python tools/pushoff.py preset plate ...    a Studio printer preset carrying the plate's sweep (Studio re-slices)
   python tools/pushoff.py add FILE.gcode.3mf    add the sweep to a plate you sliced yourself in Bambu Studio
                                                 (import cad/bambu/P1S-push-off.json as a printer preset first,
                                                 so the arrange keeps the rear strip clear)
@@ -214,6 +215,26 @@ def batch(name: str, plates: list[str]) -> Path:
     return dst
 
 
+def preset(plate: str) -> Path:
+    """A Studio printer preset carrying this plate's sweep in its end G-code (13 Dec: Studio re-slices before
+    sending, which drops a sweep added to the sliced file). Open push/<plate>.gcode.3mf in Studio (don't
+    re-arrange: the sweep is for these positions), pick this printer preset, slice, send."""
+    g = zipfile.ZipFile(OUT / f"{plate}.gcode.3mf").read("Metadata/plate_1.gcode").decode("utf-8")
+    a, b = g.index("; ===== PUSH-OFF START"), g.index("; ===== PUSH-OFF END =====")
+    sweep = "\n" + g[a:b] + "; ===== PUSH-OFF END =====\n"
+    end = SL.complete("machine", SL.MACHINE)["machine_end_gcode"]
+    hook = end.index("\n", end.index("M104 S0 ; turn off hotend")) + 1
+    name = f"P1S push-off {plate}"
+    out = ROOT / "cad" / "bambu" / f"P1S-push-{plate}.json"
+    out.write_text(json.dumps({"from": "User", "inherits": SL.MACHINE, "name": name, "printer_settings_id": name,
+                               "printer_model": "Bambu Lab P1S", "printer_variant": "0.4", "version": "2.8.0.6",
+                               "bed_exclude_area": MACHINE_EXTRA["bed_exclude_area"],
+                               "machine_end_gcode": end[:hook] + sweep + end[hook:]}, indent=4) + "\n",
+                   encoding="utf-8")
+    print(out)
+    return out
+
+
 def main(argv: list[str]) -> None:
     if not argv:
         raise SystemExit(__doc__)
@@ -222,6 +243,10 @@ def main(argv: list[str]) -> None:
             src = Path(f).resolve()
             r = add_sweep(src, OUT / src.name)
             print(r)
+        return
+    if argv[0] == "preset":
+        for p in argv[1:]:
+            preset(p)
         return
     if argv[0] == "batch":
         if len(argv) == 1:
