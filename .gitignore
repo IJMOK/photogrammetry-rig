@@ -32,3 +32,6 @@ scans/
 # review renders (regenerate: python tools/render_part.py <parts>)
 cad/out/review/*.png
 cad/out/review/holes/
+
+# push-off slicing scratch (python tools/pushoff.py slice)
+cad/out/plates/push/_sliced/

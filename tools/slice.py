@@ -71,10 +71,10 @@ def complete(kind: str, name: str, overrides: dict | None = None) -> dict:
     return p
 
 
-def _settings(tmp: str) -> dict:
+def _settings(tmp: str, machine_extra: dict | None = None) -> dict:
     ours = json.loads(PROCESS.read_text(encoding="utf-8"))
     files = {}
-    for key, data in (("machine", complete("machine", MACHINE, {"name": MACHINE})),
+    for key, data in (("machine", complete("machine", MACHINE, {"name": MACHINE, **(machine_extra or {})})),
                       ("process", complete("process", ours["inherits"], ours)),
                       ("filament", complete("filament", FILAMENT, {"name": FILAMENT}))):
         files[key] = Path(tmp) / f"{key}.json"
@@ -89,7 +89,8 @@ def _settings(tmp: str) -> dict:
     return files
 
 
-def merged_project(exe: Path, plate: str, stls: list[Path]) -> Path:
+def merged_project(exe: Path, plate: str, stls: list[Path], machine_extra: dict | None = None,
+                   out_dir: Path = PLATES) -> Path:
     """Unsliced project: each MERGE pair is one object (filament 1 + filament 2 part)."""
     stems = [s.stem for s in stls]
     index, objs = {}, []
@@ -106,9 +107,9 @@ def merged_project(exe: Path, plate: str, stls: list[Path]) -> Path:
     if alone:
         for o in objs:
             o.update(pos_x=[128.0], pos_y=[128.0])                # bed centre (clears the cutter corner): goes into the parts' matrices
-    out = PLATES / f"{plate}.3mf"
+    out = out_dir / f"{plate}.3mf"
     with tempfile.TemporaryDirectory() as tmp:
-        files = _settings(tmp)
+        files = _settings(tmp, machine_extra)
         lst = Path(tmp) / "assemble.json"
         lst.write_text(json.dumps({"plates": [{"plate_name": plate, "need_arrange": not alone, "objects": objs}]}),
                        encoding="utf-8")
@@ -137,17 +138,18 @@ def merged_project(exe: Path, plate: str, stls: list[Path]) -> Path:
     return out
 
 
-def slice_plate(exe: Path, plate: str, stls: list[Path]) -> dict:
-    PLATES.mkdir(parents=True, exist_ok=True)
+def slice_plate(exe: Path, plate: str, stls: list[Path], machine_extra: dict | None = None,
+                out_dir: Path = PLATES) -> dict:
+    out_dir.mkdir(parents=True, exist_ok=True)
     project = None
     if any(MERGE.get(s.stem) in {t.stem for t in stls} for s in stls):
-        project = merged_project(exe, plate, stls)
-        stale = PLATES / f"{plate}.gcode.3mf"
+        project = merged_project(exe, plate, stls, machine_extra, out_dir)
+        stale = out_dir / f"{plate}.gcode.3mf"
         if stale.exists():
             stale.unlink()                                       # the old single-colour slice: don't print it
-    out = PLATES / f"{plate}.gcode.3mf"
+    out = out_dir / f"{plate}.gcode.3mf"
     with tempfile.TemporaryDirectory() as tmp:
-        files = _settings(tmp)
+        files = _settings(tmp, machine_extra)
         cmd = [str(exe), "--arrange", "1", "--orient", "0", "--slice", "0",
                "--load-settings", f"{files['machine']};{files['process']}",
                "--load-filaments", str(files["filament"]), "--export-3mf", "out.3mf",
