@@ -10,18 +10,20 @@ optional plates add about 6 h, the `tests` plate 2.5 h.
 
 ## Print order
 
-Status as of 12 Dec. "Blocked" plates are sliced (or still to be sliced) but
+Status as of 13 Dec. "Blocked" plates are sliced (or still to be sliced) but
 wait for a test result, because the result changes their geometry.
 
 **Ready now**
 
 | Plate | What | Time | PETG | Notes |
 |---|---|---|---|---|
-| `tests` | coupon, test gears + pins, bayonet strip + plug | 2 h 31 | 67 g | **print first**: it unblocks `turntable`, `gearbox` and the bayonet parts |
+| `tests` | coupon, test gears + pins, bayonet strip + plug | 2 h 31 | 67 g | done 13 Dec: gears perfect at backlash 0.2 (bores reamed 6 mm for steel pins); bayonet result pending |
+| `turntable` | yaw housing, pinion, hub gear, 140 platter + inlay | 4 h 21 | 140 g | two-colour project, slice in Studio (see "Platter discs") |
+| `gearbox` | planetary: sun, 3 planets, carrier + cap, ring halves, 3 stand-in pins | 3 h 22 | 81 g | ream the planet bores with a 6 mm drill; stand-in pins now print at about 6.0 (were 6.17) |
 | `upright_drive` | drive upright | 3 h 33 | 154 g | |
 | `upright_idle` | idle upright (tilt ticks, stop bracket) | 3 h 36 | 149 g | |
 | `pitch_arms` | both cradle arms | 3 h 50 | 154 g | |
-| `pitch_small` | counterweight, pitch stop, 4 knobs, home mounts, 8 cable clips | 1 h 50 | 45 g | |
+| `pitch_small` | counterweight, pitch stop, 4 knobs, home mounts, `yaw_mesh_jig`, 8 cable clips | 1 h 55 | 47 g | |
 | `camera_rail` | camera rail | 1 h 19 | 50 g | |
 | `camera_post` | carriage, column, head + Arca jaw, 3 knobs | 3 h 33 | 138 g | |
 | `cradle_spine` | cradle spine | 1 h 28 | 56 g | |
@@ -34,8 +36,6 @@ wait for a test result, because the result changes their geometry.
 
 | Plate | What | Waits for | Then |
 |---|---|---|---|
-| `turntable` | yaw housing, pinion, hub gear, 140 platter + inlay | **gear backlash** (test gears on the `tests` plate) | re-export if `gear_backlash` changes; add `yaw_mesh_jig` (not on a plate yet) |
-| `gearbox` | planetary: sun, 3 planets, carrier + cap, ring halves, 3 stand-in pins | **gear backlash** | re-slice if `gear_backlash` changes |
 | `socket_boss` + holders | bayonet socket, hex-key holder, cup, collets, clamp | **bayonet fit** (strip on the `tests` plate) | set `bay_detent`, then slice (no plate yet) |
 | `lights` | VL49 feet, posts, plates, polariser sleeves + bezels | **VL49 size** (80 × 66 × 30 mm assumed): check with calipers | re-slice if it differs |
 | `electronics` | box tray + lid | **milled controller board** (the box is shaped round it) | re-slice if the board changes |
@@ -187,10 +187,10 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | cradle_spine | cradle_spine | 1h 28m 23s | about 56 g | [cradle_spine.gcode.3mf](../cad/out/plates/cradle_spine.gcode.3mf) |
 | cradle_uni | cradle_jaw_uni, cradle_jaw_spring_uni | 1h 3m 52s | about 29 g | [cradle_uni.gcode.3mf](../cad/out/plates/cradle_uni.gcode.3mf) |
 | electronics | ebox_tray, ebox_lid | 2h 29m 51s | about 98 g | [electronics.gcode.3mf](../cad/out/plates/electronics.gcode.3mf) |
-| gearbox | pl_sun, pl_planet, pl_planet, pl_planet, pl_carrier, pl_carrier_cap, pl_ring_a, pl_ring_b, pl_pin, pl_pin, pl_pin | 3h 21m 2s | about 82 g | [gearbox.gcode.3mf](../cad/out/plates/gearbox.gcode.3mf) |
+| gearbox | pl_sun, pl_planet, pl_planet, pl_planet, pl_carrier, pl_carrier_cap, pl_ring_a, pl_ring_b, pl_pin, pl_pin, pl_pin | 3h 21m 33s | about 81 g | [gearbox.gcode.3mf](../cad/out/plates/gearbox.gcode.3mf) |
 | lights | light_foot, light_foot, light_post, light_post, light_plate, light_plate, polariser_sleeve, polariser_sleeve, polariser_bezel, polariser_bezel | 4h 8m 49s | about 137 g | [lights.gcode.3mf](../cad/out/plates/lights.gcode.3mf) |
 | pitch_arms | cradle_arm_r, cradle_arm_l | 3h 49m 57s | about 154 g | [pitch_arms.gcode.3mf](../cad/out/plates/pitch_arms.gcode.3mf) |
-| pitch_small | counterweight, pitch_stop, knob_m4, knob_m4, knob_m4, knob_m4, hall_home_pitch, yaw_switch_mount, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip | 1h 50m 16s | about 45 g | [pitch_small.gcode.3mf](../cad/out/plates/pitch_small.gcode.3mf) |
+| pitch_small | counterweight, pitch_stop, knob_m4, knob_m4, knob_m4, knob_m4, hall_home_pitch, yaw_switch_mount, yaw_mesh_jig, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip | 1h 55m 11s | about 47 g | [pitch_small.gcode.3mf](../cad/out/plates/pitch_small.gcode.3mf) |
 | platter_250 | platter_disc_250, platter_inlay_250 | 4h 32m 3s + colour swap | about 137 g | [platter_250.3mf](../cad/out/plates/platter_250.3mf) |
 | polariser_arm | pol_arm_post_uni, pol_arm_bar_uni, pol_ring, pol_retainer | 31m 58s | about 13 g | [polariser_arm.gcode.3mf](../cad/out/plates/polariser_arm.gcode.3mf) |
 | tests | coupon_plate, coupon_gear15, coupon_gear20, pl_pin, pl_pin, coupon_bay_test, coupon_bay_plug | 2h 30m 38s | about 67 g | [tests.gcode.3mf](../cad/out/plates/tests.gcode.3mf) |

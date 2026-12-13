@@ -10,7 +10,7 @@ tol_hole,0.2,mm,tol,added to every round hole diameter (printed holes come out s
 tol_fit,0.2,mm,tol,diametral clearance for a close sliding fit
 tol_slide,0.3,mm,tol,diametral clearance for a free slide / bayonet
 tol_press,0.1,mm,tol,diametral interference allowance for press fits
-tol_pin,0.2,mm,tol,printed pins / pegs drawn this much oversize (11 Dec test print: 6.0 pegs came out 5.8)
+tol_pin,0.03,mm,tol,printed pl_pin stand-ins drawn this much oversize (13 Dec: drawn 6.2 lying down came out 6.17; steel-pin bores are reamed to 6.0)
 hole_shrink,0.12,mm,tol,printed bores come out this much small (11 Dec: 6.40 drawn -> 6.28)
 pin_clear,0.15,mm,tol,running clearance gear bore on a printed pin, as printed (was tol_slide + tol_hole: 0.48-0.6 real slop)
 # --- fasteners ---

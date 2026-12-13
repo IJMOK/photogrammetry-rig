@@ -185,7 +185,10 @@ Order matters: build the gearbox on the upright before the cradle goes in.
       together, lined up on the pins' positions, and run a 6.0 mm drill
       through the holes on a drill press so both are straight and in line.
       Press the pins into the carrier (a vice with soft jaws), square to the
-      plate.
+      plate. Then **ream each planet's bore** by hand with a 6 mm drill bit:
+      as printed they're a little tight on steel pins; reamed, the test gears
+      (13 Dec) spun freely with no lash. Ream too if you use the printed `pl_pin`s
+      (they print at about 6.0).
    1. Bolt: M8×35 head into the hex pocket in the carrier's centre, thread
       pointing inwards (towards the platter).
    2. Ring half A goes against the upright's outer face, with the carrier
