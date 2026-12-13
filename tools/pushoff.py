@@ -39,7 +39,8 @@ STL = ROOT / "cad" / "out" / "stl"
 OUT = ROOT / "cad" / "out" / "plates" / "push"
 REPORT = ROOT / "docs" / "push-off.md"
 
-REAR_MM = 30            # rear strip kept empty
+REAR_MM = 50            # rear strip kept empty (3DQue's P1/X1 kit asks for ~50 mm)
+MIN_H = 5.0             # parts lower than this aren't pushed (3DQue: 5-200 mm): they go on the thin plate
 COOL_MIN = 15           # minutes of cooling before the push
 TOOL_FRONT = 32         # est: toolhead body ahead of the nozzle (Y)
 Y_MAX = 262             # furthest back the nozzle may go (the stock wipe uses Y265)
@@ -231,11 +232,19 @@ def main(argv: list[str]) -> None:
     if not exe:
         raise SystemExit("Bambu Studio not found")
     all_plates = plates_from_ps1()
-    names = argv[1:] or [p for p in all_plates if p not in ("tests", "platter_250")]
+    names = argv[1:] or [p for p in all_plates if p not in ("tests", "platter_250", "turntable")]   # two-colour: Studio
     rows = []
     tmp = OUT / "_sliced"
+    thin = []
     for p in names:
         stls = [(STL / f"{s}.stl").resolve() for s in all_plates[p]]
+        low = [s for s in stls if (stl_height(s.name) or 99) < MIN_H]
+        if low:
+            thin += low
+            stls = [s for s in stls if s not in low]
+            print(f"  {p}: {len(low)} part(s) under {MIN_H} mm moved to the thin plate")
+        if not stls:
+            continue
         try:
             info = SL.slice_plate(exe, p, stls, MACHINE_EXTRA, tmp)
         except SystemExit as e:
@@ -254,6 +263,10 @@ def main(argv: list[str]) -> None:
         r["plate"] = p
         rows.append(r)
         print(f"  {p}: {r['pushes']} pushes" + "".join(f"\n    ! {w}" for w in r["warn"]))
+    if thin:   # a normal plate (no sweep): take these off by hand
+        info = SL.slice_plate(exe, "push_thin_parts", thin, None, OUT)
+        rows.append({"plate": "push_thin_parts", "parts": len(thin), "pushes": "-", "minutes": "-",
+                     "warn": [f"normal plate, no sweep: parts under {MIN_H} mm ({info['time']}); take off by hand"]})
     report(rows)
 
 

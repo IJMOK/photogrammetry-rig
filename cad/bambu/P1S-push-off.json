@@ -4,5 +4,5 @@
     "inherits": "Bambu Lab P1S 0.4 nozzle",
     "from": "User",
     "instantiation": "true",
-    "bed_exclude_area": ["0x0", "18x0", "18x28", "0x28", "0x226", "256x226", "256x256", "0x256"]
+    "bed_exclude_area": ["0x0", "18x0", "18x28", "0x28", "0x206", "256x206", "256x256", "0x256"]
 }
