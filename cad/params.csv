@@ -56,8 +56,8 @@ bay_lug_r,2.5,mm,bayonet,lug radial depth
 bay_lug_h,3,mm,bayonet,lug height
 bay_lug_z,2,mm,bayonet,lug bottom above plug bottom
 bay_turn,45,deg,bayonet,twist to lock
-bay_detent,0.6,mm,bayonet,(13 Dec strip: 0.4 / 0.5 no good, 0.6 best but a weak click) radial bump on the groove outer wall (nub interference = this - 0.25)
-bay_bump_w,2,deg,bayonet,detent bump width: 2 = narrow block (prints as a blob); >2 = ramped triangle that ends 0.5 deg before the nub (v3 test 6)
+bay_detent,0.55,mm,bayonet,(14 Dec bay_v3: ramped 6 deg bump R0.55 chosen; 13 Dec narrow strip: 0.4 / 0.5 no good, 0.6 weak click) radial bump on the groove outer wall (nub interference = this - 0.25)
+bay_bump_w,6,deg,bayonet,detent bump width: 2 = narrow block (prints as a blob); >2 = ramped triangle that ends 0.5 deg before the nub (14 Dec: 6 with detent 0.55)
 bay_relief,0.6,mm,bayonet,lug radial relief except the nub (must exceed detent - 0.25 + 0.15)
 bay_nub_w,5,deg,bayonet,width of the full-height nub at each lug's trailing end
 bay_wedge_deg,3,deg,bayonet,groove ceiling ramp at the end of the turn: pulls the plug down onto the socket floor (stops ~1 deg rock); 0 = off

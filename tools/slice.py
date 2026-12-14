@@ -1,6 +1,7 @@
 """Slice a plate for Rob's Bambu Lab P1S with Bambu Studio's command line.
 
   python tools/slice.py coupon cad/out/stl/coupon_*.stl
+  python tools/slice.py --support upright_drive cad/out/stl/upright_drive.stl   (tree supports)
 
 slices the STLs together (auto-arranged) into cad/out/plates/coupon.gcode.3mf and
 records time and grams in docs/print-guide.md (one row per plate, other rows kept).
@@ -82,8 +83,16 @@ def complete(kind: str, name: str, overrides: dict | None = None) -> dict:
     return p
 
 
+# --support (14 Dec, Rob: bearing bores/faces wanted a little support; up to ~10% of the parts'
+# material is fine): Bambu tree supports anywhere (bores need support inside the part, not only from
+# the plate), the usual 30 deg threshold.
+SUPPORT = {"enable_support": "1", "support_type": "tree(auto)", "support_threshold_angle": "30",
+           "support_on_build_plate_only": "0"}
+PROCESS_EXTRA: dict = {}
+
+
 def _settings(tmp: str, machine_extra: dict | None = None) -> dict:
-    ours = json.loads(PROCESS.read_text(encoding="utf-8"))
+    ours = {**json.loads(PROCESS.read_text(encoding="utf-8")), **PROCESS_EXTRA}
     files = {}
     for key, data in (("machine", complete("machine", MACHINE, {"name": MACHINE, **(machine_extra or {})})),
                       ("process", complete("process", ours["inherits"], ours)),
@@ -211,6 +220,9 @@ def record(info: dict) -> None:
 
 
 def main(argv: list[str]) -> None:
+    if "--support" in argv:
+        argv = [a for a in argv if a != "--support"]
+        PROCESS_EXTRA.update(SUPPORT)
     if len(argv) < 2:
         raise SystemExit(__doc__)
     exe = studio()
