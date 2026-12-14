@@ -17,7 +17,7 @@ project, cut with V-bits.
 | ESP32-DevKitC-32U, 38-pin | 1 | spare from the tree project (Espressif DevKitC pinout) |
 | TMC2209 StepStick drivers | 2 | |
 | NEMA17 steppers + cables | 2 | cables included (Rob, 7 Dec). *Model number gives the rated current* |
-| 12 V PSU (≥2 A) + DC barrel jacks (several types) | 1 | on hand (Rob, 7 Dec) |
+| 12 V PSU (≥2 A) + DC barrel jacks (several types) | 1 | on hand: 12 V 2 A found 14 Dec (use this one; a 24 V 2 A one was found too, but the Mini560 buck takes ~20 V max) |
 | Mini560 5 V buck | 1 | tree project (2 spare) |
 | 608 bearings | **6** | *check the count* |
 | M3 heat-set inserts | ~41 | tree project: 800 twill-knurled M2 + M3 (fit for a 4.0 hole, checked on the coupon) |
