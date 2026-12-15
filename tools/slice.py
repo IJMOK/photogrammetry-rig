@@ -2,6 +2,7 @@
 
   python tools/slice.py coupon cad/out/stl/coupon_*.stl
   python tools/slice.py --support upright_drive cad/out/stl/upright_drive.stl   (tree supports)
+  python tools/slice.py --support --brim knob_m4 camera_post ...   (outer brim on the named parts only)
 
 slices the STLs together (auto-arranged) into cad/out/plates/coupon.gcode.3mf and
 records time and grams in docs/print-guide.md (one row per plate, other rows kept).
@@ -89,6 +90,26 @@ def complete(kind: str, name: str, overrides: dict | None = None) -> dict:
 SUPPORT = {"enable_support": "1", "support_type": "tree(auto)", "support_threshold_angle": "30",
            "support_on_build_plate_only": "0"}
 PROCESS_EXTRA: dict = {}
+# --brim NAME[,NAME] (15 Dec): an outer brim on just those parts (a knob_m4 came off the plate at 4.8 mm on
+# camera_post): the plate is exported unsliced, the named objects get Studio's per-object brim, then it's sliced.
+BRIM: set[str] = set()
+BRIM_WIDTH = "5"
+
+
+def with_brim(src: Path, dst: Path) -> int:
+    """Copy a project 3MF, giving the BRIM objects an outer brim. Returns how many objects were patched."""
+    names = "|".join(re.escape(n) for n in BRIM)
+    n = 0
+    with zipfile.ZipFile(src) as zi, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zo:
+        for item in zi.infolist():
+            data = zi.read(item.filename)
+            if item.filename == "Metadata/model_settings.config":
+                text, n = re.subn(rf'(<object id="\d+">\s*<metadata key="name" value="(?:{names})(?:\.stl)?"/>)',
+                                  rf'\1\n    <metadata key="brim_type" value="outer_only"/>'
+                                  rf'\n    <metadata key="brim_width" value="{BRIM_WIDTH}"/>', data.decode("utf-8"))
+                data = text.encode("utf-8")
+            zo.writestr(item, data)
+    return n
 
 
 def _settings(tmp: str, machine_extra: dict | None = None) -> dict:
@@ -170,10 +191,18 @@ def slice_plate(exe: Path, plate: str, stls: list[Path], machine_extra: dict | N
     out = out_dir / f"{plate}.gcode.3mf"
     with tempfile.TemporaryDirectory() as tmp:
         files = _settings(tmp, machine_extra)
-        cmd = [str(exe), "--arrange", "1", "--orient", "0", "--slice", "0",
-               "--load-settings", f"{files['machine']};{files['process']}",
-               "--load-filaments", str(files["filament"]), "--export-3mf", "out.3mf",
-               "--outputdir", tmp] + [str(s) for s in stls]
+        common = ["--load-settings", f"{files['machine']};{files['process']}",
+                  "--load-filaments", str(files["filament"]), "--outputdir", tmp]
+        inputs = [str(s) for s in stls]
+        if BRIM and not project:
+            first = subprocess.run([str(exe), "--arrange", "1", "--orient", "0", "--export-3mf", "proj.3mf"]
+                                   + common + inputs, capture_output=True, text=True, errors="replace", timeout=1800)
+            if first.returncode or not (Path(tmp) / "proj.3mf").exists():
+                raise SystemExit(f"{plate} (brim project): {first.stderr[-2000:]}")
+            if not with_brim(Path(tmp) / "proj.3mf", Path(tmp) / "brim.3mf"):
+                raise SystemExit(f"{plate}: no part named {sorted(BRIM)} to brim")
+            inputs = [str(Path(tmp) / "brim.3mf")]
+        cmd = [str(exe), "--arrange", "1", "--orient", "0", "--slice", "0", "--export-3mf", "out.3mf"] + common + inputs
         run = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=1800)
         res_path = Path(tmp) / "result.json"
         result = json.loads(res_path.read_text(encoding="utf-8")) if res_path.exists() else {}
@@ -223,6 +252,10 @@ def main(argv: list[str]) -> None:
     if "--support" in argv:
         argv = [a for a in argv if a != "--support"]
         PROCESS_EXTRA.update(SUPPORT)
+    if "--brim" in argv:
+        i = argv.index("--brim")
+        BRIM.update(argv[i + 1].split(","))
+        argv = argv[:i] + argv[i + 2:]
     if len(argv) < 2:
         raise SystemExit(__doc__)
     exe = studio()

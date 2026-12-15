@@ -195,7 +195,7 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | Plate | Parts | Time | PETG | File |
 |---|---|---|---|---|
 | bay_v3 | coupon_bay_test_v3 | 44m 41s | about 20 g | [bay_v3.gcode.3mf](../cad/out/plates/bay_v3.gcode.3mf) |
-| camera_post | camera_carriage, camera_column, head_block, arca_jaw, knob_m4, knob_m4, knob_m4 | 4h 9m 47s | about 145 g | [camera_post.gcode.3mf](../cad/out/plates/camera_post.gcode.3mf) |
+| camera_post | camera_carriage, camera_column, head_block, arca_jaw, knob_m4, knob_m4, knob_m4 | 4h 10m 56s | about 145 g | [camera_post.gcode.3mf](../cad/out/plates/camera_post.gcode.3mf) |
 | camera_rail | camera_rail | 1h 23m 45s | about 50 g | [camera_rail.gcode.3mf](../cad/out/plates/camera_rail.gcode.3mf) |
 | cradle | cradle_jaw, cradle_jaw_spring, pol_clip, pol_ring, pol_retainer | 1h 49m 43s | about 37 g | [cradle.gcode.3mf](../cad/out/plates/cradle.gcode.3mf) |
 | cradle_spine | cradle_spine | 1h 54m 45s | about 59 g | [cradle_spine.gcode.3mf](../cad/out/plates/cradle_spine.gcode.3mf) |
