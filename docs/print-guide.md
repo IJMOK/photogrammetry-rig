@@ -1,5 +1,10 @@
 # Print guide
 
+**Back strip clear (16 Dec):** `tools/slice.py` keeps every part in front of Y216. The printer's camera
+check after a print can only raise the bed for a close look when nothing was printed under the parked
+head (Y > 220); otherwise the next start waits for the "Bed's clear, start" button. Long single parts
+that can't fit (cradle_spine, 306 mm, diagonal) use `--full-bed`: queue them last.
+
 All parts are PETG unless noted, 0.20 mm layers, 3 walls, 20% infill, no
 supports, on the textured PEI plate. Every STL is already in its print
 orientation. Every plate in the table at the bottom is sliced from the current

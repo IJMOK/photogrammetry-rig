@@ -3,6 +3,7 @@
   python tools/slice.py coupon cad/out/stl/coupon_*.stl
   python tools/slice.py --support upright_drive cad/out/stl/upright_drive.stl   (tree supports)
   python tools/slice.py --support --brim knob_m4 camera_post ...   (outer brim on the named parts only)
+  Parts are kept in front of Y216 (the camera's closer look needs the back strip clear); --full-bed lifts that.
 
 slices the STLs together (auto-arranged) into cad/out/plates/coupon.gcode.3mf and
 records time and grams in docs/print-guide.md (one row per plate, other rows kept).
@@ -93,6 +94,13 @@ PROCESS_EXTRA: dict = {}
 # --brim NAME[,NAME] (15 Dec): an outer brim on just those parts (a knob_m4 came off the plate at 4.8 mm on
 # camera_post): the plate is exported unsliced, the named objects get Studio's per-object brim, then it's sliced.
 BRIM: set[str] = set()
+# Back strip kept clear (16 Dec, Rob: yes): the HA closer look (bed_scan.py) can only raise the bed for a
+# look when nothing sat beyond Y220 under the parked head, else every start needs Rob's button.
+# Parts stay below BACK_CLEAR_Y (4 mm margin); --full-bed turns it off (big single parts, the platter).
+BACK_CLEAR_Y = 216
+BACK_CLEAR = {"bed_exclude_area": ["0x0", "18x0", "18x28", "0x28",
+                                   f"0x{BACK_CLEAR_Y}", f"256x{BACK_CLEAR_Y}", "256x256", "0x256"]}
+FULL_BED = False
 BRIM_WIDTH = "5"
 
 
@@ -182,6 +190,8 @@ def merged_project(exe: Path, plate: str, stls: list[Path], machine_extra: dict 
 def slice_plate(exe: Path, plate: str, stls: list[Path], machine_extra: dict | None = None,
                 out_dir: Path = PLATES) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
+    if machine_extra is None and not FULL_BED:
+        machine_extra = BACK_CLEAR
     project = None
     if any(MERGE.get(s.stem) in {t.stem for t in stls} for s in stls):
         project = merged_project(exe, plate, stls, machine_extra, out_dir)
@@ -207,7 +217,10 @@ def slice_plate(exe: Path, plate: str, stls: list[Path], machine_extra: dict | N
         res_path = Path(tmp) / "result.json"
         result = json.loads(res_path.read_text(encoding="utf-8")) if res_path.exists() else {}
         if run.returncode or result.get("return_code"):
-            raise SystemExit(f"{plate}: {result.get('error_string', run.stderr[-2000:])}")
+            hint = (f" (parts must stay in front of Y{BACK_CLEAR_Y} for the camera's closer look: "
+                    "split the plate, or --full-bed and the start after it needs Rob's button)"
+                    if machine_extra is BACK_CLEAR else "")
+            raise SystemExit(f"{plate}: {result.get('error_string', run.stderr[-2000:])}{hint}")
         gcode = (Path(tmp) / "plate_1.gcode").read_text(encoding="utf-8", errors="replace")
         if project:
             out = project                                        # numbers only: keep the two-colour project
@@ -252,6 +265,9 @@ def main(argv: list[str]) -> None:
     if "--support" in argv:
         argv = [a for a in argv if a != "--support"]
         PROCESS_EXTRA.update(SUPPORT)
+    if "--full-bed" in argv:
+        argv = [a for a in argv if a != "--full-bed"]
+        globals()["FULL_BED"] = True
     if "--brim" in argv:
         i = argv.index("--brim")
         BRIM.update(argv[i + 1].split(","))
