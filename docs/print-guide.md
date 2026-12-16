@@ -205,7 +205,6 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | cradle | cradle_jaw, cradle_jaw_spring, pol_clip, pol_ring, pol_retainer | 1h 49m 43s | about 37 g | [cradle.gcode.3mf](../cad/out/plates/cradle.gcode.3mf) |
 | cradle_a | cradle_jaw | 32m 28s | about 8 g | [cradle_a.gcode.3mf](../cad/out/plates/cradle_a.gcode.3mf) |
 | cradle_b | pol_ring, pol_retainer | 17m 7s | about 3 g | [cradle_b.gcode.3mf](../cad/out/plates/cradle_b.gcode.3mf) |
-| cradle_c | cradle_jaw_spring, pol_clip | 1h 25m 2s | about 27 g | [cradle_c.gcode.3mf](../cad/out/plates/cradle_c.gcode.3mf) |
 | cradle_spine | cradle_spine | 1h 54m 45s | about 59 g | [cradle_spine.gcode.3mf](../cad/out/plates/cradle_spine.gcode.3mf) |
 | cradle_uni | cradle_jaw_uni, cradle_jaw_spring_uni | 1h 16m 6s | about 30 g | [cradle_uni.gcode.3mf](../cad/out/plates/cradle_uni.gcode.3mf) |
 | electronics | ebox_tray, ebox_lid | 2h 34m 0s | about 98 g | [electronics.gcode.3mf](../cad/out/plates/electronics.gcode.3mf) |
@@ -213,7 +212,6 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | holders | socket_boss, holder_hex_key, centring_gauge, level_plug | 2h 2m 5s | about 43 g | [holders.gcode.3mf](../cad/out/plates/holders.gcode.3mf) |
 | holders_a | socket_boss | 29m 52s | about 12 g | [holders_a.gcode.3mf](../cad/out/plates/holders_a.gcode.3mf) |
 | holders_b | holder_hex_key | 42m 59s | about 7 g | [holders_b.gcode.3mf](../cad/out/plates/holders_b.gcode.3mf) |
-| holders_c | centring_gauge, level_plug | 1h 33m 43s | about 24 g | [holders_c.gcode.3mf](../cad/out/plates/holders_c.gcode.3mf) |
 | holders_extra | holder_cup, holder_collet_3, holder_collet_5, holder_collet_8, collet_collar, holder_clamp | 1h 55m 15s | about 41 g | [holders_extra.gcode.3mf](../cad/out/plates/holders_extra.gcode.3mf) |
 | lights | light_foot, light_foot, light_post, light_post, light_plate, light_plate, polariser_sleeve, polariser_sleeve, polariser_bezel, polariser_bezel | 4h 10m 50s | about 137 g | [lights.gcode.3mf](../cad/out/plates/lights.gcode.3mf) |
 | pitch_arms | cradle_arm_r, cradle_arm_l | 3h 53m 53s | about 154 g | [pitch_arms.gcode.3mf](../cad/out/plates/pitch_arms.gcode.3mf) |
@@ -222,6 +220,7 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | polariser_arm | pol_arm_post_uni, pol_arm_bar_uni, pol_ring, pol_retainer | 37m 13s | about 13 g | [polariser_arm.gcode.3mf](../cad/out/plates/polariser_arm.gcode.3mf) |
 | socket_boss | socket_boss | 29m 52s | about 12 g | [socket_boss.gcode.3mf](../cad/out/plates/socket_boss.gcode.3mf) |
 | tests | coupon_plate, coupon_gear15, coupon_gear20, pl_pin, pl_pin, coupon_bay_test, coupon_bay_plug | 2h 33m 35s | about 67 g | [tests.gcode.3mf](../cad/out/plates/tests.gcode.3mf) |
+| tray_rest | cradle_spine, centring_gauge, level_plug, cradle_jaw_spring, pol_clip | 4h 14m 19s | about 110 g | [tray_rest.gcode.3mf](../cad/out/plates/tray_rest.gcode.3mf) |
 | turntable | yaw_housing, yaw_pinion, platter_hub_gear, platter_disc, platter_inlay | 4h 22m 37s + colour swap | about 140 g | [turntable.3mf](../cad/out/plates/turntable.3mf) |
 | turntable_mech | yaw_housing, yaw_pinion, platter_hub_gear | 3h 19m 30s | about 103 g | [turntable_mech.gcode.3mf](../cad/out/plates/turntable_mech.gcode.3mf) |
 | upright_drive | upright_drive | 3h 45m 10s | about 156 g | [upright_drive.gcode.3mf](../cad/out/plates/upright_drive.gcode.3mf) |

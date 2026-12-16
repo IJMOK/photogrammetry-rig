@@ -3,6 +3,7 @@
   python tools/slice.py coupon cad/out/stl/coupon_*.stl
   python tools/slice.py --support upright_drive cad/out/stl/upright_drive.stl   (tree supports)
   python tools/slice.py --support --brim knob_m4 camera_post ...   (outer brim on the named parts only)
+  python tools/slice.py --support-on cradle_jaw_spring,pol_clip tray ...   (supports on those parts only)
   Parts are kept in front of Y216 (the camera's closer look needs the back strip clear); --full-bed lifts that.
 
 slices the STLs together (auto-arranged) into cad/out/plates/coupon.gcode.3mf and
@@ -102,19 +103,35 @@ BACK_CLEAR = {"bed_exclude_area": ["0x0", "18x0", "18x28", "0x28",
                                    f"0x{BACK_CLEAR_Y}", f"256x{BACK_CLEAR_Y}", "256x256", "0x256"]}
 FULL_BED = False
 BRIM_WIDTH = "5"
+# --support-on NAME[,NAME] (16 Dec): tree supports on just those parts (a tray mixing holders, printed
+# without to keep the bayonet grooves clean, with cradle parts that need a little).
+SUPPORT_ON: set[str] = set()
 
 
 def with_brim(src: Path, dst: Path) -> int:
-    """Copy a project 3MF, giving the BRIM objects an outer brim. Returns how many objects were patched."""
-    names = "|".join(re.escape(n) for n in BRIM)
+    """Copy a project 3MF, giving the BRIM objects an outer brim and the SUPPORT_ON objects tree supports.
+    Returns how many objects were patched."""
+    def extra(name):
+        keys = {}
+        if name in BRIM:
+            keys.update(brim_type="outer_only", brim_width=BRIM_WIDTH)
+        if name in SUPPORT_ON:
+            keys.update(SUPPORT)
+        return keys
     n = 0
     with zipfile.ZipFile(src) as zi, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zo:
         for item in zi.infolist():
             data = zi.read(item.filename)
             if item.filename == "Metadata/model_settings.config":
-                text, n = re.subn(rf'(<object id="\d+">\s*<metadata key="name" value="(?:{names})(?:\.stl)?"/>)',
-                                  rf'\1\n    <metadata key="brim_type" value="outer_only"/>'
-                                  rf'\n    <metadata key="brim_width" value="{BRIM_WIDTH}"/>', data.decode("utf-8"))
+                def sub(m):
+                    nonlocal n
+                    keys = extra(re.sub(r"\.stl$", "", m[2]))
+                    if not keys:
+                        return m[0]
+                    n += 1
+                    return m[0] + "".join(f'\n    <metadata key="{k}" value="{v}"/>' for k, v in keys.items())
+                text = re.sub(r'<object id="\d+">\s*<metadata key="name" value="([^"]*?)"/>',
+                              lambda m: sub([m[0], None, m[1]]), data.decode("utf-8"))
                 data = text.encode("utf-8")
             zo.writestr(item, data)
     return n
@@ -204,13 +221,13 @@ def slice_plate(exe: Path, plate: str, stls: list[Path], machine_extra: dict | N
         common = ["--load-settings", f"{files['machine']};{files['process']}",
                   "--load-filaments", str(files["filament"]), "--outputdir", tmp]
         inputs = [str(s) for s in stls]
-        if BRIM and not project:
+        if (BRIM or SUPPORT_ON) and not project:
             first = subprocess.run([str(exe), "--arrange", "1", "--orient", "0", "--export-3mf", "proj.3mf"]
                                    + common + inputs, capture_output=True, text=True, errors="replace", timeout=1800)
             if first.returncode or not (Path(tmp) / "proj.3mf").exists():
                 raise SystemExit(f"{plate} (brim project): {first.stderr[-2000:]}")
             if not with_brim(Path(tmp) / "proj.3mf", Path(tmp) / "brim.3mf"):
-                raise SystemExit(f"{plate}: no part named {sorted(BRIM)} to brim")
+                raise SystemExit(f"{plate}: no part named {sorted(BRIM | SUPPORT_ON)} to patch")
             inputs = [str(Path(tmp) / "brim.3mf")]
         cmd = [str(exe), "--arrange", "1", "--orient", "0", "--slice", "0", "--export-3mf", "out.3mf"] + common + inputs
         run = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=1800)
@@ -268,10 +285,11 @@ def main(argv: list[str]) -> None:
     if "--full-bed" in argv:
         argv = [a for a in argv if a != "--full-bed"]
         globals()["FULL_BED"] = True
-    if "--brim" in argv:
-        i = argv.index("--brim")
-        BRIM.update(argv[i + 1].split(","))
-        argv = argv[:i] + argv[i + 2:]
+    for flag, names in (("--brim", BRIM), ("--support-on", SUPPORT_ON)):
+        if flag in argv:
+            i = argv.index(flag)
+            names.update(argv[i + 1].split(","))
+            argv = argv[:i] + argv[i + 2:]
     if len(argv) < 2:
         raise SystemExit(__doc__)
     exe = studio()
