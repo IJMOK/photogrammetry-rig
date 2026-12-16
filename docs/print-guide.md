@@ -203,11 +203,17 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | camera_post | camera_carriage, camera_column, head_block, arca_jaw, knob_m4, knob_m4, knob_m4 | 4h 10m 56s | about 145 g | [camera_post.gcode.3mf](../cad/out/plates/camera_post.gcode.3mf) |
 | camera_rail | camera_rail | 1h 23m 45s | about 50 g | [camera_rail.gcode.3mf](../cad/out/plates/camera_rail.gcode.3mf) |
 | cradle | cradle_jaw, cradle_jaw_spring, pol_clip, pol_ring, pol_retainer | 1h 49m 43s | about 37 g | [cradle.gcode.3mf](../cad/out/plates/cradle.gcode.3mf) |
+| cradle_a | cradle_jaw | 32m 28s | about 8 g | [cradle_a.gcode.3mf](../cad/out/plates/cradle_a.gcode.3mf) |
+| cradle_b | pol_ring, pol_retainer | 17m 7s | about 3 g | [cradle_b.gcode.3mf](../cad/out/plates/cradle_b.gcode.3mf) |
+| cradle_c | cradle_jaw_spring, pol_clip | 1h 25m 2s | about 27 g | [cradle_c.gcode.3mf](../cad/out/plates/cradle_c.gcode.3mf) |
 | cradle_spine | cradle_spine | 1h 54m 45s | about 59 g | [cradle_spine.gcode.3mf](../cad/out/plates/cradle_spine.gcode.3mf) |
 | cradle_uni | cradle_jaw_uni, cradle_jaw_spring_uni | 1h 16m 6s | about 30 g | [cradle_uni.gcode.3mf](../cad/out/plates/cradle_uni.gcode.3mf) |
 | electronics | ebox_tray, ebox_lid | 2h 34m 0s | about 98 g | [electronics.gcode.3mf](../cad/out/plates/electronics.gcode.3mf) |
 | gearbox | pl_sun, pl_planet, pl_planet, pl_planet, pl_carrier, pl_carrier_cap, pl_ring_a, pl_ring_b, pl_pin, pl_pin, pl_pin | 3h 26m 30s | about 82 g | [gearbox.gcode.3mf](../cad/out/plates/gearbox.gcode.3mf) |
 | holders | socket_boss, holder_hex_key, centring_gauge, level_plug | 2h 2m 5s | about 43 g | [holders.gcode.3mf](../cad/out/plates/holders.gcode.3mf) |
+| holders_a | socket_boss | 29m 52s | about 12 g | [holders_a.gcode.3mf](../cad/out/plates/holders_a.gcode.3mf) |
+| holders_b | holder_hex_key | 42m 59s | about 7 g | [holders_b.gcode.3mf](../cad/out/plates/holders_b.gcode.3mf) |
+| holders_c | centring_gauge, level_plug | 1h 33m 43s | about 24 g | [holders_c.gcode.3mf](../cad/out/plates/holders_c.gcode.3mf) |
 | holders_extra | holder_cup, holder_collet_3, holder_collet_5, holder_collet_8, collet_collar, holder_clamp | 1h 55m 15s | about 41 g | [holders_extra.gcode.3mf](../cad/out/plates/holders_extra.gcode.3mf) |
 | lights | light_foot, light_foot, light_post, light_post, light_plate, light_plate, polariser_sleeve, polariser_sleeve, polariser_bezel, polariser_bezel | 4h 10m 50s | about 137 g | [lights.gcode.3mf](../cad/out/plates/lights.gcode.3mf) |
 | pitch_arms | cradle_arm_r, cradle_arm_l | 3h 53m 53s | about 154 g | [pitch_arms.gcode.3mf](../cad/out/plates/pitch_arms.gcode.3mf) |
