@@ -172,7 +172,9 @@ Order matters: build the gearbox on the upright before the cradle goes in.
    stop on the middle lip. Put a 1.6 mm M8 steel washer between the inner
    races (it is the stop: each 608 then stands 0.1 mm proud). Retaining
    compound on the seats. Fit 4 inserts in the drive upright's outer face
-   (ring bolts) and 2 in the idle upright's switch bracket.
+   (ring half A's screws) and 2 in the idle upright's switch bracket.
+   Fit 4 inserts in `pl_ring_a`'s split face (the face with the lip, at
+   45° between its screw holes): ring half B screws into these.
    **Arms:** 2 inserts in each arm's root pad (the face that meets the
    housing). For the pitch hall, glue the magnet into the pocket in
    `cradle_arm_l`'s leg (the idle side; `_r` has the same pocket, unused),
@@ -193,8 +195,11 @@ Order matters: build the gearbox on the upright before the cradle goes in.
    1. Bolt: M8×35 head into the hex pocket in the carrier's centre, thread
       pointing inwards (towards the platter).
    2. Ring half A goes against the upright's outer face, with the carrier
-      inside it and the bolt through the bearings. Two M3×40 hold it loosely
-      for now.
+      inside it and the bolt through the bearings. Fix it with 4× M3×20
+      socket caps through the holes at 0/90/180/270° into the upright's
+      inserts; the heads sit in shallow seats and stand 2.6 mm proud
+      (ring half B has pockets for them). Don't overtighten: each screw has
+      about 5.7 mm of thread in a 6 mm insert hole.
    3. Put a 1.6 mm M8 steel washer between the carrier and the bearing's
       inner race, and a drop of medium thread-locker on the bolt thread. Drop
       an M8 nut into the drive arm's hex pocket (from above, with the arm
@@ -216,7 +221,10 @@ Order matters: build the gearbox on the upright before the cradle goes in.
    7. Carrier cap: press it onto the pin tips until it sits flush with them;
       a drop of CA on each pin tip if it is loose.
    8. Motor onto ring B: 4× M3×8. The sun slides in among the planets.
-   9. All 4× M3×40 through both ring halves into the upright inserts.
+   9. Ring half B: poke through the 0.2 mm skin at the bottom of each of
+      its 4 motor-face counterbores (3 mm drill or a scriber), then 4×
+      M3×20 socket caps from the counterbores into ring half A's inserts
+      (heads 5 mm below the face, about 5 mm of thread).
 4. **Idle side.** Drop an M8 nut into the idle arm's pocket from above (lay
    the arm so the pocket faces up). Sit an **M8×40** head in the
    `counterweight`'s hex pocket (no washer: the arm's small boss bears on the

@@ -215,6 +215,7 @@ Made by `python tools/slice.py <plate> <stl...>`. Open the file in Bambu Studio 
 | holders_extra | holder_cup, holder_collet_3, holder_collet_5, holder_collet_8, collet_collar, holder_clamp | 1h 55m 15s | about 41 g | [holders_extra.gcode.3mf](../cad/out/plates/holders_extra.gcode.3mf) |
 | lights | light_foot, light_foot, light_post, light_post, light_plate, light_plate, polariser_sleeve, polariser_sleeve, polariser_bezel, polariser_bezel | 4h 10m 50s | about 137 g | [lights.gcode.3mf](../cad/out/plates/lights.gcode.3mf) |
 | pitch_arms | cradle_arm_r, cradle_arm_l | 3h 53m 53s | about 154 g | [pitch_arms.gcode.3mf](../cad/out/plates/pitch_arms.gcode.3mf) |
+| pitch_rings | pl_ring_a, pl_ring_b | 2h 10m 14s | about 56 g | [pitch_rings.gcode.3mf](../cad/out/plates/pitch_rings.gcode.3mf) |
 | pitch_small | counterweight, pitch_stop, knob_m4, knob_m4, knob_m4, knob_m4, hall_home_pitch, yaw_switch_mount, yaw_mesh_jig, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip, cable_clip | 2h 1m 3s | about 48 g | [pitch_small.gcode.3mf](../cad/out/plates/pitch_small.gcode.3mf) |
 | platter_250 | platter_disc_250, platter_inlay_250 | 4h 33m 59s + colour swap | about 137 g | [platter_250.3mf](../cad/out/plates/platter_250.3mf) |
 | polariser_arm | pol_arm_post_uni, pol_arm_bar_uni, pol_ring, pol_retainer | 37m 13s | about 13 g | [polariser_arm.gcode.3mf](../cad/out/plates/polariser_arm.gcode.3mf) |

@@ -156,7 +156,7 @@ apply only if yaw homes on the KW11-3Z.
 
 | Item | Qty | Where |
 |---|---|---|
-| M3 heat-set inserts | 20 (+2 yaw switch, +8 electronics box) | cradle arms 4 (2 each), hub 3, hex holder 1, column 2, drive upright 4, idle upright 4 (switch 2, pitch stop 2), light feet 2; yaw switch mount 2 |
+| M3 heat-set inserts | 24 (+2 yaw switch, +8 electronics box) | cradle arms 4 (2 each), hub 3, hex holder 1, column 2, drive upright 4, `pl_ring_a` 4, idle upright 4 (switch 2, pitch stop 2), light feet 2; yaw switch mount 2 |
 | M3×6 grub + M3 nut | 1 + 1 | yaw pinion (nut slot, corners up) |
 | M3×4 grub | 1 | pitch sun gear (self-tapped into a pilot; no nut trap now) |
 | M3×8 socket cap | 4 (+8 box) | pitch motor 4 |
@@ -164,6 +164,7 @@ apply only if yaw homes on the KW11-3Z.
 | M3×10 countersunk | 2 (yaw switch) | `yaw_switch_mount` through the housing's −X wall (about 2 mm longer than before: the wall pad is thicker, see `docs/review/turntable.md`) |
 | M3×10 | 5 | hex thumbscrew 1, column 2, light thumbscrews 2 |
 | 6×20 steel dowel pins (6×24 fits) | 3 (+2 coupon) | planet axles, pressed into the carrier, cap pressed on; printed `pl_pin` stand-ins until you have them |
+| M3×20 socket cap (23 overall) | 8 | pitch ring halves: A into the drive upright 4, B into A's inserts 4 (19 Dec; replaces 4× M3×40) |
 | M3×12 | 3 | platter disc, through `socket_boss` into the hub inserts (was M3×10) |
 | M3×14 | 6 | housing to the cradle arms 4 (from inside the housing; ~5.6 mm into the insert, M3×16 would bottom out); `pitch_stop` 2 |
 | M3×16 + M3 nut | 3 + 1 (+2 + 2 yaw switch) | collet collar 1 (+ nut), pitch home 2 (KW11-3Z or `hall_home_pitch`); yaw KW11-3Z 2 + 2 nuts |

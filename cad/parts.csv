@@ -11,13 +11,13 @@ P08,holder_collet_3/5/8,holders,3,PETG,,round shanks: nominal -0.5..+0.2
 P09,collet_collar,holders,1,PETG,1x M3x16 + 1x M3 nut,fits all three collets
 P10,holder_clamp,holders,1,PETG,,"push-in tweezer clamp, no tabs (PETG: PLA would crack)"
 P11,cradle_arm_r / _l,pitch,2,PETG,2x insert each (root pad); 2x M3x14 each from inside the housing; M8 nut captive in the leg; 6x3 magnet in the _l leg (pitch hall option only),"C-channel beam, prints lying on its flat side; clear the 250 disc; both legs have the magnet pocket, only _l (idle side, -X) is used"
-P12,upright_drive,pitch,1,PETG,2x 608 (+ 1.6 mm M8 washer between the inner races); 4x insert (ring bolts); 4x wood screw 4x20 csk,
+P12,upright_drive,pitch,1,PETG,2x 608 (+ 1.6 mm M8 washer between the inner races); 4x insert (ring_a screws); 4x wood screw 4x20 csk,
 P13,upright_idle,pitch,1,PETG,2x 608 (+ 1.6 mm M8 washer between the inner races); 2x insert (switch); 4x wood screw 4x20 csk; M8x35 + washer (pivot),home bracket: takes the KW11-3Z (P19) or hall_home_pitch (P40)
 P14,pl_sun,pitch,1,PETG,"1x M3x4 grub (self-tapping pilot, no nut)",12T
 P15,pl_planet,pitch,3,PETG,,18T on printed pins
 P16,pl_carrier,pitch,1,PETG,M8x35 head captive (output shaft) + 1.6 mm steel washer under the carrier; medium thread-locker,
 P17,pl_carrier_cap,pitch,1,PETG,3x M3x10 self-tapped into the pins,
-P18,pl_ring_a / pl_ring_b,pitch,2,PETG,4x M3x40 through both into the upright; pitch NEMA17: 4x M3x8,48T ring split at the herringbone apex
+P18,pl_ring_a / pl_ring_b,pitch,2,PETG,4x M3x20 A into the upright + 4x M3x20 B into 4 inserts in A (45 deg; cbores in B's motor face); pitch NEMA17: 4x M3x8,48T ring split at the herringbone apex
 P19,KW11-3Z home switch,pitch,1 (option),bought,2x M3x16 into the bracket inserts,choose one per axis: this or P40; arm leg presses the roller at pitch ~88-90
 P20,camera_rail,camera,1,PETG,4x wood screw 3.5x16 (head <= 7),prints on the bed diagonal
 P21,camera_carriage,camera,1,PETG,M4x16 + M4 nut in the rail channel; knob; 2x M3x10 to the column,

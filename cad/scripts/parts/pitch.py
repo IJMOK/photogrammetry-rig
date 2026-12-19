@@ -14,8 +14,10 @@ pitch 0 in the turntable frame (yaw axis Z, deck top z=0, camera +Y).
   pl_carrier         output plate + 3 pins + captive M8 bolt head
   pl_carrier_cap     plate screwed to the pin tips (M3 self-tapped)
   pl_ring_a / _b     48T herringbone ring split at the apex (so the planets
-                     can go in), _b also holds the motor; 4x M3x40 through
-                     both into inserts in the upright
+                     can go in), _b also holds the motor. 19 Dec (no M3x40s):
+                     _a: 4x M3x20 SHCS at 0/90/180/270 into the upright's inserts,
+                     heads in shallow seats + pockets in _b; _b: 4x M3x20 at 45 deg
+                     from counterbores in the motor face into 4 inserts in _a
   (home)             the idle arm's leg itself presses the KW11-3Z roller, or
                      hall_home_pitch (A3144) takes its place over a 6x3 magnet in the leg
 
@@ -62,6 +64,12 @@ RING_BOLT_R = 35.0         # 34 -> 35: 1.7 mm wall to the tooth roots
 GAP = 1.0                # spacer under each planet (pin-root fillet room)
 REG_D, REG_H = 60.0, 1.0  # centring spigot on the upright face / rabbet at the ring split
 LIP_R0, LIP_H = 38.0, 1.0
+# ring fixing (19 Dec): M3x20 socket caps (head 5.5 x 3, 23 overall)
+SHCS_HEAD_D, SHCS_HEAD_H, SHCS_L = 5.5, 3.0, 20.0
+CB_D = SHCS_HEAD_D + 0.7      # counterbore / head pocket
+RA_SEAT = 0.4                 # ring_a head seat depth: the upright's 6 mm insert hole caps it (tip 5.7 into it)
+RB_CB = 5.0                   # ring_b motor-face counterbore depth -> tip 5.0 into ring_a's insert
+MEMBRANE = 0.2                # one layer over each ring_b counterbore (prints face down): drill / poke it through
 
 # print rotations (the 4th PARTS entry), needed here for teardrops / hex pockets
 ROT = {"arm": (1, 0, 0, -90), "sun": (0, 1, 0, -90), "ring_b": (0, 1, 0, 90)}
@@ -681,13 +689,11 @@ def _ring_full(P):
     return _gear_x(g, X["g0"], P, math.pi / P.pl_ring)
 
 
-def _ring_bolts(P, x0, x1):
+def _ring_yz(P, phase):
+    """(y, z) of the 4 ring screws: phase 0 = ring_a -> upright (0/90/180/270), 45 = ring_b -> ring_a."""
     az = axis_z(P)
-    out = []
-    for k in range(4):
-        a = math.radians(90 * k)
-        out.append(_xcyl(P.m3_clear, x0, x1, RING_BOLT_R * math.cos(a), az + RING_BOLT_R * math.sin(a)))
-    return out
+    return [(RING_BOLT_R * math.cos(math.radians(phase + 90 * k)), az + RING_BOLT_R * math.sin(math.radians(phase + 90 * k)))
+            for k in range(4)]
 
 
 def pl_ring_a(P):
@@ -703,8 +709,12 @@ def pl_ring_a(P):
     # 1 mm lip at the split: ring_b has the matching recess, so the two halves can't slip
     lip = _xcyl(RING_OD, X["gm"] - 0.01, X["gm"] + LIP_H, 0, az).cut(_xcyl(2 * LIP_R0, X["gm"] - 1, X["gm"] + 2, 0, az))
     s = s.fuse(lip)
-    for b in _ring_bolts(P, X["u1"] - 1, X["gm"] + 1):
-        s = s.cut(b)
+    for y, z in _ring_yz(P, 0):                     # M3x20 into the upright's inserts; head seat (+ room through the lip)
+        s = s.cut(_xcyl(P.m3_clear, X["u1"] - 1, X["gm"] + 1, y, z))
+        s = s.cut(_xcyl(CB_D, X["gm"] - RA_SEAT, X["gm"] + LIP_H + 1, y, z))
+    for y, z in _ring_yz(P, 45):                    # inserts for ring_b's screws (gm face is up when printing)
+        s = s.cut(_xcyl(P.insert_d, X["gm"] - P.insert_l, X["gm"] + LIP_H + 1, y, z))
+        s = s.cut(Part.makeCone(P.insert_d / 2.0, P.insert_d / 2.0 + 0.4, 0.4, V(X["gm"] - 0.4 + 0.01, y, z), V(1, 0, 0)))
     return s.removeSplitter()
 
 
@@ -730,11 +740,15 @@ def pl_ring_b(P):
     s = teeth.fuse(body)
     s = s.cut(_xcyl(80.0, X["gm"] - 0.01, X["gm"] + LIP_H + 0.2, 0, az).cut(
         _xcyl(2 * (LIP_R0 - 0.2), X["gm"] - 1, X["gm"] + 3, 0, az)))             # recess for ring_a's lip
-    for b in _ring_bolts(P, X["gm"] - 1, X["face"] + 1):
-        s = s.cut(b)
-    # d6 access hole for the sun grub screw, at 45 deg between the bolt lines
+    for y, z in _ring_yz(P, 0):                     # pockets for ring_a's screw heads
+        s = s.cut(_xcyl(CB_D, X["gm"] - 1, X["gm"] - RA_SEAT + SHCS_HEAD_H + 0.4, y, z))
+    for y, z in _ring_yz(P, 45):                    # M3x20 from motor-face counterbores into ring_a's inserts
+        s = s.cut(_xcyl(P.m3_clear, X["gm"] - 1, X["face"] - RB_CB - MEMBRANE, y, z))
+        s = s.cut(_xcyl(CB_D, X["face"] - RB_CB, X["face"] + 1, y, z))
+        s = s.cut(Part.makeCone(CB_D / 2.0, CB_D / 2.0 + 0.4, 0.4, V(X["face"] - 0.4 + 0.01, y, z), V(1, 0, 0)))   # bed-side lead-in
+    # d6 access hole for the sun grub screw, horizontal towards +Y (the 45 deg lines now carry ring_b's screws)
     xc = X["g1"] + (X["wall0"] - X["g1"] - 0.5) / 2.0
-    d = V(0, math.sin(math.radians(45)), -math.cos(math.radians(45)))
+    d = V(0, 1, 0)
     s = B.cut_checked(s, B.teardrop(6.0, 45.0, V(xc, 0, az), d, B.up_for(ROT["ring_b"])), "ring_b grub access", 0.15)
     return s.removeSplitter()
 
