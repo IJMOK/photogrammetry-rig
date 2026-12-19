@@ -221,8 +221,12 @@ Order matters: build the gearbox on the upright before the cradle goes in.
    7. Carrier cap: press it onto the pin tips until it sits flush with them;
       a drop of CA on each pin tip if it is loose.
    8. Motor onto ring B: 4× M3×8. The sun slides in among the planets.
-   9. Ring half B: poke through the 0.2 mm skin at the bottom of each of
-      its 4 motor-face counterbores (3 mm drill or a scriber), then 4×
+   9. Ring half B: pick the support out of its 4 motor-face counterbores,
+      the motor boss recess and the 6 mm grub access hole (the 19 Dec plate
+      is sliced with normal supports; ring half A has some in the 1.2 mm
+      recess on its upright face, clear that before step 2). Poke through
+      the 0.2 mm skin at the bottom of each counterbore (3 mm drill or a
+      scriber), then 4×
       M3×20 socket caps from the counterbores into ring half A's inserts
       (heads 5 mm below the face, about 5 mm of thread).
 4. **Idle side.** Drop an M8 nut into the idle arm's pocket from above (lay

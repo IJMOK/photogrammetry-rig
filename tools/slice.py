@@ -1,7 +1,7 @@
 """Slice a plate for Rob's Bambu Lab P1S with Bambu Studio's command line.
 
   python tools/slice.py coupon cad/out/stl/coupon_*.stl
-  python tools/slice.py --support upright_drive cad/out/stl/upright_drive.stl   (tree supports)
+  python tools/slice.py --support upright_drive cad/out/stl/upright_drive.stl   (normal supports, 19 Dec; were tree)
   python tools/slice.py --support --brim knob_m4 camera_post ...   (outer brim on the named parts only)
   python tools/slice.py --support-on cradle_jaw_spring,pol_clip tray ...   (supports on those parts only)
   Parts are kept in front of Y216 (the camera's closer look needs the back strip clear); --full-bed lifts that.
@@ -88,8 +88,9 @@ def complete(kind: str, name: str, overrides: dict | None = None) -> dict:
 
 # --support (14 Dec, Rob: bearing bores/faces wanted a little support; up to ~10% of the parts'
 # material is fine): Bambu tree supports anywhere (bores need support inside the part, not only from
-# the plate), the usual 30 deg threshold.
-SUPPORT = {"enable_support": "1", "support_type": "tree(auto)", "support_threshold_angle": "30",
+# the plate), the usual 30 deg threshold. 19 Dec (Rob): NORMAL supports, tree supports were a pain
+# to remove from the gearbox plate.
+SUPPORT = {"enable_support": "1", "support_type": "normal(auto)", "support_threshold_angle": "30",
            "support_on_build_plate_only": "0"}
 PROCESS_EXTRA: dict = {}
 # --brim NAME[,NAME] (15 Dec): an outer brim on just those parts (a knob_m4 came off the plate at 4.8 mm on
@@ -103,13 +104,13 @@ BACK_CLEAR = {"bed_exclude_area": ["0x0", "18x0", "18x28", "0x28",
                                    f"0x{BACK_CLEAR_Y}", f"256x{BACK_CLEAR_Y}", "256x256", "0x256"]}
 FULL_BED = False
 BRIM_WIDTH = "5"
-# --support-on NAME[,NAME] (16 Dec): tree supports on just those parts (a tray mixing holders, printed
+# --support-on NAME[,NAME] (16 Dec): supports (normal since 19 Dec) on just those parts (a tray mixing holders, printed
 # without to keep the bayonet grooves clean, with cradle parts that need a little).
 SUPPORT_ON: set[str] = set()
 
 
 def with_brim(src: Path, dst: Path) -> int:
-    """Copy a project 3MF, giving the BRIM objects an outer brim and the SUPPORT_ON objects tree supports.
+    """Copy a project 3MF, giving the BRIM objects an outer brim and the SUPPORT_ON objects supports.
     Returns how many objects were patched."""
     def extra(name):
         keys = {}
