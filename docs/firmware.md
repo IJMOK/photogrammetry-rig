@@ -38,25 +38,25 @@ Pitch approaches from the side of its nearer soft limit and gives up after
 for up to 400° (just over a turn). Each axis also gives up after
 `home_timeout_s`. A failed pitch home cancels the queued yaw home.
 
-**Yaw home (optional).** Off by default (`yaw_home` 0). Then yaw 0 is
-wherever it was at power-up, or wherever you press "Zero yaw here". With a
-sensor on J7 (GPIO21) and `yaw_home` set to 1, homing sets yaw from the
-sensor. Two options, either one:
+**Yaw home.** On by default (`yaw_home` 1): the rig homes both axes on
+A3144 halls (decided 19 Dec 2026). Homing sets yaw from the sensor on J7
+(GPIO21). With `yaw_home` 0, yaw 0 is wherever it was at power-up, or
+wherever you press "Zero yaw here".
 
-- **A3144 hall**, face up in a pocket in the yaw housing deck; a 6×3 magnet
-  in the platter gear web (r30, at 300°) passes about 1.9 mm above it. Set
-  `yaw_home_high` 0.
-- **KW11-3Z roller microswitch** on the printed `yaw_switch_mount`, outside
-  the housing's −X wall (radial slots to adjust); a fin with a ramped lobe
-  on the platter gear (at 245°) trips it. Wire it NC and leave
-  `yaw_home_high` at 1.
+- **A3144 hall (fitted)**, face up in a pocket in the yaw housing deck; a
+  6×3 magnet in the platter gear web (r30, at 300°) passes about 1.9 mm
+  above it. `yaw_home_high` 0 (default).
+- **KW11-3Z roller microswitch (alternative)** on the printed
+  `yaw_switch_mount`, outside the housing's −X wall (radial slots to
+  adjust); a fin with a ramped lobe on the platter gear (at 245°) trips it.
+  Wire it NC and `set yaw_home_high 1`.
 
 | Setting | Default | What |
 |---|---|---|
-| `yaw_home` | 0 | 1 = a yaw home sensor is fitted |
+| `yaw_home` | 1 | 1 = a yaw home sensor is fitted |
 | `yaw_home_deg` | 0 | yaw angle at the trigger point (−360…360). Set it so yaw 0 faces the camera |
 | `yaw_home_dir` | 1 | search direction, 1 or −1 |
-| `yaw_home_high` | 1 | 1 = input reads HIGH when triggered (KW11-3Z NC); 0 for the A3144 |
+| `yaw_home_high` | 0 | 0 = input reads LOW when triggered (A3144); 1 for a KW11-3Z wired NC |
 
 "Zero yaw here", an E-stop, or changing `yaw_invert`, `yaw_home`,
 `yaw_home_deg` or `yaw_home_dir` clears "yaw homed".
@@ -140,8 +140,8 @@ them in the UI, over serial (`set <key> <value>`), or by REST.
 | TMC UART RX | 16 | straight to the same wire |
 | Yaw STEP / DIR / EN | 25 / 26 / 4 | EN active low, 10 kΩ pull-up |
 | Pitch STEP / DIR / EN | 32 / 33 / 13 | EN active low, 10 kΩ pull-up |
-| Pitch home | 19 | INPUT_PULLUP, J4. KW11-3Z NC to GND (HIGH = triggered), or A3144 (LOW = triggered, `home_high_trig` 0) |
-| Yaw home (optional) | 21 | INPUT_PULLUP, J7. The same two choices, polarity set by `yaw_home_high`. Ignored unless `yaw_home` is 1 |
+| Pitch home | 19 | INPUT_PULLUP, J4. A3144 (LOW = triggered, `home_high_trig` 0, default), or KW11-3Z NC to GND (HIGH = triggered, `home_high_trig` 1) |
+| Yaw home | 21 | INPUT_PULLUP, J7. A3144 by default; polarity set by `yaw_home_high`. Ignored if `yaw_home` is 0 |
 | E-stop button (optional) | 18 | INPUT_PULLUP, NC to GND. Open = stop. Set `estop_button` to 1 once fitted |
 | Status LED | 23 | fast blink = E-stop, medium = scanning, solid = phone connected, slow = waiting |
 
@@ -240,10 +240,12 @@ Do these with the motors free to turn and nothing on the platter.
 2. **Drivers over UART.** With 12 V on, type `drivers`. Both should show
    `"comm": true`, `"configured": true`, version 33 (0x21). If not: check
    12 V, the 1 kΩ resistor, the MS1/MS2 address straps and the RX wire.
-3. **Home switch polarity.** Type `status` and look at `home_switch`. It
-   should be `false` with the switch released and `true` when pressed. If
-   it's the wrong way round, the switch is wired normally-open: rewire to
-   NC (safer), or `set home_high_trig 0`.
+3. **Home sensor polarity.** Type `status` and look at `home_switch`. It
+   should be `false` with the arm away from the hall and `true` with the
+   leg's magnet under it (tilt the cradle up to +90° by hand, drivers
+   off). If it never goes `true`, the magnet is upside down (the A3144
+   needs the south pole on its branded face). For a KW11-3Z instead:
+   wire it NC and `set home_high_trig 1`.
 4. **Yaw jog.** `jog y 90`. The turntable should turn a quarter turn,
    anticlockwise seen from above (the convention the UI assumes). If it
    goes the other way, `set yaw_invert 1`. If it turns the wrong amount,
@@ -253,8 +255,7 @@ Do these with the motors free to turn and nothing on the platter.
    switch, type `stop`, then `clear`, `set pitch_invert 1` and home again.
 6. **Pitch jog.** `jog p -30`. Check the angle against a protractor or
    phone level. Fix `pitch_ratio` or `pitch_home_deg` if it's off.
-7. **Yaw home (if fitted).** `set yaw_home 1`, and `set yaw_home_high 0`
-   for an A3144. Turn the platter slowly by hand (yaw driver off):
+7. **Yaw home.** (Defaults suit the A3144; for a KW11-3Z, `set yaw_home_high 1`.) Turn the platter slowly by hand (yaw driver off):
    `yaw_home_switch` in `status` should be `true` only as the magnet or fin
    passes. Then `home yaw`: it turns in `yaw_home_dir`, finds the sensor and
    parks at yaw 0. Jog until the platter arrow faces the camera and read

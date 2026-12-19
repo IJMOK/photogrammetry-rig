@@ -55,6 +55,8 @@ apart), not a KW10: the mount is drawn for it.
 **Home sensors: choose one per axis (9 Dec 2026).** Each axis can home on a
 KW11-3Z microswitch or on an A3144 hall sensor over a 6×3 mm magnet. The
 packs above cover any mix (10 switches, 10 halls, a pack of magnets).
+**19 Dec 2026: halls on both axes** (2× A3144 + 2 magnets); the KW11-3Z
+parts are now spares/alternatives.
 
 | Axis | Microswitch option | Hall option |
 |---|---|---|

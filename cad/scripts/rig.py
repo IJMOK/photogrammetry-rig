@@ -66,8 +66,8 @@ def placements(P, module, part, pitch_deg=0.0):
         return []                         # printed stand-in for the steel planet pins shown
     if part == "yaw_mesh_jig":
         return []                         # setting jig, not part of the rig
-    if part.startswith("hall_home"):
-        return []                         # alternatives to the KW11-3Z switches shown
+    if part in ("kw11_home", "kw11_yaw", "yaw_switch_mount"):
+        return []                         # 19 Dec: A3144 halls home both axes; the KW11-3Z parts are the alternative
     if module == "lights":
         return [(f"{part}_{tag}", pl) for tag, pl in light_places(P)]
     if module == "electronics":

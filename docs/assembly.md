@@ -12,8 +12,9 @@ face, until they sit 0.2 mm below flush. Let them cool before loading them.
 The housing's side bosses are plain M3 clearance holes now (9 Dec): the
 inserts are in the cradle arms, and the screws go in from inside the housing.
 
-Yaw home: choose the **hall** (A3144 in the deck, magnet in the gear) or the
-**microswitch** (KW11-3Z on `yaw_switch_mount`, pressed by the gear's fin).
+Yaw home: the **hall** (A3144 in the deck, magnet in the gear) is the
+chosen sensor (19 Dec 2026); the **microswitch** (KW11-3Z on
+`yaw_switch_mount`, pressed by the gear's fin) stays as the alternative.
 The gear has the magnet pocket and the fin either way. See
 [5. Home sensors](#5-home-sensors) for polarity and wiring.
 
@@ -297,7 +298,8 @@ About 16 ties in all, including the 2 on the housing's yaw switch notch.
 
 ## 5. Home sensors
 
-Choose one per axis: KW11-3Z microswitch or A3144 hall + 6×3 mm magnet.
+Both axes home on an **A3144 hall + 6×3 mm magnet** (decided 19 Dec 2026). The
+KW11-3Z microswitch is still drawn as an alternative on either axis.
 
 **Magnet polarity.** The A3144 switches on only when a **south** pole faces
 its branded face (the bevelled one with the marking). Test before gluing:
@@ -322,11 +324,11 @@ straight in:
 
 | Setting | Hall | KW11-3Z (NC) |
 |---|---|---|
-| `home_high_trig` (pitch) | 0 | 1 (default) |
-| `yaw_home` | 1 | 1 |
-| `yaw_home_high` | 0 | 1 |
+| `home_high_trig` (pitch) | 0 (default) | 1 |
+| `yaw_home` | 1 (default) | 1 |
+| `yaw_home_high` | 0 (default) | 1 |
 
-Leave `yaw_home` at 0 if yaw has no home sensor.
+Set `yaw_home` 0 if yaw has no home sensor fitted.
 
 ## 6. Lights
 
